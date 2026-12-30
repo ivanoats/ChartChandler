@@ -27,3 +27,7 @@ docs/*.zip
 # Private S13 study materials remain outside the public tree and distributions.
 fixtures/oracles/s13.json
 tests/acceptance/test_pilot_oracle.py
+
+# Netlify project links and static exports
+.netlify/
+apps/site/out/

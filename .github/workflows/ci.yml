@@ -40,7 +40,7 @@ jobs:
           uv sync --locked --project services/factory
           echo "$GITHUB_WORKSPACE/services/factory/.venv/bin" >> "$GITHUB_PATH"
           pnpm install --frozen-lockfile --ignore-scripts
-      - name: Check contracts and build Studio and map exporter
+      - name: Check contracts and build all three apps
         run: |
           node scripts/s9-types.mjs
           node scripts/atlas-types.mjs
@@ -57,4 +57,12 @@ jobs:
           pnpm exec playwright install --with-deps --only-shell chromium
           python scripts/benchmark.py --example fictional-web | tee "$RUNNER_TEMP/web.log"
           node scripts/studio-smoke.mjs "$(head -n 1 "$RUNNER_TEMP/web.log")"
+        shell: bash
+      - name: Exercise the public site on desktop and mobile
+        run: |
+          python apps/site/scripts/footprints.py --check
+          python -m http.server 4108 --bind 127.0.0.1 --directory apps/site/out &
+          server=$!
+          trap 'kill "$server"' EXIT
+          node tests/renderers/web/site.mjs
         shell: bash
