@@ -1,0 +1,48 @@
+* { box-sizing:border-box }
+body { margin:0; background:#f9f7ef; color:#193b30; font:1rem/1.5 system-ui,sans-serif }
+main { max-width:95rem; margin:auto; padding:0 clamp(1rem,4vw,4rem) }
+header { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; border-bottom:2px solid; font-size:.9rem; padding:1.25rem 0 }
+h1 { margin:0; font:bold 1.8rem Georgia,serif; letter-spacing:-.05em }
+.workspace { display:grid; grid-template-columns:minmax(15rem,23%) minmax(0,1fr); gap:4vw; margin:2rem 0; min-height:65vh }
+aside h2, article small { margin:.5rem 0 1rem; text-transform:uppercase; font-size:.8rem; font-weight:bold; letter-spacing:.12em }
+aside h2:not(:first-child) { margin-top:2.5rem }
+article h2 { font:normal clamp(2.5rem,4vw,4rem)/1 Georgia,serif; letter-spacing:-.045em; margin:.75rem 0 }
+article > small, .unverified { color:#804617 }
+a, details, code { display:block; padding:.9rem; border-top:1px solid #afbeaf; color:inherit; text-decoration:none; overflow-wrap:anywhere }
+summary { cursor:pointer }
+code, a[aria-current], a:hover { background:#e3eadd }
+small { display:block }
+a:focus-visible, summary:focus-visible { outline:3px solid #943810 }
+article p { max-width:65ch }
+img, iframe { display:block; border:1px solid #afbeaf; width:100%; background:white }
+img { max-width:31rem; margin:2rem auto }
+iframe { height:51rem }
+.check { display:grid; grid-template-columns:5rem 7rem 1fr; padding:.65rem 0; border-top:1px solid #afbeaf; overflow-wrap:anywhere; font-size:.9rem }
+.fail { color:#a21b00 }
+footer { padding:1rem 0; border-top:1px solid; font-size:.9rem }
+@media(max-width:720px) {
+  .workspace { grid-template-columns:100% }
+  article { grid-row:1 }
+  .check { grid-template-columns:6rem 1fr }
+  .check span:last-child { grid-column:1/-1 }
+  iframe { height:68rem }
+}
+
+.atlas { margin:1.5rem 0; border-top:2px solid; scroll-margin-top:1rem }
+.atlas h3 { margin:1rem 0 .25rem }
+.atlas p { margin:.25rem 0 1rem }
+.atlas .decision { border-top:1px solid #afbeaf; padding:.75rem 0; overflow-wrap:anywhere; font-size:.95rem }
+.atlas nav, .atlas figcaption { display:flex; flex-wrap:wrap; gap:.375rem; align-items:center; font-size:.9rem }
+.atlas nav { margin:.75rem 0 }
+.atlas nav strong { margin-right:.5rem }
+.atlas nav span { margin-left:auto }
+.atlas a { border:0; padding:.625rem .75rem; font-variant-numeric:tabular-nums }
+.atlas a[aria-current] { background:#193b30; color:#fff }
+.atlas .proofs { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr)); gap:1rem }
+.atlas figure { min-width:0; margin:0; border-top:1px solid #afbeaf }
+.atlas figcaption { justify-content:space-between }
+.atlas figcaption a { text-decoration:underline; text-underline-offset:.2em }
+.atlas img { margin:0 auto }
+.atlas iframe { height:clamp(38rem,85svh,58rem) }
+
+.start-plan { border:0; border-bottom:1px solid #afbeaf; padding:.9rem 0; font-weight:600; text-decoration:underline; text-underline-offset:4px }

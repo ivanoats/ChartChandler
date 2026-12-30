@@ -1,0 +1,8 @@
+{
+  "purpose": "Trace stream crossings across the whole valley without shrinking the reference map.",
+  "audience": "Field instructors using one paper handout.",
+  "needs": ["water", "paper"],
+  "geography": {"source": "juniper-wash"},
+  "page_budget": 1,
+  "max_denominator": 20000
+}

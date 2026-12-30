@@ -1,0 +1,8 @@
+{
+  "purpose": "Compare open land and tree cover along the entire walking route.",
+  "audience": "Students sharing one handout and an offline screen.",
+  "needs": ["woodland", "paper", "interactive"],
+  "page_budget": 2,
+  "priority": "fewest_pages",
+  "geography": {"source": "copper-vale"}
+}

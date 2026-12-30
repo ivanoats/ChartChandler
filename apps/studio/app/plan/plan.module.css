@@ -1,0 +1,56 @@
+.plan { max-width:79rem; overflow-wrap:anywhere }
+.plan header { align-items:center; gap:.5rem }
+.plan header a { padding:0; border:0; font-weight:650 }
+.plan small { text-transform:uppercase; letter-spacing:.11em; color:#854220; font-size:.74rem; font-weight:bold }
+.columns { display:grid; grid-template-columns:1fr 1fr; gap:clamp(2rem,6vw,6rem); align-items:start; padding:2rem 0 }
+.columns form { display:grid; gap:1rem; min-width:0 }
+.columns h1,.columns h2 { font:normal clamp(2rem,3.5vw,3.25rem)/1.08 Georgia,serif; letter-spacing:-.045em }
+.columns h2 { font-size:clamp(1.75rem,3vw,2.5rem); margin:.6rem 0 }
+.columns h3 { font-size:1.1rem; margin:1.4rem 0 .5rem }
+.columns label,.columns legend,.columns summary { font-weight:600; font-size:.95rem }
+.columns fieldset,.columns legend { border:0; margin:0; padding:0; min-width:0 }
+.columns fieldset p { margin:.2rem 0 .6rem; color:#4b6558; font-size:.9rem }
+.grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.625rem 1rem }
+.grid label { display:flex; flex-direction:column; justify-content:space-between }
+.grid label:has([type=checkbox]) { flex-direction:row; align-items:center; justify-content:start; gap:.6rem;
+  min-height:1.8rem; font-weight:400; cursor:pointer }
+.columns textarea,.columns select,.columns input:not([type=checkbox]) {
+  display:block; width:100%; margin-top:.35rem; padding:.6rem;
+  background:#fffef9; color:inherit; font:400 1rem/1.35 system-ui,sans-serif;
+  border:1px solid #86998c; border-radius:3px; resize:vertical }
+.columns input[type=checkbox] { margin:0; flex:none; width:1.15rem; height:1.15rem; accent-color:#193b30 }
+.columns details { padding:1rem 0; border-bottom:1px solid #afbeaf }
+.columns summary+.grid { margin-top:1rem }
+.actions { display:flex; flex-wrap:wrap; gap:.5rem }
+.columns button { padding:.75rem 1rem; font:600 .95rem system-ui,sans-serif; background:none; color:inherit;
+  border:1px solid; border-radius:3px; cursor:pointer }
+.columns button[type=submit] { background:#193b30; color:white; border-color:#193b30 }
+.columns button:hover { background:#385b4c; color:white }
+.columns button:disabled { opacity:.7; cursor:wait }
+.columns :focus-visible { outline:3px solid #974322; outline-offset:3px }
+.result { min-width:0; background:#e9ede3; padding:clamp(1rem,2.5vw,2.25rem); scroll-margin-top:1rem }
+.result svg { display:block; width:100%; margin:1.5rem 0 }
+.result ul { padding-left:1.1rem; margin:.5rem 0 1.25rem }
+.result li { margin-bottom:.6rem }
+.result li::marker { color:#854220 }
+.result p { margin:.8rem 0 }
+.colors { display:flex; height:2rem; border:1px solid #193b3040 }
+.colors span { flex:1 }
+.colors+p { font-size:.85rem; margin-top:.25rem }
+@media(max-width:860px) {
+  .columns { grid-template-columns:100%; gap:1.5rem; padding:1.5rem 0 }
+}
+@media(max-width:395px) {
+  .grid { gap:.6rem .5rem }
+  .grid label:has([type=checkbox]) { font-size:.875rem; gap:.3rem }
+}
+
+.coverage { margin:1rem 0; color:#355347; font-size:.875rem }
+.coverage svg { margin:0; background:#f6f7f0 }
+.coverage figcaption { margin-top:.3rem }
+
+.drafts { border-top:1px solid #95aa99; margin-top:1.5rem }
+.drafts h4 { margin:1.2rem 0 .5rem; font:normal 1.6rem Georgia,serif }
+.drafts div { border-top:1px solid #b5c6b6; margin-top:1rem }
+.drafts button { background:#193b30; border-color:#193b30; color:white }
+.drafts [role=alert] { color:#872e15 }

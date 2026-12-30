@@ -1,0 +1,172 @@
+"""Read a complete planned job under the caller's jobs transaction."""
+import json
+import re
+
+from .. import pending
+from ..contracts import canonical, digest
+from ..data.atlas import is_planned
+from . import ATTEMPT, PENDING_STAGES, PLANNED_VERSION, Blocked, _can_spend, _checked, _correction, _digest
+
+
+def _trace(db, job, order, limits, charges):
+    """Only a durable rename recovery proves interruption. Retry and repair are ambiguous."""
+    events = [dict(row) for row in db.execute("SELECT * FROM events WHERE job=? ORDER BY id", (job,))]
+    trace = iter((entry["state"], entry["detail"]) for entry in events if entry["detail"] != "resume")
+    for index, event in enumerate(events):
+        if event["detail"] == "resume" and (
+                not index or events[index-1]["state"] != event["state"]
+                or events[index-1]["detail"] not in {"queued", "checkpoint", "repair", "resume"}):
+            raise Blocked("unexpected between-stage resume")
+    spent = {}
+    recovered = False
+
+    def expect(state, detail):
+        if next(trace, None) != (state, detail):
+            raise Blocked("unexpected review event sequence")
+
+    def spend(stage):
+        if not _can_spend(limits, spent, stage):
+            raise Blocked("review repair budget exceeded")
+        spent[stage] = spent.get(stage, 0) + 1
+
+    expect("APPROVED", "queued")
+    for name in order:
+        stage, _, suffix = name.partition("-")
+        state = PENDING_STAGES[stage]
+        expect(state, "start")
+        event = next(trace, None)
+        while event == (state, "retry"):
+            spend(stage)
+            event = next(trace, None)
+        while event == (state, "recover"):
+            recovered = True
+            event = next(trace, None)
+        if event != (state, "checkpoint"):
+            raise Blocked("missing review checkpoint")
+        if stage == "evidence" and suffix:
+            expect("REPAIRING", "repair")
+            spend("render")
+    expect("BLOCKED", "independent checks incomplete or failed")
+    if next(trace, None) is not None or canonical(spent) != canonical(charges):
+        raise Blocked("review event ledger mismatch")
+    # A pre-intent retry may be a crash or a transient failure. It cannot
+    # establish either side of a clean/recovered pair on its own.
+    if not recovered and any(event["detail"] in {"retry", "resume"} for event in events):
+        recovered = None
+    return recovered, digest(events)
+
+
+def _read(path, expected):
+    if not _checked(path).is_file() or path.stat().st_nlink != 1:
+        raise Blocked("unsupported review file")
+    raw = path.read_bytes()
+    if _digest(raw) != expected:
+        raise Blocked("review input digest mismatch")
+    value = json.loads(raw)
+    if raw != canonical(value):
+        raise Blocked("noncanonical review input")
+    return value
+
+
+def _authority(factory, base, row):
+    spec = _read(base / "spec.json", row["spec_hash"])
+    approval = _read(base / "approval.json", row["approval_hash"])
+    if not is_planned(spec) or not factory.authority.verify(spec, approval):
+        raise Blocked("invalid planned spec or approval")
+    return spec, approval
+
+
+def recheck_files(factory, db, current):
+    """Recheck the external files after adjudication, under both registry locks."""
+    job = current["binding"]["job_id"]
+    row = factory.jobs._row(db, job)
+    base = _checked(_checked(factory.jobs.runs) / job)
+    attempts = _checked(base / "attempts")
+    for item in json.loads(row["done"]).values():
+        factory.jobs._validate(attempts / item["key"], item["key"], item)
+    _authority(factory, base, row)
+
+
+def _verify(factory, job, db):
+    from ..workflow import repair_labels
+
+    if not isinstance(job, str) or not re.fullmatch("[0-9a-f]{32}", job):
+        raise Blocked("invalid job id")
+    row = factory.jobs._row(db, job)
+    if (row["version"] != PLANNED_VERSION or row["state"] != "BLOCKED"
+            or any(row[k] is not None for k in ("pending", "lease", "expires"))):
+        raise Blocked("expected a completed planned review stop")
+    base = _checked(_checked(factory.jobs.runs) / job)
+    attempts = _checked(base / "attempts")
+    spec, approval = _authority(factory, base, row)
+    done = json.loads(row["done"])
+    charges = json.loads(row["repairs"])
+    count = sum(name.startswith("evaluate-") for name in done)
+    shared = [name for name in PENDING_STAGES if name not in ATTEMPT]
+    archived = [f"{name}-{i}" for i in range(count) for name in ATTEMPT]
+    if count > 2 or list(done) != [*shared, *archived, *ATTEMPT]:
+        raise Blocked("unexpected review checkpoint order")
+    recovery, events_sha256 = _trace(db, job, done, spec["limits"], charges)
+    _, verify = pending.adapters(job, dict(approval=approval, hash=row["approval_hash"]), {})
+    history = []
+    required = set(spec["acceptance_checks"])
+
+    def checkpoint(name, manifests):
+        stage, _, suffix = name.partition("-")
+        item = done[name]
+        fields = {"key", "manifest"}
+        if stage == "evaluate" and suffix:
+            fields.add("decision")
+        identity = [job, row["spec_hash"], row["approval_hash"], stage, PLANNED_VERSION, manifests]
+        if stage == "render" and history:
+            identity.append(history)
+        key = digest(identity)
+        if set(item) != fields or item["key"] != key:
+            raise Blocked("unbound review checkpoint")
+        folder = _checked(attempts / key)
+        manifest = _read(folder / "manifest.json", item["manifest"])
+        if manifest != dict(key=key, stage=stage, version=PLANNED_VERSION,
+                            spec_sha256=row["spec_hash"], files=manifest["files"]):
+            raise Blocked("invalid review manifest")
+        factory.jobs._validate(folder, key, item)
+        manifests[stage] = item["manifest"]
+        return folder / "artifacts"
+
+    common = {}
+    upstream = {name: checkpoint(name, common) for name in shared}
+    for index in range(count + 1):
+        suffix = f"-{index}" if index < count else ""
+        inputs, manifests = dict(upstream), dict(common)
+        for stage in ATTEMPT:
+            inputs[stage] = checkpoint(stage + suffix, manifests)
+        if verify(spec, inputs) is not True:
+            raise Blocked("invalid review evidence")
+        placement = history[-1]["overrides"]["placement"] if history else "preferred"
+        if json.loads((inputs["render"] / "run.json").read_bytes())["versions"]["placement"] != placement:
+            raise Blocked("unbound placement")
+        original = json.loads((inputs["evaluate"] / "evaluation.json").read_bytes())
+        expected = _correction(spec, original, required, repair_labels, index + 1, manifests, planned=True)
+        if suffix:
+            if not expected or canonical(done["evaluate" + suffix]["decision"]) != canonical(expected):
+                raise Blocked("invalid archived repair")
+            history.append(expected)
+            required.update(expected["blocking"])
+        elif expected and _can_spend(spec["limits"], charges, "render"):
+            raise Blocked("unfinished placement repair")
+
+    candidate = json.loads((inputs["candidate"] / "candidate-manifest.json").read_bytes())
+    qa = json.loads((inputs["evidence"] / "qa-report.json").read_bytes())
+    binding = dict(job_id=job, medium=spec["medium"], spec_sha256=row["spec_hash"],
+                   approval_sha256=row["approval_hash"], attempt_id=candidate["attempt_id"],
+                   candidate_sha256=digest(candidate), qa_sha256=digest(qa),
+                   artifacts={a["path"]: a["sha256"] for a in candidate["artifacts"]})
+    return dict(spec=spec, approval=approval, candidate=candidate, qa=qa, original=original,
+                inputs=inputs, binding=binding, recovery=recovery, events_sha256=events_sha256)
+
+
+def verified(factory, job: str, db) -> dict:
+    """Recheck persisted approval, every attempt and the exact review stop. Never advance the job."""
+    try:
+        return _verify(factory, job, db)
+    except (OSError, KeyError, IndexError, TypeError, AttributeError, RecursionError) as error:
+        raise Blocked("invalid review inputs") from error

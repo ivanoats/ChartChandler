@@ -1,0 +1,8 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {"type":"Feature","id":"route","properties":{"id":"route"},"geometry":{"type":"LineString","coordinates":[[-30.004,0.002],[-30,0.004],[-29.996,0.006]]}},
+    {"type":"Feature","id":"route-start","properties":{"id":"route-start"},"geometry":{"type":"Point","coordinates":[-30.004,0.002]}},
+    {"type":"Feature","id":"route-end","properties":{"id":"route-end"},"geometry":{"type":"Point","coordinates":[-29.996,0.006]}}
+  ]
+}

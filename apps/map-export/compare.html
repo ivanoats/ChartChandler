@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>__TITLE__ · Compare editions</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#163c35;--red:#a8391d;--hair:#c6ccbf;--paper:#fbf9f1}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.4 'Avenir Next',system-ui,sans-serif}
+main{min-height:520px;height:100vh;height:100dvh;display:flex;flex-direction:column;padding:18px clamp(12px,2vw,42px) 10px}
+header,nav,.group,.tag,footer,.title{display:flex;align-items:center}
+header,nav,footer{justify-content:space-between}
+header{padding-bottom:15px}
+.title{gap:14px}
+svg{display:block;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.6}
+.kicker{font-weight:750;letter-spacing:.15em;text-transform:uppercase;color:var(--red);font-size:11px}
+h1,h2{margin:0;font:normal 32px/1.16 Georgia,serif;letter-spacing:-.035em}
+h2{font-size:23px;letter-spacing:-.02em}
+a{color:inherit;text-underline-offset:4px;text-decoration-thickness:1px;font-weight:600}
+a:hover{color:var(--red)}
+.report{display:flex;align-items:center;gap:8px}
+nav{gap:12px;padding:12px 0;border-block:1px solid var(--hair)}
+.group{gap:4px}
+button,select{white-space:nowrap;border:1px solid transparent;background:none;color:inherit;font:600 14px 'Avenir Next',system-ui,sans-serif;cursor:pointer;border-radius:4px;height:40px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;touch-action:manipulation}
+select{border-color:var(--hair);background-color:white;padding:0 8px}
+.square{width:40px;padding:0;font:21px system-ui;border-color:var(--hair)}
+button:hover,button:focus-visible{background:#e6ebde}
+button[aria-pressed=true]{color:white;background:var(--ink)}
+:focus-visible{outline:3px solid #0977ad;outline-offset:2px}
+#fit{min-width:65px;font-variant-numeric:tabular-nums}
+#gray{margin-right:8px}
+#views{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr);column-gap:18px;flex:1;min-height:0;position:relative}
+.tag{gap:16px;padding:14px 0 10px}
+.tag b{color:var(--red);font-size:11px;letter-spacing:.09em;align-self:center;margin-right:-9px}
+.tag a{font-size:13px}
+.tag h2{margin-right:auto}
+#left,#right{grid-row:2}
+#left,.a{grid-column:1}
+#right,.b{grid-column:2}
+.pane{position:relative;overflow:hidden;touch-action:none;background:#e8e9df;user-select:none;cursor:zoom-in;min-height:0}
+.pane.zoom{cursor:grab}
+.pane.zoom:active{cursor:grabbing}
+img{display:block;position:absolute;top:0;left:0;pointer-events:none;transform-origin:0 0;box-shadow:0 0 0 1px #163c3520}
+.mono img{filter:grayscale(100%)}
+#views.swipe :is(.pane,#divider){grid-column:1/3;grid-row:2}
+.swipe #right{clip-path:inset(0 0 0 var(--split));pointer-events:none}
+.swipe .b{flex-direction:row-reverse}
+.swipe .b h2{order:-2;margin:0}
+.swipe .b b{order:-1;margin-right:0;margin-left:auto}
+#divider{display:none}
+.swipe #divider{display:block;overflow:hidden;position:relative;pointer-events:none}
+#divider::before{content:"";position:absolute;top:0;bottom:0;left:var(--split);width:2px;transform:translateX(-50%);background:white;box-shadow:0 0 4px #132e27}
+input{appearance:none;cursor:ew-resize;position:absolute;width:calc(100% + 42px);height:42px;margin:0;left:-21px;top:calc(50% - 21px);background:none;pointer-events:auto;touch-action:none;clip-path:inset(-6px 21px)}
+input::-webkit-slider-thumb{appearance:none;background:var(--ink);width:42px;height:42px;border:2px solid white;border-radius:50%;box-shadow:0 2px 8px #0003}
+input::-moz-range-thumb{background:var(--ink);width:38px;height:38px;border:2px solid white;border-radius:50%}
+#divider svg{color:white;position:absolute;top:50%;left:var(--split);transform:translate(-50%,-50%)}
+input:focus-visible{outline:none}
+#divider:focus-within::before{background:#0977ad;width:5px}
+footer{font-size:12px;color:#465b51;gap:16px;padding-top:10px}
+footer span:last-child{text-align:right}
+#status{position:absolute;top:50%;left:50%;background:white;transform:translate(-50%,-50%);box-shadow:0 3px 14px #0002}
+#status:not(:empty){padding:12px 16px}
+@media(max-width:880px){
+ nav{flex-wrap:wrap;gap:6px;padding:7px 0}
+ .pages{width:100%}
+ select{flex:1;min-width:0}
+ main{padding-top:10px}
+ header{padding-bottom:8px}
+ .title>svg{display:none}
+ h1{font-size:25px}
+ .tag{gap:12px;padding:8px 0}
+ #views{column-gap:10px}
+ .tag a{font-size:12px}
+ .tag h2{font-size:19px}
+ .swipe .b h2{margin-left:auto}
+ .tag b,.mode svg,.report svg,#gray svg{display:none}
+ .report{font-size:13px}
+}
+@media(max-width:650px) and (orientation:portrait){
+ main{min-height:670px}
+ #views:not(.swipe){grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto 1fr}
+ #views:not(.swipe) .b{grid-column:1;grid-row:3}
+ #views:not(.swipe) #right{grid-column:1;grid-row:4}
+ footer span:first-child{display:none}
+ footer{font-size:11px;padding-top:7px}
+}
+@media(max-width:570px){
+ button,select{font-size:13px;padding:0 7px}
+ .square{width:33px}
+ .group{gap:2px}
+ #gray{margin:0}
+ #fit{min-width:47px}
+ .tag{gap:9px}
+ .tag h2{font-size:17px}
+ h1{font-size:22px}
+ .kicker{font-size:9px}
+ .report{font-size:12px}
+ .long{display:none}
+}
+@media(max-width:370px){
+ button,select{font-size:12px;padding:0 5px}
+ .square{width:30px}
+ #fit{min-width:39px}
+ .tag{gap:6px}
+ .tag h2{font-size:16px}
+}
+@media(max-height:550px) and (orientation:landscape){
+ main{min-height:320px;padding:6px 12px}
+ header,footer{display:none}
+ .pages{width:auto}
+ select{width:140px}
+ button,select{font-size:12px;padding:0 5px;height:32px}
+ .square{width:30px}
+ #fit{min-width:40px}
+}
+</style>
+<main>
+<header>
+  <div class="title">
+    <svg width="51" height="45" viewBox="0 0 50 44" aria-hidden="true"><path d="M2 32 17 10l10 14M13 32 35 3l13 24M8 34l13-9 13 9 7-5M2 37q5-4 11 0t11 0 12 0 12 0"/></svg>
+    <div><div class="kicker">Chart Chandler · Edition review</div><h1>__TITLE__</h1></div>
+  </div>
+  <a class="report" href="critique.html"><span>Critique</span><svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg></a>
+</header>
+<nav aria-label="Comparison tools">
+  <div class="group pages">
+    <button class="square" id="prev" aria-label="Previous view">‹</button>
+    <select id="pick" aria-label="Compare a page or map">
+      <option value="joined.png">Joined trail sheets</option>
+    </select>
+    <button class="square" id="next" aria-label="Next view">›</button>
+  </div>
+  <div class="group mode" role="group" aria-label="Comparison mode">
+    <button id="pair" aria-pressed="true"><svg aria-hidden="true" width="19" height="18"><path d="M1 2h7v14H1zM11 2h7v14h-7z"/></svg>Pair</button>
+    <button id="swipe" aria-pressed="false"><svg aria-hidden="true" width="19" height="18"><path d="M1 3h5M1 3v12h5m7-12h5v12h-5M9.5 1v16"/></svg>Swipe</button>
+  </div>
+  <div class="group">
+    <button id="gray" aria-pressed="false"><svg aria-hidden="true" width="18" height="18"><circle cx="9" cy="9" r="7"/><path d="M9 2v14a7 7 0 0 1 0-14" fill="currentColor"/></svg>Grayscale</button>
+    <button id="minus" class="square" aria-label="Zoom out">−</button>
+    <button id="fit" title="Reset both views" aria-label="Reset both views">Fit</button>
+    <button id="plus" class="square" aria-label="Zoom in">+</button>
+  </div>
+</nav>
+<section id="views" aria-label="Linked editions">
+  <div class="tag a"><b>01</b><h2>Original</h2><a href="first/proof/print/guide.pdf" aria-label="Original PDF">PDF</a><a href="first/proof/web/index.html" aria-label="Original web map">Map</a></div>
+  <div class="pane" id="left" tabindex="0" aria-label="Original comparison view" role="group" aria-describedby="instructions"><img draggable="false" alt=""></div>
+  <div class="tag b"><b>02</b><h2>Revised</h2><a href="second/proof/print/guide.pdf" aria-label="Revised PDF">PDF</a><a href="second/proof/web/index.html" aria-label="Revised web map">Map</a></div>
+  <div class="pane" id="right" tabindex="0" aria-label="Revised comparison view" role="group" aria-describedby="instructions"><img draggable="false" alt=""></div>
+  <div id="divider"><input type="range" id="split" min="0" max="100" value="50" aria-label="Original share of view"><svg width="24" height="20" aria-hidden="true"><path d="M8 5l-5 5 5 5m8-10 5 5-5 5"/></svg></div>
+  <div id="status" role="status"></div>
+</section>
+<footer><span id="instructions">Drag to pan · Double-click or use + and − to zoom · Arrow keys to pan · 0 to fit</span><span>Linked views · Synthetic geography · Not for navigation</span></footer>
+</main>
+<script>
+"use strict";
+const el=id=>document.getElementById(id);
+const root=el("views"), pick=el("pick"), left=el("left"), right=el("right");
+const panes=[left,right], images=panes.map(p=>p.querySelector("img"));
+["Cover","Overview","Route notes","West sheet","East sheet","Elevation profile","Map key","Back cover"].forEach((name,i)=>{
+  pick.add(new Option("0"+(i+1)+"   ·   "+name,"proof/print/page-0"+(i+1)+".png"));
+});
+if (__WEB_PREVIEWS__) {
+  pick.add(new Option("Detail · Sable Road","turn.png"));
+  pick.add(new Option("Detail · Final climb","ascent.png"));
+  pick.add(new Option("Phone map · 390 px","view-mobile.png"));
+  pick.add(new Option("Desktop map","view-wide.png"));
+  pick.add(new Option("Phone map · 320 px","view-narrow.png"));
+}
+const clamp=(x,lo,hi)=>Math.min(Math.max(x,lo),hi);
+let width=0,height=0,cx=.5,cy=.5,k=1,seq=0;
+const base=()=>Math.min(left.clientWidth/width,left.clientHeight/height);
+function draw(){
+  if(!width||!base())return;
+  const x=left.clientWidth/2,y=left.clientHeight/2;
+  const w=width*base()*k,h=height*base()*k;
+  const lock=(c,m)=>m>.5?.5:clamp(c,m,1-m);
+  cx=lock(cx,x/w);cy=lock(cy,y/h);
+  images.forEach((img,i)=>{
+    img.style.transform="translate("+(panes[i].clientWidth/2-cx*w)+"px,"+(panes[i].clientHeight/2-cy*h)+"px) scale("+(base()*k)+")";
+    panes[i].classList.toggle("zoom",k>1);
+  });
+  el("fit").textContent=k===1?"Fit":Math.round(k*100)+"%";
+}
+function fit(){
+  cx=cy=.5;k=1;draw();
+}
+async function choose(){
+  const n=++seq;
+  width=0;
+  el("status").textContent="Loading…";
+  images.forEach((img,i)=>{
+    img.style.visibility="hidden";
+    img.src=(i?"second/":"first/")+pick.value;
+    img.alt=(i?"Revised":"Original")+" · "+pick.selectedOptions[0].text;
+  });
+  try{
+    await Promise.all(images.map(img=>img.decode()));
+    if(n!==seq)return;
+    const [a,b]=images;
+    if(a.naturalWidth!==b.naturalWidth||a.naturalHeight!==b.naturalHeight)
+      throw new Error("The two editions have different dimensions.");
+    width=a.naturalWidth;height=a.naturalHeight;
+    el("status").textContent="";
+    images.forEach(img=>img.style.visibility="visible");
+    fit();
+  }catch(e){
+    if(n===seq)el("status").textContent=e.name==="EncodingError"?"Could not open this pair. Keep both editions beside this viewer.":e.message;
+  }
+}
+function move(by){
+  pick.selectedIndex=(pick.selectedIndex+by+pick.length)%pick.length;choose();
+}
+function mode(swipe){
+  root.classList.toggle("swipe",swipe);
+  el("pair").setAttribute("aria-pressed",!swipe);
+  el("swipe").setAttribute("aria-pressed",swipe);
+  right.tabIndex=swipe?-1:0;
+  draw();
+}
+function zoom(f,x=0,y=0,dx=0,dy=0){
+  if(!width)return;
+  const s=base()*k;
+  k=clamp(k*f,1,12);
+  const t=base()*k;
+  cx+=(x/s-(x+dx)/t)/width;
+  cy+=(y/s-(y+dy)/t)/height;
+  draw();
+}
+pick.onchange=choose;
+const requested=new URLSearchParams(location.search).get("view");
+if (Array.from(pick.options).some(o=>o.value===requested))pick.value=requested;
+el("prev").onclick=()=>move(-1);
+el("next").onclick=()=>move(1);
+el("pair").onclick=()=>mode(false);
+el("swipe").onclick=()=>mode(true);
+el("gray").onclick=e=>e.currentTarget.setAttribute("aria-pressed",root.classList.toggle("mono"));
+el("split").oninput=()=>root.style.setProperty("--split",el("split").value+"%");
+el("split").oninput();
+el("fit").onclick=fit;
+el("plus").onclick=()=>zoom(Math.SQRT2);
+el("minus").onclick=()=>zoom(1/Math.SQRT2);
+panes.forEach(p=>{
+  p.onkeydown=e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.key==="+"||e.key==="=")zoom(Math.SQRT2);
+    else if(e.key==="-")zoom(1/Math.SQRT2);
+    else if(e.key==="0")fit();
+    else if(e.key==="PageDown"||e.key==="PageUp")move(e.key==="PageDown"?1:-1);
+    else if(e.key.startsWith("Arrow"))zoom(1,0,0,60*((e.key==="ArrowLeft")-(e.key==="ArrowRight")),60*((e.key==="ArrowUp")-(e.key==="ArrowDown")));
+    else return;
+    e.preventDefault();
+  };
+  function point(e){
+    const r=p.getBoundingClientRect();
+    return [e.clientX-r.x-r.width/2,e.clientY-r.y-r.height/2];
+  }
+  p.ondblclick=e=>zoom(k>=12?1/k:2,...point(e));
+  p.addEventListener("wheel",e=>{
+    if(e.ctrlKey||e.metaKey)return;
+    e.preventDefault();
+    zoom(Math.exp(-clamp(e.deltaY*(e.deltaMode?16:1),-125,125)*.003),...point(e));
+  },{passive:false});
+  const pointers=new Map();
+  function gesture(){
+    const [a,b]=pointers.values();
+    return b?[(a[0]+b[0])/2,(a[1]+b[1])/2,Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1]))]:[...a,1];
+  }
+  p.onpointerdown=e=>{
+    if(e.button!==0||pointers.size>=2)return;
+    pointers.set(e.pointerId,point(e));p.setPointerCapture(e.pointerId);
+  };
+  p.onpointermove=e=>{
+    if(!pointers.has(e.pointerId))return;
+    const [x,y,d]=gesture();
+    pointers.set(e.pointerId,point(e));
+    const [u,v,r]=gesture();
+    zoom(r/d,x,y,u-x,v-y);
+  };
+  p.onpointerup=p.onpointercancel=p.onlostpointercapture=e=>pointers.delete(e.pointerId);
+});
+new ResizeObserver(draw).observe(left);
+choose();
+</script>
+</html>

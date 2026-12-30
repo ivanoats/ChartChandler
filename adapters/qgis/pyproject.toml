@@ -1,0 +1,23 @@
+[project]
+name = "chart-chandler-qgis"
+version = "1.0.0"
+description = "Standalone QGIS batch renderer for synthetic map proofs"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+# The launcher uses the standard library. Only the pinned QGIS app loads GIS dependencies.
+dependencies = []
+
+[project.scripts]
+chart-render = "qgis_renderer:main"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["qgis_renderer"]
+
+[tool.hatch.build.targets.sdist]
+include = ["qgis_renderer", "tests", "chart-render", "LICENSE", "README.md", "pyproject.toml"]

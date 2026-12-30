@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file:; base-uri 'none'">
+<title>Reading the landscape · Chart Chandler</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#153c33;background:#fbfaf3;font:16px/1.5 "Avenir Next",system-ui,sans-serif}
+main{margin:auto;max-width:1560px;padding:20px clamp(16px,4vw,68px)}
+header,nav,.tools,footer,.row,.group,.key,figcaption{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+header,footer,.row,figcaption,nav,.tools{justify-content:space-between}
+header{border-bottom:1px solid #8da197;padding-bottom:14px;font-size:14px}
+.brand,.marker{font-size:12px;text-transform:uppercase;letter-spacing:.13em;font-weight:750;color:#963812}
+h1,h2{font:normal clamp(39px,4.2vw,65px)/1 Georgia,serif;letter-spacing:-.045em;margin:0}
+h2{font-size:clamp(23px,2vw,32px)}
+nav{margin:28px 0 12px}
+button,select{padding:9px 14px;min-height:42px;max-width:100%;background:transparent;line-height:1.25;font-family:inherit;font-size:15px;font-weight:600;color:inherit;border-radius:4px;border:1px solid #9caf9f;cursor:pointer}
+[aria-pressed=true]{background:#153c33;border-color:#153c33;color:#fff}
+button:hover,select:hover{border-color:#a1431a}
+:focus-visible{outline:3px solid #b9491c;outline-offset:4px}
+#purpose{font-size:19px;margin:0 0 24px}
+.tools{border-block:1px solid #b3c2b6;padding-block:12px}
+#proofs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin:22px 0}
+#proofs.solo{grid-template-columns:minmax(0,650px);justify-content:center}
+figure{margin:0;min-width:0;border-top:3px solid #c0cdc2;padding-top:12px}
+figure.chosen{border-color:#a43b14}
+.row{min-height:36px;align-items:baseline}
+.tag{font-size:13px;font-weight:600;color:#566a61}
+.chosen .tag{color:#963812}
+.frame{margin:12px 0 8px;border:1px solid #99ac9d;overflow:hidden;position:relative;aspect-ratio:342/266}
+.frame img{position:absolute;display:block;width:131.579%;top:-72.56%;left:-18.421%}
+.frame.even img{left:-10.526%}
+.frame.page{aspect-ratio:450/666}
+.frame.page img{width:100%;top:0;left:0}
+a{color:#155549;text-underline-offset:.23em}
+.key{gap:7px;font-size:14px}
+.dot{width:17px;height:17px;border:1px solid #0003}
+figcaption{font-size:14px;align-items:baseline}
+figcaption strong{font-variant-numeric:tabular-nums}
+.links{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;font-weight:600}
+aside{border-block:1px solid #a5b6a8;display:grid;grid-template-columns:1fr 1fr;gap:32px;padding:18px 0}
+p{margin:6px 0}
+aside strong{font-weight:700}
+aside p{font-size:15px}
+summary{cursor:pointer;font-weight:600;margin:16px 0 8px}
+details p,footer{font-size:14px}
+footer{border-top:1px solid #a5b6a8;padding-top:15px;margin-top:18px}
+@media(max-width:960px){main{padding-inline:16px}#proofs{gap:12px}.row{display:block}figcaption{display:block}.links{margin-top:7px}}
+@media(max-width:780px){#proofs,aside{grid-template-columns:minmax(0,1fr);gap:20px}main{max-width:610px}.row{display:flex}nav{margin-top:18px}.group{gap:6px}button,select{font-size:14px;padding-inline:9px}#purpose{font-size:16px;margin-bottom:15px}.tools{gap:12px}aside{gap:10px}}
+</style>
+<main>
+<header><span class="brand">Chart Chandler &nbsp; / &nbsp; Atlas studies</span><span>Fictional geography · Owner review pending</span></header>
+<nav><h1></h1><div class="group"><select id="place" aria-label="Valley"></select><select id="task" aria-label="Reading task"></select></div></nav>
+<p id="purpose"></p>
+<div class="tools">
+<div class="group"><select id="sheet" aria-label="Sheet"></select><span id="scale">1:20,000 in print</span></div>
+<div class="group"><button id="crop" aria-pressed="true">Trail detail</button><button id="page" aria-pressed="false">Full sheet</button></div>
+</div>
+<div id="proofs"></div>
+<aside aria-live="polite"><div><strong id="selection"></strong><p id="rationale"></p></div><div><strong id="measure"></strong><p id="explain"></p></div></aside>
+<details><summary>Evidence and limitations</summary><div id="evidence"></div>
+<p>Each PDF and map comes from a separately registered synthetic test job. The comparison uses the same projected paths at every color setting. Delivery checks cover print sheets and offline browser views. The blinded perturbation study covers print only.</p>
+<p>Reading tasks reuse complete atlases. No reader study was conducted. The color differences are measured between flat swatches under standard daylight. They cannot establish reader preference or task success.</p></details>
+<footer><span>Local proofs · No navigational use</span><div class="links"><a href="results.json">Plans and timings</a><a href="challenge.json">Blind tests</a><a href="manifest.json">File hashes</a></div></footer>
+</main>
+<script>
+const data=__RESULTS__;
+const $=id=>document.getElementById(id);
+const place=$("place"),task=$("task"),sheet=$("sheet");
+const profiles=new Map(data.plans.profiles.map(p=>[p.profile_id,p]));
+const tasks=data.plans.tasks.map(t=>t.comparison);
+const topics={woodland:["Woodland edges","woodland","land","Woodland","Open ground"],crossings:["Stream crossings","route","stream","Trail","Stream"],reproduction:["Monochrome copy","ink","paper","Ink","Paper"]};
+let page=false,plan;
+function make(tag,text,cls){
+  const element=document.createElement(tag);
+  if(text!==undefined)element.textContent=text;
+  if(cls)element.className=cls;
+  return element;
+}
+function link(text,path){const el=make("a",text);el.href=path;return el}
+function draw(){
+  const idx=+sheet.value,b=plan.brief,topic=topics[b.task],chosen=profiles.get(plan.selected);
+  const cards=$("proofs"),notes=$("evidence");
+  cards.replaceChildren();notes.replaceChildren();
+  cards.classList.toggle("solo",plan.candidates.length===1);
+  $("crop").setAttribute("aria-pressed",!page);
+  $("page").setAttribute("aria-pressed",page);
+  // Maintain the same spatial order across tasks. The study seed is retained in the evidence.
+  for(const [id,profile] of profiles){
+    const entry=plan.candidates.find(c=>c.profile_id===id);
+    if(!entry)continue;
+    const row=data.series.find(r=>r.source===b.source&&r.profile===id);
+    const path=row.folder+"/"+row.final+"/";
+    const fig=make("figure",undefined,id===plan.selected?"chosen":"");
+    const head=make("div",undefined,"row");
+    head.append(make("h2",profile.title),make("span",id===plan.selected?(id===b.baseline?"Selected · Baseline":"Selected"):id===b.baseline?"Baseline":"Alternative","tag"));
+    const frame=make("div",undefined,"frame"+(idx%2?" even":"")+(page?" page":""));
+    const img=make("img");img.src=path+"sheet-"+idx+".png";
+    img.alt=row.title+" sheet "+(idx+1)+" in "+profile.title+" · "+(page?"Full print page":"Trail detail");
+    frame.append(img);
+    const caption=make("figcaption"),key=make("div",undefined,"key");
+    for(let k=1;k<=2;k++){
+      const swatch=make("span",undefined,"dot");swatch.style.background=profile.palette[topic[k]];
+      key.append(swatch,make("span",topic[k+2]));
+    }
+    const links=make("p",undefined,"links");
+    links.append(link("PDF",path+"atlas.pdf#page="+(idx+1)),link("Interactive map",path+"index.html?sheet="+(idx+1)),link("Inspection",row.folder+"/inspection.json"));
+    caption.append(key,make("strong",entry.delta_e76.toFixed(2)+" ΔE"));
+    fig.append(head,frame,caption,links);cards.append(fig);
+    const p=make("p");p.append(link(profile.title,row.folder+"/evidence.json")," · "+row.repairs+" label correction"+(row.repairs===1?"":"s")+" per job · "+row.timings.print.render_s+" s print · "+row.timings.web.render_s+" s web (clean render stages)");
+    notes.append(p);
+  }
+  $("scale").textContent=b.sheet && b.sheet!==idx+1?"Reading task on sheet "+b.sheet:"1:20,000 in print";
+  $("selection").textContent="Selected for this task · "+chosen.title;
+  $("rationale").textContent=plan.reason;
+  if(chosen.profile_id==="atlas-heath-v1")$("rationale").textContent+=" Water and woodland are close in grayscale. Use Ink for monochrome copies.";
+  $("measure").textContent=b.constraint==="grayscale"?"Why only one treatment?":"How to read ΔE";
+  $("explain").textContent=b.constraint==="grayscale"?"This task calls for a neutral palette. Field survey and Heath use color, so the factory excluded them before comparison.":"Larger values indicate greater separation between the two swatches in CIELAB. Check the actual map for places where nearby symbols still compete.";
+}
+function pick(){
+  plan=tasks.find(p=>p.brief.source===place.value&&p.brief.task===task.value);
+  document.querySelector("h1").textContent=place.selectedOptions[0].text;
+  $("purpose").textContent=(plan.brief.sheet?"Sheet "+plan.brief.sheet+" task · ":"Series task · ")+plan.brief.purpose;
+  sheet.replaceChildren(...plan.pages.map((p,i)=>new Option("Sheet "+(i+1)+" of "+plan.pages.length,i)));
+  sheet.selectedIndex=(plan.brief.sheet||1)-1;
+  draw();
+}
+for(const [id,title] of new Map(data.series.map(r=>[r.source,r.title])))place.add(new Option(title,id));
+for(const [id,t] of Object.entries(topics))task.add(new Option(t[0],id));
+place.onchange=task.onchange=pick;sheet.onchange=draw;
+$("page").onclick=()=>{page=true;draw()};$("crop").onclick=()=>{page=false;draw()};
+pick();
+</script>
+</html>

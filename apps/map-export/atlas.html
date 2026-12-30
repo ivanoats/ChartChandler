@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>__TITLE__ · Chart Chandler</title>
+<style>
+:root{__COLORS__;font-family:"Avenir Next",system-ui,sans-serif;font-variant-numeric:tabular-nums;background:var(--paper);color:var(--ink)}
+*{box-sizing:border-box}
+body,h1,h2,p,ol{margin:0}
+main{margin:auto;max-width:1190px;padding:36px;display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:0 clamp(2rem,5vw,5rem);grid-template-rows:auto 1fr auto}
+header{padding-top:12px}
+.kicker,h2{font-weight:700;font-size:.75rem;text-transform:uppercase;letter-spacing:.14em}
+h1{font:normal clamp(2.6rem,5vw,4rem)/1.05 Georgia,serif;letter-spacing:-.045em;margin:.4em 0;overflow-wrap:anywhere}
+figure{margin:0;grid-area:1/2/4;width:min(100%,max(450px,calc((100svh - 185px) * __WIDTH__ / __HEIGHT__)));justify-self:center}
+#map{display:block;width:100%;aspect-ratio:__WIDTH__/__HEIGHT__;box-shadow:0 0 0 1px var(--ink);overflow:hidden;cursor:grab;background:var(--land);touch-action:none;user-select:none;-webkit-user-select:none}
+#map:active{cursor:grabbing}
+#map polyline{stroke-linejoin:round}
+.stop-label{fill:var(--ink);font:bold 11px Arial,sans-serif;stroke:var(--paper);stroke-width:3px;paint-order:stroke fill;stroke-linejoin:round}
+.stop-label,.stop-symbol{cursor:pointer}
+.active{stroke:var(--route);stroke-width:2.5px}
+.tools,.group,figcaption,.scale,#legend span{display:flex;align-items:center}
+.tools,.group{gap:5px}
+.tools,figcaption{justify-content:space-between;flex-wrap:wrap}
+.tools{padding-bottom:12px}
+button{font:inherit;font-size:.9rem;font-weight:600;cursor:pointer;background:transparent;color:inherit;padding:0 10px;min-width:40px;min-height:40px;border:1px solid color-mix(in srgb,var(--ink) 35%,transparent);border-radius:3px}
+button:disabled{opacity:.34;cursor:default}
+button:hover:enabled,button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#sheet{min-width:56px;text-align:center;font-size:.95rem;font-weight:600}
+#prev,#next,#zoom-in,#zoom-out{font-size:1.2rem}
+figcaption{padding-block:10px;font-weight:600;font-size:.8rem}
+.scale{gap:10px}
+#bar{height:7px;border:solid currentColor;border-width:0 1px 2px}
+h2{border-top:1px solid currentColor;padding:17px 0 9px}
+ol{list-style:none;padding:0 0 6px}
+#details{font-weight:600;padding:0 0 16px;min-height:2.5em}
+li button{display:flex;align-items:center;gap:14px;border:0;text-align:left;width:100%;padding-block:6px}
+li button::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor;flex:none}
+#legend{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:6px 0 20px;font-size:.88rem}
+#legend span{gap:9px}
+i{display:block;width:22px;height:4px;background:var(--route)}
+i.stop{height:10px;width:10px;margin:0 6px;border-radius:50%;background:var(--ink)}
+i.road{background:var(--road);box-shadow:0 0 0 1px var(--ink)}
+i.stream{height:2px;background:var(--stream)}
+i.water{height:12px;background:var(--water)}
+i.woodland{height:12px;background:var(--woodland)}
+i.contour{height:1px;background:var(--contour)}
+p,footer{font-size:.86rem;line-height:1.5}
+footer{border-top:1px solid currentColor;padding-top:1em;margin-top:22px}
+@media(max-width:740px){
+  main{display:block;max-width:550px;padding:14px}
+  header{padding:0}
+  h1{font-size:2.35rem;margin:.2em 0 .4em}
+  .kicker{font-size:.65rem}
+  figure{width:100%}
+  .tools{gap:4px}
+  button{padding-inline:7px}
+  #sheet{min-width:44px}
+  ol{display:grid;grid-template-columns:1fr 1fr}
+  li button{gap:8px;font-size:.84rem;overflow-wrap:anywhere}
+  #legend{grid-template-columns:repeat(auto-fit,minmax(115px,1fr))}
+}
+__OVERVIEW__</style>
+<main>
+<header><div class="kicker">Chart Chandler &nbsp; / &nbsp; __FAMILY__</div><h1>__TITLE__</h1></header>
+<figure>
+  <nav class="tools" aria-label="Sheet controls">
+    <div class="group">
+      <button id="prev" aria-label="Previous sheet">←</button>
+      <span id="sheet" aria-live="polite"></span>
+      <button id="next" aria-label="Next sheet">→</button>
+    </div>
+    <div class="group">
+      <button id="zoom-out" aria-label="Zoom out">−</button>
+      <button id="reset" aria-label="Reset map">Fit</button>
+      <button id="zoom-in" aria-label="Zoom in">+</button>
+    </div>
+  </nav>
+  <svg id="map" viewBox="0 0 __WIDTH__ __HEIGHT__" tabindex="0" xmlns="http://www.w3.org/2000/svg"
+    role="group" aria-label="Interactive trail sheet" aria-describedby="help">
+    <g id="layer"></g>
+  </svg>
+  <figcaption><div class="scale"><span id="bar"></span><span id="bar-label"></span></div><span>↑ &nbsp; Grid north</span></figcaption>
+</figure>
+<section>
+  <h2>__STOPS__</h2>
+  <ol id="stops"></ol>
+  <p id="details" role="status"></p>
+  <h2>Map key</h2>
+  <div id="legend">
+    <span><i></i>Trail</span><span><i class="stop"></i>Stop</span>
+    <span><i class="road"></i>Road</span><span><i class="stream"></i>Stream</span>
+    <span><i class="water"></i>Water</span>
+    <span><i class="woodland"></i>Woodland</span><span><i class="contour"></i>Contour</span>
+  </div>
+  <p id="help">Choose a stop to zoom in. Drag the map or use the arrow keys to pan. Use + and − to zoom, and 0 to fit the sheet.</p>
+</section>
+<footer><strong>Synthetic test data</strong><br>Fictional geography. Not for navigation.</footer>
+</main>
+<script type="application/json" id="pages">__PAGES__</script>
+<script>
+"use strict";
+const byId=id=>document.getElementById(id);
+const pages=JSON.parse(byId("pages").textContent);
+const map=byId("map"),layer=byId("layer");
+let page=0,k=1,x=0,y=0,drag=null;
+function paint(){
+  x=Math.max(__WIDTH__*(1-k),Math.min(0,x));
+  y=Math.max(__HEIGHT__*(1-k),Math.min(0,y));
+  layer.setAttribute("transform","translate("+x+" "+y+") scale("+k+")");
+  const pixels=k*map.getBoundingClientRect().width/__WIDTH__/pages[page].metres;
+  const distance=[1,2,5,10,20,50,100,200,500,1000,2000,5000].filter(n=>n*pixels<=130).pop()||1;
+  byId("bar").style.width=(distance*pixels)+"px";
+  byId("bar-label").textContent=distance+" m";
+}
+function zoom(factor,cx=__CX__,cy=__CY__){
+  const next=Math.max(1,Math.min(6,k*factor));
+  x=cx+(x-cx)*next/k;
+  y=cy+(y-cy)*next/k;
+  k=next;
+  paint();
+}
+function select(stop){
+  for(const el of layer.querySelectorAll(".stop-symbol"))el.classList.toggle("active",el.dataset.id===stop?.id);
+  for(const button of document.querySelectorAll("[data-stop]"))button.setAttribute("aria-pressed",String(button.dataset.stop===stop?.id));
+  byId("details").textContent=stop?stop.name+" · "+stop.km.toFixed(2)+" km from the start":"";
+  k=stop?__ZOOM__:1;
+  x=stop?__CX__-k*stop.point[0]:0;
+  y=stop?__CY__-k*stop.point[1]:0;
+  paint();
+}
+function sheet(n){
+  page=n;
+  byId("prev").disabled=n===0;
+  byId("next").disabled=n===pages.length-1;
+  byId("sheet").textContent=(n+1)+" / "+pages.length;
+  layer.innerHTML=pages[n].svg;
+  byId("stops").replaceChildren();
+  for(const stop of pages[n].stops){
+    const li=document.createElement("li"),button=document.createElement("button");
+    button.textContent=stop.name;
+    button.dataset.stop=stop.id;
+    button.onclick=()=>{
+      select(stop);
+      if(innerWidth<=740)map.scrollIntoView({block:"center"});
+    };
+    li.append(button);
+    byId("stops").append(li);
+  }
+  select(null);
+}
+byId("prev").onclick=()=>sheet(page-1);
+byId("next").onclick=()=>sheet(page+1);
+byId("zoom-in").onclick=()=>zoom(Math.SQRT2);
+byId("zoom-out").onclick=()=>zoom(1/Math.SQRT2);
+byId("reset").onclick=()=>select(null);
+map.onkeydown=e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.key==="+"||e.key==="=")zoom(Math.SQRT2);
+  else if(e.key==="-")zoom(1/Math.SQRT2);
+  else if(e.key==="0")select(null);
+  else if(e.key.startsWith("Arrow")){
+    x+=35*((e.key==="ArrowLeft")-(e.key==="ArrowRight"));
+    y+=35*((e.key==="ArrowUp")-(e.key==="ArrowDown"));
+    paint();
+  }else return;
+  e.preventDefault();
+};
+function point(e){
+  const r=map.getBoundingClientRect();
+  return [(e.clientX-r.left)*__WIDTH__/r.width,(e.clientY-r.top)*__HEIGHT__/r.height];
+}
+map.addEventListener("wheel",e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  e.preventDefault();
+  zoom(Math.exp(-Math.max(-100,Math.min(100,e.deltaY))*.004),...point(e));
+},{passive:false});
+map.onpointerdown=e=>{
+  if(e.button||drag)return;
+  const [a,b]=point(e);
+  drag={a,b,x,y,pid:e.pointerId,target:e.target.dataset.id};
+  map.setPointerCapture(e.pointerId);
+};
+map.onpointermove=e=>{
+  if(drag?.pid!==e.pointerId)return;
+  const [a,b]=point(e);
+  x=drag.x+a-drag.a;
+  y=drag.y+b-drag.b;
+  paint();
+};
+map.onpointerup=e=>{
+  if(drag?.pid!==e.pointerId)return;
+  const [a,b]=point(e);
+  if(drag.target && Math.hypot(a-drag.a,b-drag.b)<4){
+    select(pages[page].stops.find(s=>s.id===drag.target));
+  }
+  drag=null;
+};
+map.onpointercancel=map.onlostpointercapture=e=>{if(drag?.pid===e.pointerId)drag=null};
+const requested=Number(new URLSearchParams(location.search).get("sheet"));
+sheet(Number.isInteger(requested)?Math.max(0,Math.min(pages.length-1,requested-1)):0);
+new ResizeObserver(paint).observe(map);
+</script>
+</html>

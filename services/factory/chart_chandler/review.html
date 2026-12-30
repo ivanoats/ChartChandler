@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file:; form-action 'none'; base-uri 'none'">
+<title>Meridian Reach · Review proofs</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f8f6ed;color:#1b392d;margin:0;font:1rem/1.55 system-ui,sans-serif}
+main{max-width:76rem;margin:auto;padding:1.5rem clamp(1rem,4vw,4rem) 4rem}
+header,nav{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+header{border-bottom:2px solid;padding-bottom:1rem}
+header b{font:bold 1.55rem Georgia,serif;letter-spacing:-.05em}
+small{color:#84401e;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+h1,h2{font:normal clamp(2rem,5vw,4rem)/1.05 Georgia,serif;letter-spacing:-.04em;margin:2rem 0 .6rem}
+h2{font-size:2rem}
+p{max-width:69ch}
+a{color:inherit;text-underline-offset:4px}
+nav{justify-content:start;margin:1rem 0}
+.plates{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+figure{margin:0}
+img{width:100%;border:1px solid #b9c6ba;display:block;margin-bottom:.4rem}
+#gray:checked~.plates img{filter:grayscale(1)}
+fieldset{border:0;border-top:1px solid #97a89d;padding:.65rem 0 1.2rem;margin:1rem 0;min-width:0}
+legend{font-weight:700;padding:0 1rem 0 0}
+input,textarea,select,button{font:inherit;accent-color:#1b392d}
+input:not([type=checkbox]),textarea,select{display:block;width:100%;margin:.25rem 0 .65rem;border:1px solid #6e8273;background:white;color:inherit;padding:.45rem}
+.row{display:grid;grid-template-columns:1fr 2fr 2fr;gap:1rem}
+button{padding:.7rem 1rem;background:#214735;color:white;border:0;cursor:pointer}
+:focus-visible{outline:3px solid #a24210;outline-offset:3px}
+code{overflow-wrap:anywhere}
+details{margin:1.5rem 0;border-block:1px solid #97a89d;padding:.85rem 0}
+summary{font-weight:650;cursor:pointer}
+#runs section{border-top:1px solid #b9c6ba;padding:.75rem 0}
+#runs h3{font-size:1rem;margin:0}
+#runs nav{margin:.4rem 0}
+#runs code{font-size:.8rem}
+@media(max-width:700px){.plates,.row{grid-template-columns:1fr}.plates{max-width:24rem;margin:auto}}
+</style>
+<main>
+<header><b>Chart Chandler</b><small>Proofs · Awaiting owner review</small></header>
+<h1>Meridian Reach</h1>
+<p>Can a reader trace the route, locate both stops and follow the crossing between sheets? This fictional study uses the same three vertices in print and on screen. Open each PDF to inspect the layout at actual size.</p>
+<input id="gray" type="checkbox"> <label for="gray">Preview print sheets in grayscale</label>
+<div class="plates">
+<figure><a href="print/map.pdf"><img alt="Route from lower left to upper right" src="print/map.png">Overview PDF</a></figure>
+<figure><a href="print/left/map.pdf"><img alt="Start to shared seam" src="print/left/map.png">01 A · Left PDF</a></figure>
+<figure><a href="print/right/map.pdf"><img alt="Shared seam to end" src="print/right/map.png">01 B · Right PDF</a></figure>
+</div>
+<nav><a href="print/map.qgz">Editable project</a><a href="print/map.gpkg">GeoPackage</a><a href="evidence.json">Automated evidence</a><a id="web" href="web/index.html">Interactive map</a></nav>
+<p id="local"></p>
+<details id="checkpoints" hidden>
+<summary>Worker evidence · 4 jobs</summary>
+<p>Each medium has one resumed run and one uninterrupted run. The paired checks compare the route, sheet crossings and repeated output. Each job retains its original findings.</p>
+<div id="runs"></div>
+</details>
+<h2>Visual assessment</h2>
+<p id="rubric">Score each dimension from 0 to 2. The proposed minimum is 1 on every applicable dimension and 1.5 overall. Explain any score below 2 with a remedy. Only terrain may be marked inapplicable, with a reason.</p>
+<form id="form">
+<div id="dimensions"></div>
+<h2>Viewing conditions</h2>
+<p>Record what you actually inspected. Include the size, device or viewing mode and any problems you observed.</p>
+<div id="evidence"></div>
+<label>Reviewer <input id="reviewer" autocomplete="off"></label>
+<label>Owner decision <select id="decision"><option value="">Undecided</option><option value="reject">Request revision</option><option value="approve">Approve this benchmark</option></select></label>
+<p>Download saves a local copy of the form. It does not accept a job or send anything. Unsaved notes disappear on reload.</p>
+<button type="button" id="download">Download review</button>
+</form>
+</main>
+<script type="application/json" id="binding">__REVIEW_BINDING__</script>
+<script>
+const id = key => document.getElementById(key);
+const form = JSON.parse(id("binding").textContent);
+const diagnostic=form.jobs.some(job=>job.pending);
+if(diagnostic){
+  document.querySelector("header small").textContent="v0.3 · Diagnostic proof";
+  id("rubric").textContent="Score each dimension from 0 to 2 and note any changes a reader needs. These notes stay separate from owner approval.";
+  id("decision").closest("label").hidden=true;
+  id("decision").replaceChildren();
+  id("download").textContent="Download inspection notes";
+  id("checkpoints").hidden=false;
+  const counts={print:0,web:0};
+  for(const job of form.jobs){
+    const section=document.createElement("section");
+    const title=document.createElement("h3");
+    const medium=job.medium==="print"?"Print":"Web";
+    title.textContent=medium+" · "+(counts[job.medium]++===0?"Resumed after render":"Uninterrupted");
+    const links=document.createElement("nav");
+    links.setAttribute("aria-label",title.textContent);
+    for(const [key,label] of [["intent-ledger","Intent"],["source-manifest","Source"],["style-profile","Style"],
+                               ["design-plan","Design"],["candidate-manifest","Candidate"],["qa-report","Independent QA"]]){
+      const link=document.createElement("a");
+      link.href="records/"+job.id+"/"+key+".json";
+      link.textContent=label;
+      links.append(link);
+    }
+    const fingerprint=document.createElement("code");
+    fingerprint.textContent="QA SHA-256 · "+job.pending.qa_sha256;
+    section.append(title,links,fingerprint);
+    id("runs").append(section);
+  }
+}
+if(location.protocol==="file:"){
+  id("web").hidden=true;
+  id("local").textContent="To inspect the interactive map offline, serve this proof folder on loopback using the command in the README, then open review.html through that server.";
+}
+function label(key){
+  const text=key.replaceAll("_"," ").replace("figure ground","figure–ground").replace("typography composition marginalia","typography, composition and marginalia").replace("gis","GIS");
+  return text[0].toUpperCase()+text.slice(1);
+}
+for(const key of Object.keys(form.dimensions)){
+  const group=document.createElement("fieldset");
+  group.innerHTML='<legend></legend><div class="row"><label>Score<select><option value="">Unscored</option><option value="0">0 · Fails</option><option value="1">1 · Revise</option><option value="2">2 · Meets</option></select></label><label>Observation<textarea rows="2"></textarea></label><label>Remedy<textarea rows="2"></textarea></label></div>';
+  group.querySelector("legend").textContent=label(key);
+  const select=group.querySelector("select");
+  if(key==="terrain_contrast")select.add(new Option("N/A","n/a"));
+  select.id=key;
+  group.querySelectorAll("textarea").forEach((el,i)=>el.id=key+(i?"_remedy":"_notes"));
+  id("dimensions").append(group);
+}
+for(const key of Object.keys(form.evidence)){
+  const item=document.createElement("label");
+  item.textContent=label(key);
+  const input=document.createElement("textarea");
+  input.id=key; input.rows=2;
+  item.append(input); id("evidence").append(item);
+}
+id("download").onclick=()=>{
+  for(const [key,row] of Object.entries(form.dimensions)){
+    const selected=id(key).value;
+    row.score=selected==="n/a"?selected:selected===""?null:Number(selected);
+    row.notes=id(key+"_notes").value;
+    row.remedy=id(key+"_remedy").value;
+  }
+  for(const key of Object.keys(form.evidence))form.evidence[key]=id(key).value;
+  form.reviewer=id("reviewer").value;
+  form.owner_decision=diagnostic?"":id("decision").value;
+  form.reviewed_at=form.owner_decision?new Date().toISOString():"";
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(form,null,2)],{type:"application/json"}));
+  a.download=diagnostic?"meridian-reach-notes.json":"meridian-reach-review.json"; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+};
+</script>
+</html>

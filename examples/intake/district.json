@@ -1,0 +1,8 @@
+{
+  "purpose": "Compare the woodland boundary with open ground across a fictional district.",
+  "audience": "New volunteers comparing the entire study area on a single screen.",
+  "needs": ["woodland", "interactive"],
+  "geography": {"bbox": [15.0, -27.01, 15.058, -26.99]},
+  "page_budget": 3,
+  "priority": "fewest_pages"
+}

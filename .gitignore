@@ -1,0 +1,29 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+runs/
+node_modules/
+.next/
+*.tsbuildinfo
+.uv-cache/
+
+.DS_Store
+.pnpm-store/
+dist/
+next-env.d.ts
+
+# Local planning material, credentials and generated evidence
+docs/archive/deferred-*.md
+docs/*.zip
+.env.*
+!.env.example
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.pem
+*.key
+
+# Private S13 study materials remain outside the public tree and distributions.
+fixtures/oracles/s13.json
+tests/acceptance/test_pilot_oracle.py

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file:; base-uri 'none'">
+<title>Label placement · Chart Chandler</title>
+<style>
+*{box-sizing:border-box}
+body{background:#faf8ef;color:#163a34;font:16px/1.45 "Avenir Next",system-ui,sans-serif;margin:0}
+main{max-width:1340px;margin:auto;padding:20px clamp(15px,3vw,45px)}
+header,footer,nav,section,figcaption,.tools,.links{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+header,footer,figcaption{justify-content:space-between}
+header,footer{font-size:14px}
+header strong,.number{font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#9d3719;font-size:12px}
+h1,h2{font-family:Georgia,serif;font-weight:400;letter-spacing:-.035em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,4vw,55px)}
+h2{font-size:clamp(22px,2vw,30px)}
+h2 .number{vertical-align:middle;margin-right:.7em}
+a{color:#12483b;text-underline-offset:.2em;text-decoration-thickness:1px}
+nav{justify-content:space-between;margin:24px 0 18px}
+button,select{border:1px solid #a5b8ac;color:inherit;background:#fffef8;font:inherit;font-size:15px;font-weight:600;padding:.55em .8em;min-height:42px;border-radius:4px;max-width:100%;cursor:pointer}
+label{display:flex;align-items:center;gap:8px;font-size:14px}
+[aria-pressed=true]{background:#153e34;color:white;border-color:#153e34}
+button:hover,select:hover{border-color:#a43715}
+:focus-visible{outline:3px solid #b0461a;outline-offset:3px}
+.tools{padding:12px 0;border-block:1px solid #b3c5b9;justify-content:space-between}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+img{display:block;width:100%;border:1px solid #a8b9aa}
+figure{margin:0;min-width:0}
+figcaption{padding:16px 0 12px}
+.links{font-size:14px;font-weight:600}
+p{margin:9px 0;font-size:15px}
+footer{padding:18px 0;border-top:1px solid #b3c5b9;margin-top:16px}
+details{margin-top:16px;padding-top:14px;border-top:1px solid #b3c5b9}
+summary{cursor:pointer;font-weight:600}
+#change{font-family:Georgia,serif;font-size:19px;margin:16px 0 4px}
+#sheet{min-width:105px}
+@media(max-width:740px){.pair{grid-template-columns:1fr;gap:0}header{gap:4px}nav{margin-top:14px}.tools{gap:8px}figcaption{padding:10px 0}p{font-size:14px}label{flex-wrap:wrap}main{padding-block:12px}section{gap:6px}}
+</style>
+<main>
+<header><strong>Chart Chandler &nbsp; / &nbsp; Label placement</strong><span>Atlas proofs · Owner review pending</span></header>
+<nav aria-label="Atlas"><h1></h1><section><select id="place" aria-label="Atlas"></select><select id="style" aria-label="Treatment"></select></section></nav>
+<div class="tools">
+<section><select id="sheet" aria-label="Sheet"></select><select id="attempt" aria-label="Compare with"></select></section>
+<section><button id="detail" aria-pressed="true">Detail</button><button id="sheetView" aria-pressed="false">Full sheet</button></section>
+</div>
+<div class="pair"></div>
+<p id="change" role="status"></p>
+<details><summary>Independent checks and recovery</summary><div id="checks"></div></details>
+<footer><span>Fictional geography · Local design study</span><section class="links"><a id="geography">GeoJSON</a><a id="report">Paired evidence</a><a href="manifest.json">File hashes</a></section></footer>
+</main>
+<script>
+const views=__VIEWS__;
+const $=s=>document.querySelector(s);
+const place=$("#place"),style=$("#style"),sheet=$("#sheet"),attempt=$("#attempt");
+const names={preferred:"Original",alternates:"Alternate positions",leaders:"Leader lines"};
+const profiles={"atlas-survey-v1":"Field survey","atlas-ink-v1":"Ink","atlas-heath-v1":"Heath"};
+let detail=true,view;
+function link(text,url){
+  const a=document.createElement("a");a.textContent=text;a.href=url;return a;
+}
+function panel(stage,heading,n){
+  const path=view.folder+"/"+stage.name+"/";
+  const fig=document.createElement("figure"),cap=document.createElement("figcaption"),h=document.createElement("h2");
+  const number=document.createElement("span");number.className="number";number.textContent=n;
+  h.append(number,heading);
+  const links=document.createElement("div");links.className="links";
+  links.append(link("PDF",path+"atlas.pdf#page="+(+sheet.value+1)),link("Map",path+"index.html?sheet="+(+sheet.value+1)));
+  cap.append(h,links);
+  const img=document.createElement("img");
+  img.alt=view.title+" · "+heading+" · Sheet "+(+sheet.value+1);
+  img.src=path+(detail?"detail-":"sheet-")+sheet.value+".png";
+  const p=document.createElement("p");p.textContent="All sheets · "+stage.observations.print;
+  fig.append(cap,img,p);
+  return fig;
+}
+function draw(){
+  const before=view.stages[attempt.value],after=view.stages.at(-1);
+  $(".pair").replaceChildren(panel(before,names[before.name],"01"),panel(after,names[after.name],"02"));
+  const moved=view.pages[sheet.value];
+  $("#change").textContent=moved.length?"Repositioned on this sheet · "+moved.join(" / "):"Label positions on this sheet stayed the same.";
+  $("#detail").setAttribute("aria-pressed",detail);
+  $("#sheetView").setAttribute("aria-pressed",!detail);
+}
+function pick(){
+  view=views.find(v=>v.title===place.value&&v.profile===style.value);
+  $("h1").textContent=view.title;
+  sheet.replaceChildren(...view.pages.map((_,i)=>new Option("Sheet "+(i+1)+" of "+view.pages.length,i)));
+  sheet.selectedIndex=Math.max(0,view.pages.findIndex(p=>p.length));
+  attempt.replaceChildren(...view.stages.slice(0,-1).map((s,i)=>new Option("Compare with "+names[s.name].toLowerCase(),i)));
+  attempt.hidden=attempt.length<2;
+  $("#checks").replaceChildren();
+  for(const stage of view.stages){
+    const p=document.createElement("p"),path=view.folder+"/"+stage.name+"/";
+    p.append(names[stage.name]+" · ",link("Print",path+"print.json")," · ",link("Web",path+"web.json")," · "+stage.observations.web);
+    $("#checks").append(p);
+  }
+  const note=document.createElement("p");
+  note.textContent="Print and web each recovered after an interruption during the first repair. Final page pixels and web files matched the uninterrupted runs. Label checks cover all sheets. Visual approval remains open.";
+  $("#checks").append(note);
+  $("#report").href=view.folder+"/evidence.json";
+  $("#geography").href=view.folder+"/data.geojson";
+  draw();
+}
+for(const name of new Set(views.map(v=>v.title)))place.add(new Option(name,name));
+for(const id of new Set(views.map(v=>v.profile)))style.add(new Option(profiles[id],id));
+place.onchange=style.onchange=pick;
+sheet.onchange=attempt.onchange=draw;
+$("#detail").onclick=()=>{detail=true;draw()};
+$("#sheetView").onclick=()=>{detail=false;draw()};
+pick();
+</script>
+</html>

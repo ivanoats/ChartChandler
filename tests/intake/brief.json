@@ -1,0 +1,15 @@
+{
+  "purpose": "Help readers identify the start and end of a fictional route.",
+  "audience": "Readers of a small printed guide",
+  "task": "publish",
+  "extent": "The entire fictional 1 km square",
+  "currency": "Use the frozen v0.1 test fixture",
+  "rights": "Synthetic test data, permitted for project testing",
+  "delivery": "A guidebook page",
+  "page": "6 × 9 in with a left binding, 0.75 in inside and 0.375 in outside margins",
+  "accessibility": "Readable in grayscale with distinct shapes for the endpoints",
+  "essential_layers": ["route"],
+  "omissions": [],
+  "style": "Muted context with a clearly visible route",
+  "max_cost_usd": 0
+}

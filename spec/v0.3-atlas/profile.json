@@ -1,0 +1,25 @@
+{
+  "id": "atlas-2",
+  "base": "v0.3",
+  "changes": {
+    "source-manifest": {
+      "required_features.maxItems": 128,
+      "transformations.items.enum": ["EPSG:32626"]
+    },
+    "style-profile": {
+      "layers.maxItems": 128,
+      "layers.items.properties.role.enum": ["focus", "reference", "context"],
+      "typography.properties.unit.enum": ["pt", "svg-unit"],
+      "layouts.items.enum": ["series", "overview"]
+    },
+    "design-plan": {
+      "layers.maxItems": 128,
+      "layers.items.properties.role.enum": ["focus", "reference", "context"],
+      "layout.enum": ["series", "overview"],
+      "scale.enum": [20000, 25000, 30000, 40000]
+    },
+    "candidate-manifest": {
+      "adapter.enum": ["reportlab", "svg"]
+    }
+  }
+}

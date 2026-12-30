@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "design-plan",
+  "properties": {
+    "version": {
+      "const": "0.1"
+    },
+    "profile": {
+      "type": "string",
+      "minLength": 1
+    },
+    "hierarchy": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    },
+    "omissions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "principles": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    },
+    "layout": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generalization": {
+      "type": "string",
+      "minLength": 1
+    },
+    "palette": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minProperties": 1
+    }
+  },
+  "type": "object",
+  "required": [
+    "version",
+    "profile",
+    "hierarchy",
+    "omissions",
+    "principles",
+    "layout",
+    "generalization",
+    "palette"
+  ],
+  "additionalProperties": false
+}

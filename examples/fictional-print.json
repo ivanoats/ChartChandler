@@ -1,0 +1,97 @@
+{
+  "version": "0.1",
+  "id": "fictional_print",
+  "title": "Meridian Reach",
+  "status": "approved",
+  "synthetic": true,
+  "purpose": "Explore a fictional route and locate its endpoints",
+  "audience": "Factory test evaluator",
+  "medium": "print",
+  "medium_rationale": "Trace the same route across a fixed spread with editable source layers",
+  "geography": {
+    "description": "Invented longitude and latitude, for testing only",
+    "crs": "EPSG:4326",
+    "extent": [
+      -30.005,
+      0,
+      -29.995,
+      0.01
+    ],
+    "tolerance_m": 1
+  },
+  "sources": [
+    {
+      "id": "synthetic",
+      "uri": "fixtures/fictional.geojson",
+      "license": "Synthetic test data, permitted for project testing",
+      "snapshot": "v0.1",
+      "sha256": "8f74170d54551499fadd8efe39ba7ca5398d82036e8151864bb5778d6f8a9535",
+      "approval": "approved"
+    }
+  ],
+  "layers": [
+    {
+      "id": "route",
+      "source_id": "synthetic",
+      "role": "focus",
+      "purpose": "Show test route",
+      "required": true
+    }
+  ],
+  "style": {
+    "profile_id": "river-muted-v1",
+    "influences": [
+      "General national park-style muted earth tones"
+    ],
+    "palette": {
+      "forest": "#294E3D",
+      "sage": "#E3EADD",
+      "river": "#527E99",
+      "sandstone": "#EDE3D1",
+      "charcoal": "#252525"
+    },
+    "principles": [
+      "route dominates context",
+      "terrain supports orientation",
+      "reduce label clutter"
+    ]
+  },
+  "print": {
+    "trim_width_in": 6,
+    "trim_height_in": 9,
+    "bleed_in": 0.125,
+    "binding_side": "left",
+    "binding_safe_in": 0.75,
+    "other_safe_in": 0.375,
+    "dpi": 300,
+    "formats": [
+      "PDF",
+      "PNG",
+      "QGZ"
+    ]
+  },
+  "web": null,
+  "acceptance_checks": [
+    "GEO-01",
+    "GEO-02",
+    "GEO-03",
+    "GEO-04",
+    "SRC-01",
+    "PRT-01",
+    "PRT-02",
+    "PRT-03",
+    "VIS-01",
+    "RUN-01",
+    "DEL-01"
+  ],
+  "limits": {
+    "max_cost_usd": 0,
+    "max_runtime_seconds": 1200,
+    "max_repairs_per_stage": 2,
+    "max_repairs_total": 5
+  },
+  "restrictions": [
+    "Synthetic fixture only; no navigational use",
+    "No paid services or public deployment"
+  ]
+}

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>Field proofs · Chart Chandler</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#173d36;--paper:#faf9f3;--line:#ccd3c8;--muted:#52675e;--accent:#944728}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 "Avenir Next",system-ui,sans-serif}
+main{max-width:1510px;margin:auto;padding:0 clamp(16px,4vw,66px) 40px}
+header,nav,.brand,.tools,.pager,.actions,footer{display:flex;align-items:center;gap:1rem}
+header,footer,.tools{justify-content:space-between}
+header{padding:22px 0;border-bottom:2px solid;flex-wrap:wrap}
+.brand{font:bold 23px Georgia,serif;letter-spacing:-.04em;gap:10px}
+small,.cap,dt{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+small{color:var(--accent)}
+button,a{font:inherit;color:inherit;cursor:pointer}
+button{background:none;border:0;padding:0}
+a{text-underline-offset:4px}
+:focus-visible{outline:3px solid #a84d22;outline-offset:3px}
+nav{gap:4px}
+nav button{border-radius:2px;min-height:40px;padding:6px 16px;font-size:15px;font-weight:600}
+nav button[aria-pressed=true],.primary{background:var(--ink);color:white}
+nav button[aria-pressed=false]:hover,#choices button:hover{background:#e6ebdf}
+.content{display:grid;grid-template-columns:minmax(288px, 340px) minmax(0,1fr);gap:clamp(26px,4.5vw,78px);padding:32px 0}
+aside{padding:6px 0}
+h1{margin:8px 0 24px;font:normal clamp(40px,4vw,54px)/1 Georgia,serif;letter-spacing:-.055em}
+.cap,dt{color:var(--muted)}
+#choices{margin:8px 0 24px;border-top:1px solid var(--line)}
+#choices button{display:flex;align-items:center;gap:13px;width:100%;padding:13px 10px;border-bottom:1px solid var(--line);text-align:left;font-weight:600}
+#choices button[aria-pressed=true]{background:#e6ebdf;box-shadow:inset 3px 0 var(--ink)}
+#choices button[aria-pressed=true]:after{content:"→";margin-left:auto}
+.swatch{height:24px;width:32px;display:inline-block;border:1px solid #0002;border-radius:2px;transform:rotate(-4deg)}
+[data-task=woodland] .swatch{background:linear-gradient(135deg,#9dced0 33%,#61245f 33% 39%,#bfcbab 39% 75%,#f5e2c6 75%)}
+[data-task=crossings] .swatch{background:linear-gradient(135deg,#a6d8e0 33%,#b5361d 33% 39%,#f4eedc 39% 75%,#d4e3c9 75%)}
+[data-task=reproduction] .swatch{background:linear-gradient(135deg,#ccc 33%,#111 33% 39%,#fff 39% 75%,#e6e6e6 75%)}
+h2{font:normal 25px/1.23 Georgia,serif;letter-spacing:-.02em;margin:6px 0 12px}
+p{margin:.7rem 0}
+#why,footer,details p{font-size:14px;color:var(--muted)}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:14px 10px;border-block:1px solid var(--line);padding:16px 0;margin:20px 0}
+dd{margin:3px 0 0;font-weight:600;font-size:15px}
+.actions{gap:10px;flex-wrap:wrap}
+.actions a{padding:11px 14px;border:1px solid var(--ink);border-radius:3px;font-size:14px;font-weight:600;text-decoration:none}
+.actions a:hover{background:#385b4c;color:white}
+figure{margin:0;min-width:0}
+.tools{padding:0 0 12px;flex-wrap:wrap;font-size:14px;font-weight:600}
+.pager{gap:12px}
+.pager button{height:36px;width:36px;border:1px solid #93a59a;border-radius:50%;font-size:19px}
+.pager button:disabled{opacity:.32;cursor:default}
+#enlarge{display:flex;justify-content:center;align-items:center;height:clamp(515px,72vh,960px);padding:24px;background:#dfe4db}
+img{display:block;max-width:100%;max-height:100%;object-fit:contain;box-shadow:0 4px 14px #19332523}
+figcaption{padding:12px 0;font-size:14px;line-height:1.6}
+summary{cursor:pointer;font-weight:600;padding:15px 0}
+details{border-top:1px solid var(--line)}
+#records section{display:flex;gap:14px;flex-wrap:wrap;padding:8px 0;font-size:14px}
+#records b{min-width:170px}
+footer{border-top:1px solid var(--line);padding-top:18px;flex-wrap:wrap}
+@media(max-width:900px){.content{grid-template-columns:minmax(0,1fr);gap:12px;padding:18px 0}h1{font-size:40px;margin-bottom:16px}#choices{display:flex;gap:4px;margin:4px 0 12px;border:0}#choices button{flex:1;justify-content:center;gap:7px;padding:10px 4px;border:1px solid var(--line);font-size:14px}#choices button[aria-pressed=true]:after{content:none}.swatch{display:none}dl{grid-template-columns:repeat(4,1fr);margin:12px 0;padding:10px 0}#enlarge{height:auto;padding:12px}img{width:auto;max-height:85vh}header{padding:14px 0;gap:8px}nav{order:3;width:100%}nav button{flex:1}h2{font-size:21px}}
+@media(max-width:530px){header small{display:none}dl{grid-template-columns:1fr 1fr;gap:6px}nav button{padding:7px 0}.tools{gap:5px}#choices button{font-size:13px}.actions a{padding:10px;font-size:13px}#records b{width:100%}}
+</style>
+<main>
+<header>
+<div class="brand"><svg width="32" height="34" viewBox="0 0 32 34" aria-hidden="true"><circle cx="16" cy="17" r="12" stroke="currentColor" fill="none"/><path d="M16 0l5 19-5-3-5 3Z" fill="#a64b28"/><path d="M16 34L11 19l5 3 5-3Z" fill="currentColor"/></svg>Chart Chandler</div>
+<nav aria-label="Valley"></nav><small>Field proofs · v0.3</small>
+</header>
+<div class="content">
+<aside>
+<div class="cap">Synthetic trail atlas</div>
+<h1></h1>
+<div class="cap">Reading task</div>
+<div role="group" aria-label="Reading task" id="choices"></div>
+<div id="audience" class="cap"></div><h2 id="purpose"></h2>
+<p id="why"></p>
+<dl><div><dt>Print scale</dt><dd id="scale"></dd></div><div><dt>Page trim</dt><dd id="trim"></dd></div>
+<div><dt>Layout</dt><dd id="layout"></dd></div><div><dt>Treatment</dt><dd id="profile"></dd></div></dl>
+<div class="actions"><a id="pdf" class="primary">Open print PDF ↗</a><a id="web">Interactive map ↗</a></div>
+</aside>
+<figure>
+<div class="tools"><div class="pager"><button id="prev" aria-label="Previous sheet">←</button><span aria-live="polite" id="sheet"></span><button id="next" aria-label="Next sheet">→</button></div><a id="full">Full resolution ↗</a></div>
+<a id="enlarge" aria-label="Open sheet at full resolution"><img alt=""></a>
+<figcaption><strong>On this sheet</strong> &nbsp; <span id="names"></span></figcaption>
+</figure>
+</div>
+<details><summary>View the design and checks for this brief</summary>
+<p>Print and web share the same geographic frames. Each interrupted job resumed after rendering and reproduced the clean files. The original reports retain their outstanding review checks.</p>
+<div id="records"></div></details>
+<footer><span>Fictional geography · For design review only</span><a href="comparison.json">All six briefs and job records ↗</a></footer>
+</main>
+<script>
+const cases=__CASES__;
+const $=s=>document.querySelector(s);
+const names={crossings:"Crossings",woodland:"Woodland",reproduction:"Monochrome"};
+const styles={"atlas-survey-v1":"Field survey","atlas-heath-v1":"Heath","atlas-ink-v1":"Ink"};
+let current=cases.find(c=>c.key===location.hash.slice(1))||cases.find(c=>c.key==="copper-vale-woodland");
+let page=0;
+function turn(n){
+  page=n;
+  const c=current;
+  $("#sheet").textContent=c.pages.length===1?"Single sheet":"Sheet "+(page+1)+" of "+c.pages.length;
+  $("#prev").disabled=!page;
+  $("#next").disabled=page===c.pages.length-1;
+  $("#names").textContent=c.pages[page].join(" · ");
+  $("img").alt=c.title+" "+names[c.task]+" print sheet "+(page+1);
+  $("img").src=$("#full").href=$("#enlarge").href=c.key+"/print/page-"+String(page+1).padStart(2,"0")+".png";
+  $("#audience").textContent=c.audience+(c.focus?" · Task on sheet "+c.focus:"");
+  $("#pdf").href=c.key+"/print/atlas.pdf#page="+(page+1);
+  $("#web").href=c.key+"/web/index.html?sheet="+(page+1);
+}
+function choose(title,task){
+  current=cases.find(c=>c.title===title&&c.task===task);
+  const c=current;
+  document.title=title+" · "+names[task]+" · Chart Chandler";
+  $("h1").textContent=title;
+  for(const b of document.querySelectorAll("nav button"))b.setAttribute("aria-pressed",b.textContent===title);
+  for(const b of document.querySelectorAll("#choices button"))b.setAttribute("aria-pressed",b.dataset.task===task);
+  $("#purpose").textContent=c.purpose;
+  $("#why").textContent=c.rationale;
+  $("#trim").textContent=c.trim.join(" × ")+" in";
+  $("#scale").textContent="1:"+c.scale.toLocaleString("en-US");
+  $("#layout").textContent=c.family==="overview"?"Landscape overview":"Portrait series";
+  $("#profile").textContent=styles[c.profile];
+  $("#records").replaceChildren();
+  for(const job of c.jobs){
+    const section=document.createElement("section"),title=document.createElement("b");
+    const mode=job.interrupted?"resumed":"clean";
+    title.textContent=(job.medium==="print"?"Print":"Web")+" · "+mode;
+    section.append(title);
+    for(const [file,text] of [["intent-ledger","Intent"],["source-manifest","Source"],["design-plan","Plan"],["style-profile","Style"],["candidate-manifest","Candidate"],["qa-report","QA"]]){
+      const a=document.createElement("a");
+      a.href=c.key+"/"+job.medium+"/"+mode+"/"+file+".json";
+      a.textContent=text;
+      section.append(a);
+    }
+    $("#records").append(section);
+  }
+  turn((c.focus||1)-1);
+}
+for(const title of new Set(cases.map(c=>c.title))){
+  const button=document.createElement("button");
+  button.textContent=title;
+  button.onclick=()=>choose(title,current.task);
+  $("nav").append(button);
+}
+for(const [key,label] of Object.entries(names)){
+  const button=document.createElement("button");
+  button.dataset.task=key;
+  const swatch=document.createElement("span");
+  swatch.className="swatch";
+  button.append(swatch,label);
+  button.onclick=()=>choose(current.title,key);
+  $("#choices").append(button);
+}
+$("#prev").onclick=()=>turn(page-1);
+$("#next").onclick=()=>turn(page+1);
+choose(current.title,current.task);
+</script>
+</html>

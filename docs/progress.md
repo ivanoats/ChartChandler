@@ -1,0 +1,220 @@
+# Chart Chandler progress
+
+2026-12-30 Pacific time · macOS 27.3 arm64 · synthetic work only
+
+**[ADR-023 implemented](adr-023-verification.md).** The 0.3.1 worker supersedes the PDF and native toolchain recorded for the earlier proofs below. Regenerate both media before reviewing a new candidate.
+
+**Six atlas briefs verified.** The [field proofs](../runs/reading-room-qt9gby8_/index.html) compare four print scales and two layouts with their corresponding offline web maps. The [trial report](brief-trials.md) explains each choice.
+
+**Active worker verified through QA.** The [v0.3 diagnostic proof](../runs/candidate-6a3ed72a51/review.html) includes the original records from all four jobs. See the [worker trial](worker-v0.3.md) for reproduction and review boundaries.
+
+**Native print restored.** The [new Meridian Reach proof](../runs/candidate-7ff472060e/review.html) uses QGIS 4.4.1 and a fresh MapLibre run. Owner review remains open. The [new comparison](../runs/treatments-c18haikb/index.html) shows which styles the factory recommends for six reading tasks. The [Larchwater editions](guidebook.md#compare-editions) and Meridian Reach proofs remain separate. All use synthetic inputs.
+
+## Meridian Reach evidence · 2026-12-27 Pacific
+
+Extracted all 40 archive entries with exclusive creation. The existing local Git directory, Finder metadata and docs directory were preserved. No files collided. The ZIP SHA-256 was `cf9d4656b55695b2e5353f93002f332096458079e476dec89a0e2670c20d25a2`. The original MapSpec, three supplied example JSON files, planar geometry and two starter test modules remain unchanged. All 14 starter tests passed before implementation.
+
+The integrated suite ran 79 tests in 65.124 seconds, with no failures or skips. The [README](../README.md) contains the commands and local directory bindings. Logs are local under `runs/`. The staging record in [verification](verification.md) predates this work.
+
+| Spike | Observed outcome | Disposition |
+|---|---|---|
+| S1 | Two clean offline pnpm and uv installs, TypeScript checks and both Next and Vite builds. Started the loopback API and production studio, checked SSE cursor replay and preview at 1360 and 390 CSS pixels. | Keep Next for the studio. Vite proved the standalone export. No equivalent Vite studio or comparative footprint measurement yet. |
+| S2 | Python Draft 2020-12 and Ajv agreed on 34 schema cases. Generated types compile. Tests reject changed approvals, nonfinite values, duplicate IDs, bad references and unauthorized inputs. | Python owns semantics and canonical hashes. A valid schema alone confers no authority. |
+| S3 | The baseline recovered after process exit across the filesystem and database boundary. LangGraph replay and overlapping invocations duplicated writes without application safeguards. | Keep SQLite. See [experiments](orchestration-results.md). |
+| S4 | Offscreen QGIS exported overview and two adjacent sheets for both input families. Reopened projects, inspected relative sources, fonts, 450 × 666 pt bleed, 432 × 648 pt trim, 1875 × 2775 pixels at 300 dpi and actual layout. | [Mac native verification](../tests/renderers/print/README.md). No Linux native claim. |
+| S5 | Offline MapLibre loaded the route and terminals. Keyboard zoom, layer visibility, stop selection, attribution and browser errors were checked. GeoJSON transferred 478 bytes. A PMTiles tile took 1,551 bytes across three range requests. | [Keep GeoJSON for this scale](../tests/renderers/web/pmtiles.md). The Vite JavaScript chunk is about 1.03 MB before compression. |
+| S6 | Independent probes rejected altered geometry, seam, scale, unsafe text, wrong boxes, missing credit, missing rights, bad hashes, deleted recovery event and false completion. | Visual check remains open. No benchmark was marked accepted. |
+| S7 | Blocked browser writes, invalid host and forwarding headers, oversized or nonfinite JSON, unpinned inputs, path escapes, symlinks, paid budgets and stale approvals. Cancellation stopped native work without a partial deliverable. | Local trusted operator only. No arbitrary model tools, external acquisition or multi-user security claims. |
+| S8 | Scripted interview and design tests cover five medium choices, ambiguity, revisions, three proposed treatments, hierarchy, optional omissions and required endpoints. | Structured planning works. The operator still supplies a MapSpec. A single muted style is rendered. |
+
+## Meridian Reach
+
+The invented route and both endpoint identities come from one WGS84 source, SHA-256 `8f74170d54551499fadd8efe39ba7ca5398d82036e8151864bb5778d6f8a9535`. Print uses EPSG:3395 at 1:12,500 for this near-equatorial example only. The original local metre grid remains a separate 1:10,000 layout test.
+
+The independent comparison read both geographic ledgers, all four committed stage sets and the actual products. It verified two interrupted renders, identical decoded print pixels and identical web assets across reruns. Five coordinate comparisons per pair had zero measured displacement. The printed pages crossed the seam at 442.13 and 442.17 m against 442.30 m on the projected web route, inside the 1 m tolerance. A separate GeoPandas read of the three GeoPackages matched the web coordinates within 1 mm.
+
+The benchmark folders are `runs/benchmark-b47hm9ls` for geographic print and `runs/benchmark-8s__fhsa` for web. The original grid runs are in `runs/benchmark-x8eot6dw`. The inspection copy is `runs/candidate-7a0ba4ed01`. Its manifest covers the two media, form and evidence. Browser verification confirmed that the three images loaded, grayscale toggled and downloading an untouched form preserved all bindings and left the decision empty.
+
+## Toolchain
+
+| Area | Verified versions |
+|---|---|
+| Workspace | Node 24.21.0 from nvm, pnpm 11.25.0, TypeScript 5.9.3, Next 16.5.3, React 19.3.1 |
+| Web | Vite 8.4.6, MapLibre GL JS 5.24.2, Playwright 1.66.1, cached Chromium 160.0.8195.19 |
+| Factory | uv 0.14.0, CPython 3.12.14, SQLite 3.53.1, FastAPI 0.169.1, Pydantic 2.14.4, uvicorn 0.58.0, jsonschema 4.26.0 |
+| Geometry and QA | Shapely 2.2.0, pyproj 3.8.0, Pillow 13.0.0, PyMuPDF 2.3, pypdf 7.4.2 |
+| Native QGIS | QGIS 4.4.1-Auckland, Python 3.12.11, Qt 6.11.3, GDAL 3.13.3, PROJ 9.9.0 |
+| Homebrew | GDAL and OGR 3.13.4, PROJ 9.9.1, GEOS 3.15.1, Tippecanoe 2.79.0 |
+| Optional reader | GeoPandas 1.2.1, pyogrio 0.13.0, GDAL 3.12.4 |
+
+The shell defaults were Node 26.15.1 and Python 3.15.3. Use the pinned versions. The local Playwright browser needed `CHART_CHROMIUM="$HOME/Library/Caches/ms-playwright/chromium_headless_shell-1259/chrome-headless-shell-mac-arm64/chrome-headless-shell"` and permission to start outside the agent sandbox. An upstream SWIG deprecation warning appeared at Python shutdown. Dependency locks cover packages. The Mac apps, browser, fonts and CRS data have separate version or file checks.
+
+## Remaining work at the Meridian Reach milestone
+
+- Review the visual evidence before deciding whether this benchmark meets the provisional rubric. The sparse route exercises geometry and mechanics. It cannot calibrate dense labeling, complex terrain or general cartographic quality.
+- Add more fully rendered design alternatives and a bounded repair policy for independently detected map defects. The current runner retries explicit transient faults and blocks failed QA. It has no unrestricted repair or model path.
+- After synthetic acceptance, select an unrelated, openly licensed benchmark with explicit permission and a pinned snapshot. Keep the real-data path disabled until then.
+- No commercial license, model provider, nonzero budget, remote, deployment or publication decision was made. All changes remain local. Historical archive notes do not define the current data scope.
+
+## Larchwater design study
+
+2026-12-27 Pacific time. Added [three comparison plates](larchwater.md) as a local design experiment outside the approved fixture list. The current folder is `runs/larchwater-rrhd9glv`. QGIS reopened all 15 layers. The study checks found 61, 39 and 41 non-overlapping text bounds in the survey, atlas and night styles. The sampled stream heights had no downstream increase. Offline Chromium passed the comparison, keyboard, grayscale and shared viewport tests from 320 to 1360 CSS pixels. These observations supplement the earlier benchmark. Production approval remains unchanged.
+
+## Larchwater field guide · 2026-12-27 Pacific
+
+The [guide workflow](guidebook.md) produced an eight-page book, GIS project and standalone interactive companion in `runs/guide-0x65kgkl/proof`. The separate local inspection archive is `runs/guide-0x65kgkl/Larchwater-guide.zip`. All 36 entries passed archive integrity and manifest verification. The cover, facing sheets, grayscale spread and joined map previews are outside the immutable job directories. The joined image preserves every pixel from both detail maps.
+
+- The two print jobs and two web jobs ran through Factory with a shared pinned archive and separate synthetic decisions. In each medium one run recovered after a forced exit between renaming the render and committing it to SQLite. The paired evaluator confirmed identical rendered pages, web assets and profile data. It measures rendered strokes within two pixels of the sheet crossing. This tolerance accounts for the width and raster sampling of the trail. The source geometry remains unchanged.
+- Independent inspection checked 673 height samples, 630 print plate controls, 210 PDF route controls, four waypoint positions in Chromium, physical scale bars, trim, bleed, margins, 300 dpi page parity and the editable project links. The web scale measured within 1 m at the tested zoom levels. The offline file viewer passed desktop and mobile checks from 320 to 1360 CSS pixels. The four labeled plates contain 129 non-overlapping text bounds.
+- The first layout exposed a scale-bar conversion error. A negative test now rejects that error. The initial short-lease crash test lost the lease while compressing the PDF. The compositor now runs in a monitored child. A regression also caught the specialized template appearing among generic interview choices. Keeping it scoped to compatible guide drafts restored those three choices.
+- The native regression suite passed 89 tests with no skips in 117.015 seconds on this Mac. The final suite log is `runs/guide-regression-final.log`. The existing SWIG shutdown warning and local-grid PROJ messages persist.
+- The automated evidence is complete for this fixture. Owner cartographic review remains outstanding. Neither these artifacts nor Meridian Reach are recorded as accepted. No external input, deployment or paid service was used.
+
+## Larchwater edition review · 2026-12-27 Pacific
+
+An independent Codex reviewer scored [edition one](reviews/larchwater-01.md) 13/18. The first revision scored [16/18](reviews/larchwater-02-draft.md). The reviewer spotted a 600 m contour figure under the new sheet-change tab and a detached phone label at West Narrows. The factory now reserves the tab footprint before placement and prefers closer labels on the phone. Both paper and web notes identify the sheet change as a book instruction. The [final second edition](reviews/larchwater-02.md) scored 17/18. One point remains open for the interactive profile. The vertical scale changes relative to horizontal distance with window size. The printed caption explains vertical exaggeration more clearly.
+
+- [ADR-010](adr/010-guide-editions.md) records the edition and comparison workflow. The final run is `runs/guide-62ihstu4`. Two interrupted jobs recovered. Their eight rendered pages and web assets matched the clean jobs. The independent cross-edition check found the same GeoPackage, DEM, world file, frames, scale, route data, stop positions and 673 profile samples as `runs/guide-0x65kgkl`. Book pages 1–7 changed. The back cover was unchanged.
+- The [comparison](../runs/editions-r_ph661o/index.html) passed all 14 views, linked pan and zoom, keyboard slider, grayscale and browser widths from 320 through 1360 px. The [review](../runs/editions-r_ph661o/critique.html) links to matched views. All four stop names measured 13 CSS px at 320 and 390 px viewport widths and 15 px at 1360 px. The revised companion also passed the offline guide interaction tests.
+- The eight pairs in the comparison PDF matched the 16 source trims when rasterized at 72 dpi. All 40 payload hashes matched between the comparison ZIP, manifest and local folder. The print compositor guard rejected the earlier overlap when checked against the revised tab location. Recomposition with this guard produced eight identical 300 dpi page images. The PDF bytes differed. The print comparison measures rendered pages.
+- The native suite passed 95 tests with no skips in 55.739 seconds. See `runs/revised-regression.log`. A SWIG deprecation warning persists. VIS-01 remains unverified until owner review. This local screen comparison did not test physical printing, binding or live assistive technology.
+
+## Reading the interactive elevation profile · 2026-12-27 Pacific
+
+The second edition now calculates its vertical scale from the same transforms that draw the trace. The first [profile review](reviews/larchwater-02-profile.md) raised accessibility and audience fit to 2/2. The reviewer also flagged a tablet case where a 0.99× ratio was technically accurate but distracting. In the final run, `runs/guide-ulw9lmuh`, a ratio that rounds to 1.0 at one decimal place reads as nearly equal scales. The locator shifts its scale bar to the upper left when the lower left would hide a stop in the route view.
+
+The caption shares the print guide’s measured rise over the final 1.4 km. Browser tests measured the slope of the rendered trace independently of the plotting code. They checked the distance slider’s accessible description in the Chromium accessibility tree, keyboard interaction, all four stop names and screen widths from 320 through 1920 CSS pixels. A 390 × 844 screen showed 2.3× exaggeration and a 1920 × 640 screen showed 0.5× compression. A keyboard test and an accessibility tree inspection cannot establish live screen reader behavior.
+
+The native suite passed 95 tests in 135.270 seconds with no skips. See `runs/profile-regression.log`. Both clean and interrupted builds passed their paired checks. The existing local-grid PROJ messages, font alias and SWIG warnings persist. This implements the existing ADR-010 treatment. The owner review gate remains open.
+
+The [final independent review](reviews/larchwater-02-profile-final.md) confirmed 18/18 provisionally. The [refreshed comparison](../runs/editions-fjnywpno/critique.html) includes both mobile profiles. All 14 viewer choices passed. The guide archive matched all 41 payload hashes and the comparison archive matched all 42. The eight printed page images and map rasters are unchanged from the previous second edition.
+
+## Autonomous label repair · 2026-12-28 Pacific
+
+[ADR-011](adr/011-bounded-repair.md) and [ADR-012](adr/012-route-atlas.md) cover the worker and sheet planner. The [offline comparison](../runs/atlas-review-oe0ojarg/index.html) was generated from `runs/atlas-jw96zpav`. See the [workflow](atlas.md) for regeneration and limits. Independent agents contributed planning, evaluation and visual critique. The producer retained the separate acceptance checks.
+
+- Two fictional routes, three palettes, two media and two execution paths produced 24 jobs. All 12 interrupted jobs recovered after the first corrected render was renamed. The six paired reports verified equal final print pixels, web bytes and verdicts against the corresponding clean jobs. Copper Vale used two corrections per job and Juniper Wash used one. The second Copper Vale sheet stayed pixel-identical across attempts in every palette.
+- The [screen critique](reviews/atlas-01.md) prompted a Water key, clearer road crossings, expanded crops and explicit all-sheet counts. The [recheck](reviews/atlas-02.md) confirmed those fixes. The new initial Fox Spring placement conflicted with Split Rock. The alternate search resolved that conflict while leaving part of a stream behind the name. Screen review and machine checks leave VIS-01 open. Each job is blocked pending review and each supplemental RUN-01 check passed.
+- The native regression suite passed all 126 tests with no skips in 69.554 seconds. See `runs/atlas-refined-regression.log`. Shapely transform and SWIG deprecation warnings remain. The workspace typecheck and build passed with a Vite chunk size warning. Production Studio and the local API passed revision selection, print and web preview, narrow layout and event replay checks. The temporary servers stopped.
+- Offline Chromium checked 42 comparison combinations, links and image dimensions, with additional narrow layouts at 390 and 320 CSS pixels. All 145 payload hashes matched the manifest and ZIP. The archive SHA-256 is `ddaca9e2e66d55b8a0273cff03424ce9d634c6d71f0b4a6d3c4bcc0960c21880`. Generated evidence stays outside Git. The local feature branch is `feature/cartographic-repair`.
+
+## Handoff and contract freeze · 2026-12-29 Pacific
+
+Compared the v0.3 folder and ZIP with `25ebf90` before changing the working tree. See the [assessment](handoff-v0.3.md). Commit `8acf817` records the ADR crosswalk. A separate read-only audit found a Python/Ajv discrepancy for terminal newlines. Commit `f3dfab6` fixes the Python interpretation of anchored patterns. Commit `dbf2ee3` isolates the versioned contracts and integrates A6's independent review checks.
+
+| Gate | Current evidence |
+|---|---|
+| S1 | macOS arm64, Node 24.21.0, pnpm 11.25.0, TypeScript 5.9.3, Next 16.5.3, Python 3.12.14, uv 0.14.0. The first cold build could not find React in its offline store. Selecting the existing project store explicitly allowed two clean locked installs with 85 packages reused and zero downloads each. Typecheck, Next and Vite builds passed. CLI help and production Studio smoke passed, including SSE replay, revisions and both preview media. Temporary servers shut down. |
+| S2 | 20 foundation, draft API and historical contract tests passed. Python and Ajv agreed on 41 MapSpec cases including terminal newlines in IDs, colors and hashes. Regenerating the declaration produced identical bytes. |
+| S9 | Ten schemas, 224 structural parity cases and 16 dedicated tests including eight independent A6 cases passed. TypeScript compiled both generations. The [version inventory](../spec/v0.3/versions.json) SHA-256 is `8b29be5d69637cd6c64ff01c4d8e9833851f2cbd116fd2cb95cac242be9294bb`. The freeze covers one synthetic attempt per record. The new contracts have no execution or approval endpoint. |
+| S4 | Initial native run had 124 passes and two QGIS subprocess exits with code −9. On retry the pinned app was missing under both Applications directories. Cause unknown. No installation, version substitution or change to the native checks. Fresh projected export and repeat/cancel checks remain open. |
+| S5 and cross-media | The existing MapLibre adapter produced fresh clean and interrupted runs in `runs/benchmark-dh0fpmi1`. Rechecked the retained QGIS pair in `runs/benchmark-b47hm9ls`. RUN-01, GEO-02 and GEO-03 passed. Maximum coordinate error was 0 m. Seam comparisons were within 1 m. VIS-01 stays unverified. |
+| Regression | 140 passed and the two native tests were explicitly skipped in the final 142-test run. Vite size, Shapely transform and SWIG warnings remain. |
+
+The [paired report](../runs/v03-pair.json) SHA-256 is `3e9a8d1a06987f68b07f2b7f8b4ca40e6917e90ef6f4d084407362d59244b99b`. The [local evidence inventory](../runs/v03-evidence-5c13f18069ec.json) SHA-256 is `5c13f18069ec97f0ffd581a098f560da15cf412e13fc53d40b7f2a92133af78d`. It links each of the four render manifests and independent reports. All 34 native and web payload digests were checked. Individual records and the original Larchwater editions remain unchanged. The run logs are under `runs/v03-*` outside Git.
+
+For this machine, use the pinned Node and Python environments, the local Chromium path described above and the existing project cache.
+
+```sh
+export UV_OFFLINE=1 NEXT_TELEMETRY_DISABLED=1
+export npm_config_store_dir="$PWD/.pnpm-store" pnpm_config_store_dir="$PWD/.pnpm-store"
+sh scripts/clean-build.sh
+pnpm typecheck && pnpm build
+node scripts/studio-smoke.mjs runs/atlas-jw96zpav
+export CHART_PRINT_RUNS=runs/benchmark-b47hm9ls CHART_WEB_RUNS=runs/benchmark-dh0fpmi1
+python -m unittest discover -s tests -v
+python -m chart_chandler.evaluate.benchmark "$CHART_PRINT_RUNS" "$CHART_WEB_RUNS"
+```
+
+Follow the [S9 verification steps](contracts-v0.3.md#verify-without-changing-the-contracts). Once the pinned app is available, run the [native checks](../tests/renderers/print/README.md) and regenerate the print benchmark. Before claiming a v0.3 end-to-end result, integrate the registry, render adapters and durable candidate-bound review, then repeat independent checks. No model evaluation, human study, corpus acquisition or owner acceptance took place.
+
+## Restored native print · 2026-12-29 Pacific
+
+Restored QGIS 4.4.1 in the existing Homebrew cask target under `~/Applications` from the cached installer. No files were downloaded. The SHA-256 matched the cached Homebrew metadata, `f975372b6330fa7449f7aa7661865ff55c8e59209a319e7ad64baa62d5a4d94b`. The macOS signature check identified the Open Source Geospatial Foundation and Gatekeeper accepted the notarized developer ID. The pinned PROJ database and system fonts matched. QGIS reported 4.4.1-Auckland, Python 3.12.11, GDAL 3.13.3, Qt 6.11.3 and PROJ 9.9.0.
+
+All six [native tests](../tests/renderers/print/README.md) passed in 66.127 seconds. The benchmark commands in the [workspace guide](../README.md) produced fresh isolated print and web pairs in `runs/benchmark-p5fhpugs` and `runs/benchmark-r4r5rnr1`. Each included a crash after the render rename and an uninterrupted job. Native exports reopened each QGZ with its two layers. The [comparison](../runs/restore-pair.json) passed RUN-01, GEO-02 and GEO-03. Its SHA-256 `3e9a8d1a06987f68b07f2b7f8b4ca40e6917e90ef6f4d084407362d59244b99b` matches the earlier geometric summary. The ledgers and four job IDs are new.
+
+The [unsigned review](../runs/candidate-7ff472060e/review.html) and [overview PDF](../runs/candidate-7ff472060e/print/map.pdf) are local proofs. GeoPandas and pyogrio read the overview and both sheets and matched the web route and endpoints within 1 mm. Chromium checked all three pages, grayscale and unsigned review export. VIS-01 remains open. The earlier missing-app report describes the state before restoration.
+
+## v0.3 synthetic experiments · 2026-12-29 Pacific
+
+A0 integrated scoped work by A3, A6 and A7 against the frozen S9 contracts. The [experiment report](experiments.md) includes the tasks, outcomes, caveats and reproduction commands. [ADR-017](adr/017-synthetic-comparisons.md) limits how these results may be used.
+
+- **Pending evidence.** Four newly verified print and web jobs each yielded eight linked records through QA. The [manifest](../runs/pending-wy8quyuy/manifest.json) covers 37 files. Its SHA-256 is `8afe962f8bbdf05a6247b0e8b2c4e3dda4cbcfa0b2a3ca47e922d47fe300c0ec`. A6 preserved every individual verdict. Paired evidence stays separate.
+- **S10–S11.** The trail at North Bluff is visible again. Seed 731 produced identical plans, 15 matching PDFs including intermediate repairs, matching print pixels and matching web hashes across two 24-job runs. The [first](../runs/treatments-c18haikb/results.json) and [second](../runs/treatments-6mnmw_xb/results.json) comparisons used `runs/explore-6zgj0fwk` and `runs/explore-bkitjhqk`. Chromium verified 90 offline views at 320, 390 and 1380 CSS pixels. All 154 ZIP entries matched their local files. Archive SHA-256 is `13c168b8fcab3c1d4919717386cc37bcc9ca5ae31272f4f09a0d9944d561f85b`.
+- **S12.** Each trial localized 36 of 36 injected print defects and cleared all 12 controls. Only the hashes of six artificially redacted scale samples varied. No diagnosis, repair or reader-success claim follows.
+- **S14.** Twelve journal tests passed, including eight forced process exits during replay of externally pinned test records. The live worker still uses its existing authority and checkpoints.
+- **Regression.** The [native-enabled suite](../runs/v03-complete.log) passed 168 tests in 67.354 seconds with no skips. Python and Ajv agreed on 224 cases across ten schemas. The declarations check and both TypeScript projects passed. Shapely and SWIG emitted deprecation warnings.
+
+Next, verify the v0.3 record path during worker execution, including cancellation and restart, then repeat S3–S8. Independent human review and owner acceptance remain open. S13 recruitment, external data, model calls and paid work have not begun.
+
+## Active v0.3 benchmark and browser trials · 2026-12-29 Pacific
+
+A0 integrated A7 recovery, A6 independent checks and a separate real-worker fault harness on the local feature branch. [ADR-018](adr/018-pending-worker.md) limits execution to an opt-in synthetic benchmark. The [worker verification](worker-v0.3.md) documents all seven checkpoints. The earlier retrospective projections and legacy owner review remain available.
+
+- The [native-enabled regression run](../runs/retry-full.log) passed 187 tests in 82.996 seconds without skips. All 224 parity cases across ten schemas passed. Both TypeScript projects and the frozen declaration check passed. SWIG and Shapely deprecation warnings remain.
+- Four fresh Meridian Reach jobs, including two recovered renders, passed paired geographic and repeatability checks. The [proof manifest](../runs/candidate-6a3ed72a51/manifest.json) covers 58 files and has SHA-256 `a2337a773da8f45835ff1effadd973d2bfcc3ccd8f51c8e7c15fdd22d45fd7d5`. The [export](../runs/pending-d7dr76uj/manifest.json) and proof have identical records. Chromium checked all 24 evidence links, diagnostic note downloads and layout at three widths. The legacy unsigned form also passed.
+- The seven [worker faults](../runs/worker-faults-j54dsr5m/results.json) included a real interrupted web write. The worker charged one render retry and kept the fragment out of the final inventory. Approval withdrawal, altered selection, rewritten QA, budget exhaustion, cancellation and attempted legacy promotion were tested separately.
+- The [blind browser trial](experiments.md#blind-web-trial) over the two synthetic atlases produced identical reports in A6's copy and the integrated checkout. Chromium 160.0.8195.19 detected and localized 150 of 150 faults and passed 60 controls. Report SHA-256 is `36f6e992913538d7b2c4311a20c86ecb8e07d2aacee5a6accc2cd5fc62ec08a6`.
+
+Next, broaden the fixed selection to support additional approved briefs and layout families. Keep real review decisions out of the worker until the reviewer identity and recovery protocol have been agreed. No S13 recruitment, real data, model use or publishing occurred.
+
+## Additional briefs and page families · 2026-12-30 Pacific
+
+A3 and A2 registered and fitted six synthetic drafts per medium. A4 and A5 added the landscape frame and revised the label search. A6 measured the artifacts and independently verified the 24-job matrix. A0 integrated the [atlas profile](adr/019-atlas-profile.md), CLI, checkpoints and viewer. Local work started from `1abe9dd` on `feature/cartographic-repair`.
+
+- All 12 interrupted jobs and 12 clean jobs in `runs/briefs-r_kdh4u_` reached the review stop. Product bytes across each repeat and frame plans across print and web matched. The independent checks covered 11 printed pages and 22 web frames. Recovery evidence stays separate from individual observations.
+- The [full regression suite](../runs/brief-final.log) passed 207 tests without skips in 75.068 seconds. Python and Ajv agreed on 384 atlas cases and 224 existing cases. Both declaration checks, strict declaration compilation and workspace type checks passed. Shapely and SWIG deprecation warnings remain.
+- The [viewer](../runs/reading-room-qt9gby8_/index.html) passed 33 offline views, including selected-sheet links, keyboard operation and mobile stop zoom. The [portable archive](../runs/reading-room-qt9gby8_.zip) has 314 verified entries. SHA-256 is `d4b4e6eaf896273e4e8c5f61b740d5b067017b9b64ad85a572b7ec1f1d82a5aa`.
+- The printed landscape trim is a trial choice. Small-screen labels at fit and short stream segments under some labels merit reader review. The next engineering step is to interpret new intake constraints before selecting a plan. Human approval, new data, external models and publication remain separate.
+
+## Open intake · 2026-12-30 Pacific
+
+Starting from `4477068`, A3 enumerated coverage, A5 built the Studio form and offline review, and A6 independently specified the controls in separate local copies. A0 integrated requirements, ranking, CLI, API, diagrams and tests in `7226c86`, `b826ca6` and `6c222a3`. See [ADR-020](adr/020-open-intake.md) and the [intake guide](intake.md).
+
+- The [final native suite](../runs/intake-final.log) passed 231 tests without skips in 78.024 seconds, including QGIS and the existing worker regressions. TypeScript, the production build and both declaration checks passed. Existing SWIG deprecation and Vite bundle-size warnings remain.
+- A6 reconstructed safe frame interiors, sampled 513 points on each of three independent area boundaries, compared route vertices to 1 mm in projected coordinates and checked stop membership. The 900-case matrix verified every feasible offer and every block across budgets, ranking preferences, layouts, frame widths and scale ceilings. Attempting to register an altered proposal as a draft failed.
+- Chromium exercised the [form](../runs/intake-screen-hoVguB/workshop.png), [mobile custom area](../runs/intake-screen-hoVguB/district.png), incomplete answers, conflicting constraints, revisions, same-origin controls and downloads using a temporary local registry. All three offline reviews were checked at 320 and 1260 pixels. The [workshop JSON](../runs/planning-proofs/workshop.json) has SHA-256 `2c40516855dac9a1b243489aa66fdc8038f972112b93b7fd5a63685ff844ccf4`.
+- The proposal uses explicit needs and preserves the prose for review. Coverage proves geographic fit within the planner's frame model. Actual label placement, data rights for new areas and support for new designs remain open. Next, check whether a reviewed proposal can produce a supported draft per medium while preserving requester constraints and the independent approval boundary.
+
+## Approved proposal trials · 2026-12-30 Pacific
+
+From `5e5799b`, A3 implemented deterministic conversion, A4/A5 implemented type sizing, hatching and Studio downloads, and A6 independently calculated expected layouts and inspected delivered marks. A0 integrated the approval boundary, records, worker and recovery checks in `442f805`, `7ac44fc` and `78119d1`. See [ADR-021](adr/021-planned-repairs.md).
+
+- The [native regression run](../runs/bridge-full.log) passed 252 tests without skips, including QGIS 4.4.1, offline Chromium and schema parity. After separating open plans from registered catalog initialization, [15 focused tests](../runs/bridge-final.log) passed. Workspace type checks, builds and both declaration checks passed. Existing Shapely and SWIG deprecations and the web bundle-size warning remain.
+- Studio preserved the original proposal bytes. Both [downloaded drafts](../runs/intake-screen-cb9JYU/drafts.png) resolved in Python. The API refused altered proposals, unmatched geography and cross-origin submissions. A6 rejected smaller stop names, missing or displaced hatching, wrong palettes and changed constraints even when artifact hashes were refreshed.
+- Three synthetic pairs and one recovered print run produced 19 attempts. Each sibling pair kept identical atlas plans. Every final candidate passed its measured checks. Owner review and run-level evidence remain open in individual reports. The [side-by-side review](../runs/proposal-trials-dbt_rhd9/index.html) passed 52 local link checks and decoded ten PNGs at 320 and 1250 CSS pixels. The [trial record](../runs/proposal-trials-dbt_rhd9/trials.json) has SHA-256 `282a165cb1717912eefe79756b3c08880af392d45364a9a232ef8bebafd719fd`.
+- Next, bind a real review decision to the selected candidate and verify restart behavior with the agreed reviewer protocol. The synthetic test identity cannot supply that decision.
+
+## Planned candidate review · 2026-12-30 Pacific
+
+From `097b149`, A7 verified the full job history and A6 independently evaluated the decision and repeat evidence in `7c0d2a6`. A5 delivered the offline worksheet in `d46ca64`. A0 integrated the CLI, durable receipts and linked drafts in `7f7e2bf`. See [ADR-022](adr/022-candidate-review.md) and the [operator guide](human-review.md).
+
+- Open the [print review](../runs/human-proof-okdp6c6v/print/review.html) and [web review](../runs/human-proof-okdp6c6v/web/review.html) on the original machine. The [four job IDs](../runs/human-proof-okdp6c6v/jobs.json) cover the workshop example with synthetic draft approvals. Print candidate `841e3248b7ba` and web candidate `3608e1166a6d` each have a byte-identical product set from a separate job interrupted after render rename. Both exports matched the live registry on readback. Both await human review. The registry contains zero owner decisions.
+- Chromium opened the real two-sheet exports at 320 and 1320 CSS pixels, exercised local previews and verified exact downloads, interrupted notes and mismatched import refusal. A0 inspected the [print](../runs/human-proof-okdp6c6v/print.png) and [web](../runs/human-proof-okdp6c6v/web.png) screenshots. No external request was needed.
+- The [full native run](../runs/human-full.log) passed 272 tests without skips, including the QGIS regressions and 224 schema parity cases. The [final focused run](../runs/human-updated.log) passed 21 tests including an additional CLI case. Both workspace type checks and both declaration checks passed. Existing Shapely and SWIG deprecation warnings remain.
+- A6 reproduced two problems during integration. An export could damage another job's checkpoint and a retry without a durable recovery event could count as a clean control. Export now excludes job trees including aliased paths. A retry alone cannot qualify for either side of the repeat comparison.
+- In temporary copies, process exits immediately before and after the receipt and revision commits produced one receipt and one successor across retries. A revised three-sheet web job used fresh synthetic authorization, showed the request and response and rejected the previous form. Approval simulation left the worker blocked and the independent report unchanged. No real judgment, reader study, packaging or publication took place.
+
+Next, observe an owner review of the actual delivered sheets. Keep any requested change tied to its receipt and evaluate the new candidate independently. Before expanding acceptance, complete the remaining S14 fault matrix for planned jobs. A recovery trace cannot distinguish an interruption between completed stages from idle time.
+
+## Planned interruption and recovery · 2026-12-30 Pacific
+
+A7 built separate process and concurrency tests from `138a175`. A6 wrote independent acceptance checks and audited the integrated changes. A0 integrated the worker changes in `ea90ce8`, the native trial and acceptance checks in `9df6436` and the final receipt checks in `15ff6e0`. See [ADR-024](adr/024-planned-recovery.md) and the [S14 report and reproduction steps](s14-recovery.md).
+
+- [Forty runner checks](../runs/s14-runner.log) passed, including 57 forced process exits. A7 reproduced a stale checkpoint during rename. The worker now rechecks authority, lease ownership and the deadline before publishing that checkpoint. Planned jobs record a between-stage takeover and exclude it from clean controls.
+- Each Copper Vale medium survived six exits across two placement repairs. The [native results](../runs/planned-faults-2nqkhod1/results.json) have SHA-256 `39fdbf342945fd4eb550e13e9d5fa8dd4177e9b8b6541d63e560b879b416d906`. Independent readback of both new registries verified all 104 checkpoint manifests and file sets across eight jobs, both SQLite integrity checks and zero owner decisions. The existing Juniper Wash review registry was excluded.
+- A6 identified stale draft metadata. A0 also reproduced a withdrawn approval during receipt creation. Rechecking both candidates with the draft registry reserved blocked the stale write. [Decision checks](../runs/s14-decisions.log) and the [late repeat mutation](../runs/s14-repeat.log) passed. Review simulations ran in disposable copies.
+- The [native regression suite](../runs/s14-full.log) passed 292 tests without skips, including QGIS and 224 schema parity cases. After the receipt changes, the [final focused S14 suite](../runs/s14-final.log) passed 38 tests without skips, including three additional review cases. Both workspace type checks and both declaration checks passed. Existing Shapely and SWIG warnings remain.
+
+The automated S14 matrix is complete for the planned synthetic workflow. A live reviewer interruption and accountable benchmark decision remain separate checklist items. Review the actual maps at delivery size. Any requested change requires a new draft and review under [ADR-022](adr/022-candidate-review.md).
+
+## S13 pilot harness · 2026-12-30 Pacific
+
+[Open the operator report](../runs/s13-pilot-jlxm8ovd/operator/index.html) or see the [reproduction guide](s13-pilot.md), [measurement notes](research-pilot-methods.md) and [ADR-025](adr/025-pilot-harness.md). This milestone covers a software rehearsal. No recruitment, human responses, owner receipts, model calls or external costs were involved.
+
+- A6 owned the twelve held-out tasks and A8 supplied the statistical controls in independent copies from `e4b117f`. A0 integrated them in `eeef4b7`. A5 supplied the offline viewer and A6 checked the final PDF marks in `3ae98e0`. A0 integrated the runner, verification and operator report in `e186222`.
+- Each of 12 new jobs passed nine machine checks after a combined 31 attempts. All 12 stopped with visual review and repeatability unverified. [Manifest replay](../runs/s13-verification.log) checked 696 files and reconstructed the bindings, assignments, diagnostics and previews. This run used its own synthetic registry, separate from the pending Juniper Wash review.
+- An initial regression exposed a 3–1 first-position split in a paired control. Rotation now follows brief identity across orders. The paired test checks a 2–2 split for every brief. A separate sweep checked answer positions across 258 seeds. A two-condition exercise matched 96 artificial rows into 48 pairs.
+- Chromium checked four orders of 12 tasks and 23 sheet presentations each, keyboard navigation, local requests, phone layouts and all 20 operator links. The five map sets still repeat and the imprint identifies the producer. A6 flagged repeat exposure. A8 flagged the imprint and the single production condition.
+- The [21 S13 tests](../runs/s13-focus-final.log) and [316 native regression tests](../runs/s13-final.log) passed without skips, including QGIS 4.4.1 and 224 parity cases across ten schemas. TypeScript checks passed in both apps, along with the S9 and atlas declaration checks. Existing Shapely and SWIG deprecation warnings remain.

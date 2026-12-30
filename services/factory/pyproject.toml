@@ -1,0 +1,42 @@
+[project]
+name = "chart-chandler"
+version = "0.3.1"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.30,<1",
+    "jsonschema>=4.23,<5",
+    "pydantic>=2,<3",
+    "pillow>=13.0.0",
+    "pypdf>=7.4.2",
+    "reportlab==5.1.0",
+    "pypdfium2==5.16.1",
+    "pdfminer-six==20260107",
+    "pdfplumber==0.11.11",
+    "shapely>=2.2.0",
+    "pyproj>=3.7.2",
+]
+[dependency-groups]
+dev = [
+    "httpx>=0.27,<1",
+    "httpx2>=2.18.2",
+]
+gis-check = [
+    "geopandas>=1.2.1",
+    "pyogrio>=0.13.0",
+]
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+[tool.hatch.build]
+exclude = ["/chart_chandler/pdf_fixtures.py"]
+
+[tool.hatch.build.hooks.custom]
+
+[tool.hatch.build.targets.wheel]
+packages = ["chart_chandler"]
+
+[project.scripts]
+chart-chandler = "chart_chandler.cli:main"

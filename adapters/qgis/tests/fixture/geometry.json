@@ -1,0 +1,39 @@
+{
+  "description": "Invented local planar coordinates in metres; NOT real geography",
+  "route": [
+    [
+      100,
+      200
+    ],
+    [
+      500,
+      400
+    ],
+    [
+      900,
+      600
+    ]
+  ],
+  "required_features": {
+    "route-start": [
+      100,
+      200
+    ],
+    "route-end": [
+      900,
+      600
+    ]
+  },
+  "adjacent_extent_a": [
+    0,
+    0,
+    500,
+    1000
+  ],
+  "adjacent_extent_b": [
+    500,
+    0,
+    1000,
+    1000
+  ]
+}

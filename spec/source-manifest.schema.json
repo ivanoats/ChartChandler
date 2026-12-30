@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "source-manifest",
+  "properties": {
+    "version": {
+      "const": "0.1"
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uri": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license": {
+          "type": "string",
+          "minLength": 1
+        },
+        "snapshot": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "approval": {
+          "const": "approved"
+        }
+      },
+      "required": [
+        "id",
+        "uri",
+        "license",
+        "snapshot",
+        "sha256",
+        "approval"
+      ],
+      "additionalProperties": false
+    },
+    "crs": {
+      "type": "string",
+      "minLength": 1
+    },
+    "extent": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    }
+  },
+  "type": "object",
+  "required": [
+    "version",
+    "source",
+    "crs",
+    "extent",
+    "features"
+  ],
+  "additionalProperties": false
+}

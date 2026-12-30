@@ -1,0 +1,9 @@
+{
+  "purpose": "Locate each bend of the trail in relation to the nearest stream.",
+  "audience": "Walk leaders comparing a printed field sheet with a tablet at the trailhead.",
+  "needs": ["orientation", "water", "paper", "interactive", "large_type"],
+  "page_budget": 2,
+  "geography": {"source": "copper-vale"},
+  "min_width_m": 2400,
+  "max_denominator": 20000
+}

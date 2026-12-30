@@ -1,0 +1,37 @@
+# Independent quality specification
+A6 must implement measurable tests against artifacts and frozen independent ground truth. Every check: id, severity, observation, expected, tolerance, evidence, verdict (pass/fail/unverified/not_applicable). Any blocking fail or unverified blocks acceptance. Mark inapplicable only with an explicit reason. Good visual scores never excuse geographic or rights failures.
+
+| ID | Check | Method / threshold |
+|---|---|---|
+| GEO-01 | CRS, axis order, extent | transform independent control points; fixture tolerance 1 m in local projected test, real tolerances specified by map purpose/source accuracy |
+| GEO-02 | Geometry and presence | compare feature IDs and coordinates with independent approved inputs; no missing required feature, route continuity; documented generalization tolerance |
+| GEO-03 | Neighbor seams | shared boundary intersection coordinates/feature IDs match within approved tolerance; label and symbol continuity inspect at same scale |
+| GEO-04 | Scale | independently measure map frame and CRS distances; verify claimed scale or clearly identify variable scale |
+| SRC-01 | Provenance | manifest links each used layer to approved dated source, license and checksum; verify actual files; unknown rights block |
+| PRT-01 | PDF boxes | derive trim and bleed boxes from approved spec; fixture oracle: 432×648 pt trim, 450×666 pt bleed, 9 pt each edge; verify actual boxes ±0.5 pt and trim placement |
+| PRT-02 | Raster | inspect decoded image width/height at least spec dimensions × DPI (fixture ≥1875×2775); verify intended physical size and DPI; don't trust filename |
+| PRT-03 | Layout | inspect text/essential symbols against trim-relative safe boxes; use spec-defined safe areas (fixture binding ≥0.75 in, others ≥0.375 in); confirm recto/verso |
+| WEB-01 | Web | independently load output, test required layers/legend, zoom, keyboard access, no missing data/console errors; compare feature data to reference |
+| LBL-01 | Route atlas stop labels | inspect PDF text and browser bounds at fit for frame clipping, symbol intersections and overlapping names. Only an isolated measured placement failure permits [bounded repair](adr/011-bounded-repair.md) |
+| VIS-01 | Visual design | separate cartographic evaluation using rubric below, actual rendering and intended audience |
+| RUN-01 | Repeatability | repeat with pinned inputs/config; compare semantic and visual output within documented tolerance; test interrupted resume |
+| DEL-01 | Packaging | required files exist, open and hashes match; QGIS sources resolve from project package |
+
+## Design rubric
+Use the [cartographic design guide](cartography.md) to translate each dimension into an observation about the rendered map.
+
+Score each dimension 0 (fails), 1 (needs revision), 2 (meets purpose): visual hierarchy, figure-ground, legibility/label collision, information selection and generalization, symbology and legend consistency, typography/layout, terrain contrast, edge matching where applicable, accessibility and audience fit. Provide annotated evidence and a remedy. MVP proposal: every applicable dimension ≥1, average ≥1.5, no blocking fail; owner review required on generic benchmark. These thresholds need calibration using reference maps. Use model critique as triage, not sole authority. Review actual output at delivery size, grayscale and appropriate color-vision simulations. Do not use a single pixel-similarity score as proof of quality.
+
+## Knowledge base v0
+Start with purpose and foreground subject. Simplify background, suppress non-task labels, differentiate waterways and land, reserve strong contrast for route and essential destinations. Scale controls detail; generalize without misleading topology. Verify projection, coordinate order, units and datum. Relief supports orientation without overpowering labels. Align adjacent sheets with explicit shared data, geometry and style. Prefer accessible redundant encoding over color alone. Every layer needs a purpose and source. Reference maps are user-provided or licensed; record influence as general stylistic traits, not copied proprietary design.
+## Current coverage
+
+The original nine contract tests remain unchanged. The synthetic engineering grid tests print geometry and layout. The invented WGS84 fixture supports a geographic print and web pair. The [review protocol](../tests/acceptance/review.md) describes independent artifact probes, the crash-recovery comparison and visual evidence. The [progress report](progress.md) distinguishes tested behavior from open work. No fixture represents real-world navigation data.
+
+## v0.3 evidence
+
+For new contracts, report geographic integrity, cartographic craft, aesthetic quality and communication effectiveness separately. Report operational and rights checks across dimensions. Inspect visibility, ordering, truthful legends and accessible encodings at delivery scale. Record the affected element, detection, evidence, proposed cause, uncertainty and suggested repair separately. Aesthetic ratings are diagnostic. Measure reader success independently under an authorized protocol.
+
+[ADR-015](adr/015-quality-authorities.md) keeps independent vetoes and requires a fresh decision for a changed candidate. A6 owns the expected checks. Missing evidence, an unbound review or a blocking failure prevents promotion. Keep legacy scoring for its original protocol only.
+
+For a planned synthetic atlas, follow the [owner review procedure](human-review.md). Use the final sheets at delivery size and identify the feature and sheet in each observation. Check the independent findings before deciding. Keep unresolved issues visible in a rejection or revision request. A matching recovered job supplies repeatability evidence only. It cannot establish visual quality.

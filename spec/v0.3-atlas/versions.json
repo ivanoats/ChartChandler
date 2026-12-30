@@ -1,0 +1,11 @@
+{
+  "id": "atlas-2",
+  "base": "v0.3",
+  "schemas": {
+    "source-manifest": "a36f7acbb52656c3758c1baeb3214a9c1a1f1d0afcd405f7488c35d5145b77a2",
+    "style-profile": "21ee968288c21d8ef8ecc80bc2cf3e9541e320939ca36caad6c7bef511fcb7e5",
+    "design-plan": "61bbbbdba3e917cec68d3dd3b010ff224229f63d80e6e0c487d01788f783f9a0",
+    "candidate-manifest": "81d2cab5a8144f25b13f5c1d8471cfc245c2c73ad6bca62da3c431a5d21ad17a"
+  },
+  "declarations_sha256": "49d8c811e64f5032be4a9838c7bc979b2280fce2ef511fa1b9b887a459ec8d03"
+}

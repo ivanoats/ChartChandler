@@ -1,0 +1,117 @@
+{
+  "version": "0.1",
+  "id": "larchwater_web",
+  "title": "Larchwater Basin",
+  "status": "draft",
+  "synthetic": true,
+  "purpose": "Follow a fictional trail from village to summit and interpret the climb.",
+  "audience": "Walkers learning to read topographic maps",
+  "medium": "web",
+  "medium_rationale": "Explore route and profile together in a browser without an internet connection",
+  "geography": {
+    "description": "Invented north-up terrain grid without an Earth location",
+    "crs": "LOCAL_TEST_METRES",
+    "extent": [
+      0,
+      0,
+      16000,
+      10000
+    ],
+    "tolerance_m": 1
+  },
+  "sources": [
+    {
+      "id": "synthetic",
+      "uri": "fixtures/larchwater.zip",
+      "license": "Synthetic test data, permitted for project testing",
+      "snapshot": "larchwater-v1",
+      "sha256": "6441de396282e8bbabd614c57ca47ae3f1e1d07827b83b557e8cd69334db1a1f",
+      "approval": "approved"
+    }
+  ],
+  "layers": [
+    {
+      "id": "route",
+      "source_id": "synthetic",
+      "role": "focus",
+      "required": true,
+      "purpose": "Trace the trail across the sheets"
+    },
+    {
+      "id": "stops",
+      "source_id": "synthetic",
+      "role": "reference",
+      "required": true,
+      "purpose": "Link numbered landmarks to the elevation profile"
+    },
+    {
+      "id": "streams",
+      "source_id": "synthetic",
+      "role": "context",
+      "required": true,
+      "purpose": "Locate water crossings"
+    },
+    {
+      "id": "roads",
+      "source_id": "synthetic",
+      "role": "context",
+      "required": true,
+      "purpose": "Understand the village approaches"
+    },
+    {
+      "id": "terrain",
+      "source_id": "synthetic",
+      "role": "context",
+      "required": true,
+      "purpose": "Read slope and elevation"
+    }
+  ],
+  "style": {
+    "profile_id": "field-guide-v1",
+    "influences": [
+      "Field survey"
+    ],
+    "palette": {
+      "ink": "#163c35",
+      "trail": "#ce4227",
+      "water": "#3e89ab",
+      "paper": "#fffdf4"
+    },
+    "principles": [
+      "Keep the cased trail readable against the contours.",
+      "Number the same four stops on every view.",
+      "Use north-up sheets at one scale."
+    ]
+  },
+  "print": null,
+  "web": {
+    "interaction": [
+      "pan",
+      "zoom",
+      "legend",
+      "feature_details"
+    ],
+    "keyboard_access": true
+  },
+  "acceptance_checks": [
+    "GEO-01",
+    "GEO-02",
+    "GEO-03",
+    "GEO-04",
+    "SRC-01",
+    "WEB-01",
+    "VIS-01",
+    "RUN-01",
+    "DEL-01"
+  ],
+  "limits": {
+    "max_cost_usd": 0,
+    "max_runtime_seconds": 1200,
+    "max_repairs_per_stage": 2,
+    "max_repairs_total": 5
+  },
+  "restrictions": [
+    "Synthetic fixture only; no navigational use",
+    "No paid services or public deployment"
+  ]
+}

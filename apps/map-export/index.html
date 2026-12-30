@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src blob: 'self'; connect-src 'self'">
+  <link rel="icon" href="data:,">
+  <title>Chart Chandler · Route study</title>
+</head>
+<body>
+  <main>
+    <header><span class="imprint">Chart Chandler</span><span>Fictional geography &nbsp; / &nbsp; WGS 84</span></header>
+    <div class="chart">
+      <aside>
+        <p class="kicker">Route study &nbsp; / &nbsp; 01</p>
+        <h1 id="title">Route study</h1>
+        <p id="purpose"></p>
+        <section id="legend" aria-label="Legend">
+          <h2>Map key</h2>
+          <label><input id="toggle" type="checkbox" checked> <span class="line"></span> Route</label>
+          <p><span class="dot"></span> Start <span class="square"></span> End</p>
+        </section>
+        <h2>Locate a stop</h2>
+        <ul id="features"></ul>
+        <button id="reset" type="button">Show entire route</button>
+      </aside>
+      <section class="frame" aria-label="Interactive route map">
+        <div id="map"></div>
+        <div class="caption">Variable scale &nbsp; / &nbsp; Zoom <span id="zoom"></span></div>
+        <p id="error" role="alert"></p>
+      </section>
+    </div>
+    <footer><span>Chart Chandler · Synthetic test data</span><strong>For testing only. Do not navigate with this map.</strong></footer>
+  </main>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "purpose": "Find where the trail leaves cover near a stream and mark places for a field sketch.",
+  "audience": "Sketch club members sharing large-print photocopies and an offline tablet.",
+  "needs": ["water", "woodland", "large_type", "monochrome", "interactive", "paper", "offline"],
+  "page_budget": 2,
+  "geography": {"source": "juniper-wash"}
+}

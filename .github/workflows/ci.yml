@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Factory, web and packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      UV_CACHE_DIR: ${{ github.workspace }}/.uv-cache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: false
+      - name: Install locked dependencies
+        run: |
+          uv python install
+          uv sync --locked --project services/factory
+          echo "$GITHUB_WORKSPACE/services/factory/.venv/bin" >> "$GITHUB_PATH"
+          pnpm install --frozen-lockfile --ignore-scripts
+      - name: Check contracts and build Studio and map exporter
+        run: |
+          node scripts/s9-types.mjs
+          node scripts/atlas-types.mjs
+          pnpm typecheck
+          pnpm build
+      - name: Test the factory and standalone renderer interface
+        run: |
+          python -m unittest discover -s tests -v
+          python -m unittest discover -s adapters/qgis/tests -v
+      - name: Check separate licenses, source archives and installed wheels
+        run: python scripts/check_distributions.py --portable
+      - name: Exercise offline map recovery and the Studio preview
+        run: |
+          pnpm exec playwright install --with-deps --only-shell chromium
+          python scripts/benchmark.py --example fictional-web | tee "$RUNNER_TEMP/web.log"
+          node scripts/studio-smoke.mjs "$(head -n 1 "$RUNNER_TEMP/web.log")"
+        shell: bash

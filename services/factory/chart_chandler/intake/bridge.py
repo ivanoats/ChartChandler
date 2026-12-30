@@ -1,0 +1,81 @@
+"""Rebuild a reviewed proposal from its answers before issuing or using a draft."""
+import json
+
+from ..contracts import ROOT, canonical, digest, validate
+from ..data.atlas import CATALOG, draft
+from . import propose
+
+
+def _rebuild(answers):
+    try:
+        return propose(validate("intake/requirements", answers))
+    except RecursionError as error:
+        raise ValueError("Invalid nested intake requirements") from error
+
+
+def _eligible(proposal):
+    if proposal["status"] != "proposed" or proposal["questions"]:
+        raise ValueError("Resolve all intake questions before preparing MapSpecs")
+    design = proposal["design"]
+    slug = proposal["answers"]["geography"].get("source")
+    if slug not in CATALOG or design["source_sha256"] != CATALOG[slug]:
+        raise ValueError("A pinned atlas source with verified rights is required. Bounds alone are advisory.")
+    if design["crs"] != "EPSG:32626" or design["scale"] not in (20000, 25000, 30000, 40000):
+        raise ValueError("The proposed projection or scale is outside the atlas worker profile")
+    if design["label_pt"] not in (11, 14):
+        raise ValueError("Unsupported stop label size")
+    return ("print", "web") if design["medium"] == "both" else (design["medium"],)
+
+
+def _draft(proposal, medium, root):
+    answers, design = proposal["answers"], proposal["design"]
+    spec = draft(answers["geography"]["source"], medium, design["profile_id"], root=root)
+    if medium == "print" and design["family"] == "overview":
+        spec["print"].update(trim_width_in=9, trim_height_in=7.25)
+
+    # Keep the frozen one-medium schema. Each sibling carries the same immutable
+    # request and fingerprint, including the alternatives presented for review.
+    binding = dict(version="planned-1", answers=answers, answers_sha256=proposal["answers_sha256"],
+                   proposal_sha256=digest(proposal), family=design["family"], scale=design["scale"],
+                   page_count=design["page_count"], frame_pt=design["frame_pt"], label_pt=design["label_pt"],
+                   hatch={"monochrome", "woodland"}.issubset(answers["needs"]))
+    scale = f'1:{design["scale"]:,}'
+    reference = (f"Print at {scale}." if medium == "print"
+                 else f"Use the {scale} reference frames offline with variable zoom.")
+    spec.update(id=f'planned-{binding["answers_sha256"]}-{medium}', purpose=answers["purpose"],
+                audience=answers["audience"], medium_rationale=reference + " " + " ".join(design["reasons"]))
+    spec["style"]["principles"] = design["hierarchy"].copy()
+    unit = "pt" if medium == "print" else "SVG units"
+    size = f'{design["label_pt"]} {unit}'
+    spec["restrictions"].extend([
+        f'Keep the {design["family"]} layout at a reference scale of {scale}. '
+        f'Use {design["page_count"]} of {answers["page_budget"]} available sheets. '
+        f'Preserve every stop and set each stop label at {size}.',
+        canonical(binding).decode(),
+    ])
+    return validate("mapspec", spec)
+
+
+def drafts(proposal: dict, *, root=ROOT) -> list[dict]:
+    """Produce detached, unregistered MapSpecs in print then web order."""
+    validate("intake/proposal", proposal)
+    expected = _rebuild(proposal["answers"])
+    if canonical(proposal) != canonical(expected):
+        raise ValueError("Proposal changed or expired. Replan and review the current recommendation.")
+    return [_draft(expected, medium, root) for medium in _eligible(expected)]
+
+
+def resolve(spec: dict, *, root=ROOT) -> dict:
+    """Return the current proposal only if every field of this sibling still matches."""
+    validate("mapspec", spec)
+    try:
+        binding = json.loads(spec["restrictions"][-1])
+    except (ValueError, RecursionError) as error:
+        raise ValueError("Invalid planned MapSpec binding") from error
+    if not isinstance(binding, dict) or binding.get("version") != "planned-1" or "answers" not in binding:
+        raise ValueError("Missing planned MapSpec binding")
+    proposal = _rebuild(binding["answers"])
+    if (spec["medium"] not in _eligible(proposal)
+            or canonical(spec) != canonical(_draft(proposal, spec["medium"], root))):
+        raise ValueError("MapSpec differs from the current proposal")
+    return proposal

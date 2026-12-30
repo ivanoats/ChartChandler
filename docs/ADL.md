@@ -1,0 +1,83 @@
+# Architecture decision log
+Date: 2026-12-27. Accepted means implementation direction for local prototype, not verified production readiness. Conditional choices have measurable spike gates.
+
+| ID | Decision | Status | Revisit |
+|---|---|---|---|
+| [ADR-001](adr/001-local-stack.md) | TypeScript/Next.js studio, FastAPI/Python backend | Accepted direction | S1 |
+| [ADR-002](adr/002-contracts.md) | Schema authority, approval and shared intent | Accepted | S2 |
+| [ADR-003](adr/003-orchestration.md) | SQLite durable worker; conditional LangGraph | Accepted baseline; LangGraph provisional | S3 |
+| [ADR-004](adr/004-renderers.md) | PyQGIS and MapLibre adapters, independent outputs | Provisional | S4/S5 |
+| [ADR-005](adr/005-quality.md) | Independent evaluator, artifact-level gates | Accepted | S6 |
+| [ADR-006](adr/006-local-security.md) | Local-only, zero-spend, no remote Git | Accepted | S7 |
+| [ADR-007](adr/007-toolchain.md) | pnpm/uv, native GIS isolation, lock files | Provisional | S1/S4 |
+
+Supersedes the informal v0.1 decisions in archive/architecture-v0.1.md; independent QA, approval, adapter boundaries and no licensing decision retained. Record changes as new ADRs, never silently alter historical decisions. Owner still to decide licensing, model vendor, data permissions and expansion beyond loopback.
+
+## Prototype disposition on 2026-12-27
+
+[ADR-008](adr/008-synthetic-benchmark.md) records the synthetic benchmark, separate CLI approval and paired evidence. It applies to local test fixtures only. The [spike report](progress.md) covers S1 through S8. Keep the SQLite worker, native PyQGIS and static GeoJSON adapter for this workload. Retain the original ADRs and revisit the provisional choices for additional media, data volumes and operating systems.
+
+## Local guidebook proof on 2026-12-27
+
+[ADR-009](adr/009-local-guidebook.md) adds a reusable field guide template, a pinned synthetic archive and a local-grid web viewer. It preserves the independent sibling jobs and review policy in ADR-008. The geographic MapLibre path remains unchanged. See the [guidebook workflow](guidebook.md).
+
+## Comparing guide editions on 2026-12-27
+
+[ADR-010](adr/010-guide-editions.md) extends ADR-009 with separately identified editions, scale-dependent web labels, repeatable comparison views and independent checks that the mapped geography remains fixed. The [review workflow](guidebook.md#compare-editions) keeps the original proof available.
+
+## Bounded repair on 2026-12-28
+
+[ADR-011](adr/011-bounded-repair.md) records a local rendering loop with preserved candidates, shared retry limits and independent re-evaluation. Its first policy covers atlas name placement only.
+
+## Geographic atlas planning on 2026-12-28
+
+[ADR-012](adr/012-route-atlas.md) describes the shared UTM sheet plan and synthetic GeoJSON registry. The existing MapSpec and Larchwater controls remain unchanged.
+
+## Local v0.3 reconciliation · 2026-12-29
+
+The [handoff assessment](handoff-v0.3.md) preserves the original numbering and separates the new scope from deployed behavior. The following records govern local experiments. Wider integration depends on evidence.
+
+| Package | Local decision | Scope |
+|---|---|---|
+| 008 | [013 · Intent contracts](adr/013-intent-contracts.md) | S9, isolated from the existing worker |
+| 009 | [014 · Cartographic registry](adr/014-cartographic-registry.md) | Proposed for S10–11 |
+| 010 | [015 · Review authority](adr/015-quality-authorities.md) | S9 boundary, S6/S12/S14 pending |
+| 011 | [016 · Research provenance](adr/016-research-provenance.md) | Proposed for S13–14 |
+
+The isolated [S9 contract inventory](../spec/v0.3/versions.json) was frozen in `dbf2ee3`. [Verification evidence](progress.md#handoff-and-contract-freeze--2026-12-29-pacific) covers structural parity and independent binding checks. Existing execution continues under the original contracts.
+
+## Synthetic comparisons · 2026-12-29
+
+[ADR-017](adr/017-synthetic-comparisons.md) records the scope of the [S10–S12 trials, pending export and S14 replay](experiments.md). Single-plan execution remains the default. Independent inspection, comparison and replay do not grant acceptance.
+
+## Active synthetic worker · 2026-12-29
+
+[ADR-018](adr/018-pending-worker.md) extends [ADR-017](adr/017-synthetic-comparisons.md) with opt-in checkpoints through independent QA on the two Meridian Reach fixtures. [Recovery and review checks](worker-v0.3.md) cover the active path. The default worker, operator approval and legacy review protocol keep their existing roles.
+
+## Atlas trials · 2026-12-30
+
+[ADR-019](adr/019-atlas-profile.md) registers six paired reader tasks under the [atlas profile](../spec/v0.3-atlas/profile.json). The [trial report](brief-trials.md) covers scale choice, physical frames, independent verification and remaining limitations. Existing v0.3 records and Meridian Reach review behavior remain unchanged.
+
+## Open intake · 2026-12-30
+
+[ADR-020](adr/020-open-intake.md) introduces a pre-approval design proposal from reader needs, a sheet budget and a pinned route or custom extent. The [planner](intake.md) ranks feasible layouts and asks for revisions when constraints conflict. No additions to the approved source list, worker profiles or review authority.
+
+## Proposal execution and repair · 2026-12-30
+
+[ADR-021](adr/021-planned-repairs.md) adds separately reviewed print and web MapSpecs and a distinct v0.3 worker for eligible proposals. [The trials](proposal-trials.md) preserve complete candidate evidence across bounded label repairs and an interrupted process. Existing synthetic benchmarks and review authority are unchanged.
+
+## Candidate review and recovery · 2026-12-30
+
+[ADR-022](adr/022-candidate-review.md) adds offline review and explicitly confirmed, replayable owner receipts to the planned synthetic atlas workflow. [Revision drafts](human-review.md) preserve the exact request and response and require new approval. The worker keeps its original evidence and terminal state.
+
+## Core and renderer licensing · 2026-12-30
+
+[ADR-023](adr/023-apache-core-gpl-adapter.md) applies Apache 2.0 to the core. The [separate GPLv3 adapter](../adapters/qgis/README.md) and [PDF migration](adr-023-verification.md) passed local synthetic checks. Distribution still requires rights and dependency review.
+
+## Planned recovery and authority · 2026-12-30
+
+[ADR-024](adr/024-planned-recovery.md) records between-stage lease handoffs, rejects ambiguous stage adoption and rechecks authority at checkpoint and review commit. The [S14 matrix](s14-recovery.md) covers bounded retries, duplicate claims and process termination on both sides of durable writes.
+
+## Pilot evaluation rehearsal · 2026-12-30
+
+[ADR-025](adr/025-pilot-harness.md) applies [ADR-016](adr/016-research-provenance.md) to a deterministic print baseline, evaluator-controlled map questions and read-only randomized decks. [S13](s13-pilot.md) exercises measurements on generated controls alone. Human study approval remains separate.

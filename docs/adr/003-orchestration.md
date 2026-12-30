@@ -1,0 +1,6 @@
+# ADR-003: durable factory execution
+Date 2026-12-27 | Accepted baseline; model graph provisional
+Context: hours-long jobs, crashes, explicit approvals, bounded repairs, local-first. Development agents building the factory are separate from its runtime.
+Decision: deterministic Python state machine + SQLite transaction/event ledger and immutable files. Separate worker; no API background renderer. Optional LangGraph only for bounded intelligent steps, if S3 proves durable pause/restart, deterministic replay boundaries and no duplicated external side effects [R7,R8].
+Alternatives: Temporal strongest production durability with deterministic workflow replay and activity idempotency, but server/worker operational cost [R9,R10]. Prefect strong data-flow retries, scheduling, human intervention, but separate flow infrastructure [R11,R12]. Plain LLM SDK/tool calling lacks durable job lifecycle; use provider-neutral interface. See comparison matrix.
+Consequences: implement transactional lease, crash reconciliation, cancellation, retries and hard gates ourselves; do not pretend exactly-once external side effects. If S3 demonstrates baseline cannot safely resume, prefer Temporal only after local server overhead and portability tested; Prefect if batch scheduling dominates. No paid or hosted service.

@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Trail guide · Chart Chandler</title>
+<style>
+:root {color-scheme:light; --ink:#163c35; --paper:#faf8ef; --quiet:#4a6259; --rule:#c4cabe; --trail:#ce4227; --rust:#a12e17}
+* {box-sizing:border-box}
+body {margin:0; color:var(--ink); background:var(--paper); font:15px/1.4 'Avenir Next',system-ui,sans-serif; font-variant-numeric:tabular-nums}
+h1,h2,p,ol {margin:0}
+button,summary {font:inherit; color:inherit; cursor:pointer; border:0; background:none}
+button:hover,summary:hover {background:#e2e8d8}
+:focus-visible {outline:3px solid #086596; outline-offset:2px}
+[hidden]{display:none!important}
+main {display:grid; grid-template-columns:clamp(315px,28vw,400px) minmax(0,1fr); grid-template-rows:auto 1fr auto; max-width:2000px; min-height:100svh; margin:auto}
+header,nav,footer {padding-inline:clamp(20px,2vw,36px)}
+header {padding-block:26px 18px}
+.kicker,.eyebrow {text-transform:uppercase; font-size:.72rem; font-weight:700; letter-spacing:.16em}
+.kicker, .readout, .tools, .scale, .controls, .legend, .chart-head {display:flex; align-items:center}
+.kicker {gap:10px; color:var(--rust)}
+h1 {font:normal clamp(2.7rem,4.35vw,4.4rem)/1 Georgia,serif; letter-spacing:-.055em; margin:.3em 0 .2em; overflow-wrap:anywhere}
+#route {font:italic 1.18rem Georgia,serif; color:var(--quiet)}
+.stats {display:flex; justify-content:space-between; gap:6px; border-block:1px solid var(--rule); margin-top:20px; padding-block:14px}
+.stats span {font-size:.8rem; color:var(--quiet)}
+.stats b {display:block; color:var(--ink); font-size:clamp(1rem,1.34vw,1.35rem); font-weight:600}
+nav h2 {color:var(--quiet); margin-bottom:6px}
+ol {list-style:none; padding:0}
+li {position:relative}
+li:not(:last-child)::before {content:"";position:absolute; left:12px; top:24px; bottom:-24px; border-left:1px dashed var(--trail); pointer-events:none}
+.stop {width:100%; display:grid; grid-template-columns:26px 1fr auto; gap:4px .72rem; align-items:center; padding:12px 0; text-align:left}
+.number {display:grid; place-items:center; background:var(--paper); border:1.5px solid var(--trail); color:var(--rust); font-size:.85rem; font-weight:700; height:26px; border-radius:50%; z-index:1}
+.stop strong {font:normal 1.2rem Georgia,serif}
+.stop small {font-size:.8rem}
+.note {grid-column:2/-1; font-size:.88rem; color:var(--quiet)}
+.stop[aria-pressed=true] .number {background:var(--trail); color:white}
+.stop[aria-pressed=true] strong {color:var(--rust)}
+footer {padding-block:18px; font-size:.8rem; color:var(--quiet)}
+footer b {display:block;color:var(--ink)}
+article {grid-area:1/2/4; border-left:1px solid var(--rule); background:#fffef9; display:flex; flex-direction:column; min-width:0; position:sticky; top:0; align-self:start; height:max(640px,100svh)}
+.tools {padding:10px clamp(12px,1.5vw,24px); justify-content:space-between; gap:8px; font-size:.875rem; flex-wrap:wrap}
+.tools button,summary {min-height:40px; padding:0 14px; font-weight:600; border-radius:4px}
+.tools button[aria-pressed=true] {background:var(--ink); color:#fff}
+.controls {gap:8px}
+#zoomOut,#zoomIn {border:1px solid var(--rule); width:40px; padding:0; font-size:1.32rem}
+#map {position:relative; overflow:hidden; isolation:isolate; flex:1; cursor:grab; background:#e6eadf; touch-action:none; user-select:none; -webkit-user-select:none}
+#map:focus-visible {outline-offset:-4px}
+#map:active {cursor:grabbing}
+#plate {position:absolute; transform-origin:0 0; top:0; left:0; pointer-events:none}
+#pin {position:absolute; margin:-9px; width:18px; height:18px; border-radius:50%; border:3px solid #fff; background:var(--ink); box-shadow:0 0 0 1px var(--ink),0 2px 6px #13292499; pointer-events:none}
+#pin.ring {background:none; border-color:var(--ink); box-shadow:0 0 0 2px white}
+.scale {position:absolute; bottom:12px; left:12px; border-radius:3px; gap:8px; padding:5px 10px; background:#fffef5ea; font-size:.75rem; font-weight:600; pointer-events:none}
+#ruler {height:6px; border:1px solid; background:linear-gradient(90deg,var(--ink) 50%,white 50%)}
+details {position:absolute; right:12px; bottom:12px; border-radius:4px; background:var(--paper); box-shadow:0 1px 6px #15312730; max-height:94%; max-width:92%; overflow:auto; cursor:auto; touch-action:pan-y}
+summary {padding-top:10px; font-size:.875rem}
+.legend {padding:4px 14px 14px; flex-wrap:wrap; width:280px; max-width:100%; gap:10px; font-size:.8rem}
+.legend span {display:flex; align-items:center; gap:6px; width:120px}
+.legend i {display:inline-grid; place-items:center; width:24px; font:700 .8rem system-ui,sans-serif}
+#missing {position:absolute; left:10%; top:40%; width:80%; background:var(--paper); padding:16px}
+.chart {padding:16px clamp(16px,2vw,32px) 14px}
+.chart-head {justify-content:space-between; gap:8px; flex-wrap:wrap}
+.chart h2 {font:normal 1.32rem Georgia,serif}
+.readout {font-weight:600; color:var(--rust); font-size:.93rem}
+#plot {position:relative; height:clamp(108px,16svh,180px); margin-top:8px; font-size:.73rem}
+svg {display:block}
+#graph {width:100%; height:100%; color:var(--quiet)}
+#scrub {position:absolute; height:100%; margin:0; top:0; opacity:0; cursor:crosshair}
+#plot:focus-within {outline:3px solid #086596; outline-offset:2px}
+#help {color:var(--quiet); font-size:.79rem}
+@media(max-width:860px){
+ main {display:block}
+ header,nav,footer {padding-inline:16px}
+ header {padding-block:14px 0}
+ h1 {font-size:clamp(1.9rem,8vw,2.75rem);margin:.25em 0 .18em}
+ #route {font-size:1rem}
+ .kicker {font-size:.66rem}
+ .stats {justify-content:flex-start; gap:7vw; margin-top:12px; padding-block:8px}
+ article {position:static; border:0; height:auto}
+ .tools {padding:7px 10px; font-size:.8rem; gap:2px}
+ .tools button {padding:0 8px}
+ .controls {gap:2px}
+ #map {flex:none; height:clamp(280px,44svh,550px)}
+ .chart {padding-block:12px}
+ .chart h2 {font-size:1.08rem}
+ .readout {font-size:.82rem}
+ #plot {height:105px}
+ nav {padding-top:18px}
+ footer {border-top:1px solid var(--rule)}
+}
+</style>
+<main>
+<header>
+  <div class="kicker">
+    <svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+      <path d="M1 18 10 6 15 12 22 2 33 18M9 18 15 12 22 18M1 22Q5 19 9 22T17 22T25 22T33 22"/>
+    </svg>
+    Trail guide · Fictional
+  </div>
+  <h1></h1>
+  <div id="route"></div>
+  <div class="stats">
+    <span><b id="length"></b>Distance</span>
+    <span><b id="gain"></b>Ascent</span>
+    <span><b id="loss"></b>Descent</span>
+  </div>
+</header>
+<article aria-label="Interactive trail map">
+  <div class="tools">
+    <div role="group" aria-label="Map extent" class="controls">
+      <button data-view="route">Route</button><button data-view="west">West</button><button data-view="east">East</button><button data-view="full" title="Fit entire map">Fit</button>
+    </div>
+    <div role="group" aria-label="Zoom" class="controls">
+      <button id="zoomOut" aria-label="Zoom out">−</button>
+      <button id="zoomIn" aria-label="Zoom in">+</button>
+    </div>
+  </div>
+  <div id="map" tabindex="0" role="group" aria-label="Trail map" aria-describedby="help">
+    <img id="plate" src="full.png" alt="">
+    <div id="pin"></div>
+    <div id="missing" role="alert" hidden>Keep full.png beside this file to display the map.</div>
+    <div class="scale"><b>↑ N</b><i id="ruler"></i><span id="measure"></span></div>
+    <details>
+      <summary>Map key</summary>
+      <div class="legend">
+        <span><i style="background:var(--trail);height:4px"></i>Trail</span>
+        <span><i style="background:var(--trail);color:white;width:20px;height:20px;border-radius:50%">1</i>Waypoint</span>
+        <span><i style="background:#fbc568;height:6px;border:1px solid #925f3d"></i>Highway</span>
+        <span><i style="background:#fffdf4;height:5px;border:1px solid #925f3d"></i>Road</span>
+        <span><i style="background:#3e89ab;height:2px"></i>Stream</span>
+        <span><i style="background:#95c9df;height:12px"></i>Lake</span>
+        <span><i style="background:#92532b;height:1px"></i>40 m contour</span>
+        <span><i style="background:#92532b;height:2px"></i>200 m index</span>
+        <span><i style="background:#c4dbb9;height:12px"></i>Woodland</span>
+        <span><i>▲</i>Summit</span>
+        <span><i>◉</i>Village</span>
+      </div>
+    </details>
+  </div>
+  <section class="chart" aria-label="Trail elevation">
+    <div class="chart-head"><h2>Elevation profile</h2><div class="readout" id="readout"></div></div>
+    <div id="plot">
+      <svg id="graph" aria-hidden="true"></svg>
+      <input id="scrub" type="range" aria-label="Distance along trail" min="0" value="0">
+    </div>
+    <p id="help">Select a point on the trail or drag across the profile. Use + and − to zoom, arrow keys to pan and 0 to reset.</p>
+  </section>
+</article>
+<nav aria-label="Trail waypoints">
+  <h2 class="eyebrow">Waypoints</h2>
+  <ol></ol>
+</nav>
+<footer><b>Chart Chandler · Synthetic geography</b>Fictional terrain and elevations. Not for navigation.</footer>
+</main>
+<script id="guide" type="application/json">__GUIDE_JSON__</script>
+<script>
+'use strict';
+const id = key => document.getElementById(key);
+const guide = JSON.parse(id("guide").textContent);
+const {stops, frames, profile, length_m:lengthM} = guide;
+const map = id("map"), image = id("plate"), marker = id("pin"), scrub = id("scrub");
+const clamp = (n, min, max) => Math.min(max, Math.max(min,n));
+const km = (v,p=1) => (v/1000).toFixed(p)+" km";
+const metres = v => Math.round(v).toLocaleString("en-US")+" m";
+document.title = guide.title+" · Trail guide";
+document.querySelector("h1").textContent = guide.title;
+id("route").textContent = guide.route_name;
+map.setAttribute("aria-label",guide.title+" trail map");
+image.alt = guide.route_name+" from "+stops[0].name+" to "+stops.at(-1).name+" across shaded terrain, roads and waterways";
+id("length").textContent = km(lengthM);
+id("gain").textContent = metres(guide.ascent_m);
+id("loss").textContent = metres(guide.descent_m);
+image.onerror = () => id("missing").hidden=false;
+if(image.complete && !image.naturalWidth) image.onerror();
+const buttons = stops.map((stop,i)=>{
+  const row=document.createElement("li"), button=document.createElement("button");
+  button.className="stop";
+  for (const [tag,cls,text] of [["span","number",i+1],["strong","",stop.name],
+      ["small","",km(stop.distance_m)],["span","note",stop.note]]) {
+    const el=document.createElement(tag);
+    el.className=cls;
+    el.textContent=text;
+    button.append(el);
+  }
+  button.onclick=()=>{
+    select(stop);
+    focusMap(stop);
+    if(innerWidth<=860) map.scrollIntoView({block:"center"});
+  };
+  row.append(button);
+  document.querySelector("ol").append(row);
+  return button;
+});
+
+// North-up projected metres. The same transform places the image, cursor and scale bar.
+const [x0,y0,x1,y1]=frames.full, w=x1-x0, h=y1-y0;
+const bounds = profile => [Math.min(...profile.map(p=>p.x)),Math.min(...profile.map(p=>p.y)),
+                           Math.max(...profile.map(p=>p.x)),Math.max(...profile.map(p=>p.y))];
+const extents={...frames,route:bounds(profile)};
+const views=[...document.querySelectorAll("[data-view]")];
+image.style.width=w+"px";
+image.style.height=h+"px";
+let scale=1, left=0, topPx=0, view="route", pos=stops[0];
+const px = p => [left+(p.x-x0)*scale, topPx+(y1-p.y)*scale];
+const minimum = () => Math.min(map.clientWidth/w,map.clientHeight/h);
+function pin(){
+  const [x,y]=px(pos), ring=stops.includes(pos);
+  marker.classList.toggle("ring",ring);
+  const d=ring?Math.max(19,200*scale+6):18;
+  Object.assign(marker.style,{width:d+"px",height:d+"px",margin:-d/2+"px",left:x+"px",top:y+"px"});
+}
+function paint(){
+  const W=map.clientWidth,H=map.clientHeight;
+  scale=clamp(scale,minimum(),Math.max(1,minimum()*10));
+  const constrain=(a,b)=>b>0?b/2:clamp(a,b,0);
+  left=constrain(left,W-scale*w);
+  topPx=constrain(topPx,H-scale*h);
+  image.style.transform="translate("+left+"px,"+topPx+"px) scale("+scale+")";
+  const step=nice(Math.min(114,W*.25)/scale);
+  id("ruler").style.width=step*scale+"px";
+  id("measure").textContent=step>=1000?step/1000+" km":metres(step);
+  views.forEach(b=>b.setAttribute("aria-pressed",b.dataset.view===view));
+  pin();
+}
+function center(p,s){
+  scale=s;
+  left=map.clientWidth/2-(p.x-x0)*scale;
+  topPx=map.clientHeight/2-(y1-p.y)*scale;
+  paint();
+}
+function fit(v){
+  view=v;
+  const [a,b,c,d]=extents[v];
+  const s=Math.min(map.clientWidth/(c-a),map.clientHeight/(d-b));
+  center({x:(a+c)/2,y:(b+d)/2},v==="route"?s*(map.clientWidth<500 ? .7 : .79):s);
+}
+function focusMap(p){
+  view=null;
+  center(p,Math.max(scale,Math.min(map.clientWidth,map.clientHeight)/2200));
+}
+function zoom(factor,x=map.clientWidth/2,y=map.clientHeight/2){
+  const s=clamp(scale*factor,minimum(),Math.max(1,minimum()*10));
+  left=x-(x-left)*s/scale;
+  topPx=y-(y-topPx)*s/scale;
+  scale=s;
+  view=null;
+  paint();
+}
+views.forEach(b=>b.onclick=()=>fit(b.dataset.view));
+id("zoomOut").onclick=()=>zoom(1/Math.SQRT2);
+id("zoomIn").onclick=()=>zoom(Math.SQRT2);
+map.onkeydown=e=>{
+  if(e.target!==map || e.altKey || e.ctrlKey || e.metaKey)return;
+  if(e.key==="0")fit("route");
+  else if(["+","="].includes(e.key))zoom(Math.SQRT2);
+  else if(e.key==="-")zoom(1/Math.SQRT2);
+  else if(e.key.startsWith("Arrow")){
+    view=null;
+    left+=70*((e.key==="ArrowLeft")-(e.key==="ArrowRight"));
+    topPx+=70*((e.key==="ArrowUp")-(e.key==="ArrowDown"));
+    paint();
+  }else return;
+  e.preventDefault();
+};
+function point(e){
+  const r=map.getBoundingClientRect();
+  return [e.clientX-r.left,e.clientY-r.top];
+}
+map.addEventListener("wheel",e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||e.target.closest("details"))return;
+  e.preventDefault();
+  zoom(Math.exp(-clamp(e.deltaY*(e.deltaMode?15:1),-100,100)*.003),...point(e));
+},{passive:false});
+const pointers=new Map();
+let start;
+function gesture(){
+  const [a,b]=pointers.values();
+  return b?[(a[0]+b[0])/2,(a[1]+b[1])/2,Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1]))]:[...a,1];
+}
+map.onpointerdown=e=>{
+  if(e.button!==0 || pointers.size>=2 || e.target.closest("details"))return;
+  document.querySelector("details").open=false;
+  pointers.set(e.pointerId,point(e));
+  start=pointers.size===1?point(e):null;
+  map.setPointerCapture(e.pointerId);
+};
+map.onpointermove=e=>{
+  if(!pointers.has(e.pointerId))return;
+  const [x,y,d]=gesture();
+  pointers.set(e.pointerId,point(e));
+  const [a,b,r]=gesture();
+  if(start && Math.hypot(a-start[0],b-start[1])<4)return;
+  start=null;
+  left+=a-x;topPx+=b-y;
+  zoom(r/d,a,b);
+};
+map.onpointerup=e=>{
+  if(!pointers.delete(e.pointerId)||!start)return;
+  const [a,b]=point(e);
+  const distance=p=>{const [x,y]=px(p);return Math.hypot(x-a,y-b)};
+  const nearest=list=>list.reduce((u,v)=>distance(u)<distance(v)?u:v);
+  const stop=nearest(stops), p=nearest(profile);
+  if(distance(stop)<22){select(stop);focusMap(stop)}
+  else if(distance(p)<20)select(p);
+};
+map.onpointercancel=map.onlostpointercapture=e=>pointers.delete(e.pointerId);
+
+// Elevation graph scales by cumulative path distance, including a fractional last segment.
+const graph=id("graph");
+const low=Math.min(...profile.map(p=>p.elevation_m)),high=Math.max(...profile.map(p=>p.elevation_m));
+const margin=55, end=28;
+let xGraph,yGraph,cursor,dot;
+function nice(target){
+  const base=10**Math.floor(Math.log10(target));
+  return base*([5,2,1].find(v=>v*base<=target)||1);
+}
+function svg(tag,attrs,text=""){
+  const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for(const k in attrs)el.setAttribute(k,attrs[k]);
+  el.textContent=text;
+  graph.append(el);
+  return el;
+}
+function plot(){
+  graph.replaceChildren();
+  const W=graph.clientWidth-end,H=graph.clientHeight-23;
+  const step=nice(Math.max(1,(high-low)/(H<90?1.5:2)));
+  const base=Math.floor(low/step)*step;
+  const cap=Math.max(base+step,Math.ceil(high/step)*step);
+  xGraph=p=>margin+(W-margin)*p.distance_m/lengthM;
+  yGraph=p=>H-(H-10)*(p.elevation_m-base)/(cap-base);
+  for(let i=base;i<=cap;i+=step){
+    const y=yGraph({elevation_m:i});
+    svg("line",{x1:margin,x2:W,y1:y,y2:y,stroke:"#d6ddd4"});
+    svg("text",{x:margin-7,y:y+4,"text-anchor":"end",fill:"currentColor"},metres(i));
+  }
+  /*__PROFILE_SCALE__*/
+  const dx=nice(lengthM*85/(W-margin));
+  for(let d=0;d<=lengthM;d+=dx){
+    if(d>0&&W-xGraph({distance_m:d})<46)break;
+    svg("text",{x:xGraph({distance_m:d}),y:H+17,"text-anchor":"middle",fill:"currentColor"},d/1000);
+  }
+  svg("text",{x:W,y:H+17,"text-anchor":"middle",fill:"currentColor"},km(lengthM));
+  const line=profile.map(p=>xGraph(p)+","+yGraph(p)).join(" ");
+  svg("polygon",{points:margin+","+H+" "+line+" "+W+","+H,fill:"#dce8ce","fill-opacity":.8});
+  svg("polyline",{points:line,fill:"none",stroke:"#2f6251","stroke-width":2});
+  stops.forEach(p=>svg("circle",{cx:xGraph(p),cy:yGraph(p),r:4,fill:"#ce4227",stroke:"#fff"}));
+  cursor=svg("line",{y1:4,y2:H,stroke:"#a12e17","stroke-dasharray":"3 2"});
+  dot=svg("circle",{r:5,fill:"#fff",stroke:"#a12e17","stroke-width":2});
+  Object.assign(scrub.style,{left:margin-8+"px",width:W-margin+16+"px"});
+  select(pos);
+}
+function select(p){
+  pos=p;
+  const text=km(p.distance_m,2)+" · "+metres(p.elevation_m);
+  id("readout").textContent=text;
+  buttons.forEach((b,i)=>b.setAttribute("aria-pressed",p===stops[i]));
+  scrub.value=profile.includes(p)?profile.indexOf(p):Math.round((profile.length-1)*p.distance_m/lengthM);
+  scrub.setAttribute("aria-valuetext",(p.name?p.name+", ":"")+text);
+  const x=xGraph(p);
+  cursor.setAttribute("x1",x);
+  cursor.setAttribute("x2",x);
+  dot.setAttribute("cx",x);
+  dot.setAttribute("cy",yGraph(p));
+  pin();
+}
+scrub.max=profile.length-1;
+scrub.oninput=()=>{
+  const sample=profile[+scrub.value];
+  const p=stops.find(s=>s.distance_m===sample.distance_m) || sample;
+  select(p);
+  const [x,y]=px(p);
+  if(x<20||y<20||x>map.clientWidth-20||y>map.clientHeight-20){
+    view=null;
+    center(p,scale);
+  }
+};
+new ResizeObserver(()=>{if(view)fit(view);else paint();plot()}).observe(map);
+fit(view);
+plot();
+</script>
+</html>

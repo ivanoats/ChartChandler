@@ -1,0 +1,33 @@
+{
+  "protocol": "map-batch-1",
+  "operation": "sheet",
+  "inputs": [
+    "geometry.json"
+  ],
+  "title": "Synthetic river test",
+  "scale": 10000,
+  "sheet": "overview",
+  "crs": "LOCAL_TEST_METRES",
+  "extent": [
+    0,
+    0,
+    1000,
+    1000
+  ],
+  "palette": {
+    "forest": "#294E3D",
+    "sage": "#E3EADD",
+    "river": "#527E99",
+    "sandstone": "#EDE3D1",
+    "charcoal": "#252525"
+  },
+  "layout": {
+    "trim_width_in": 6,
+    "trim_height_in": 9,
+    "bleed_in": 0.125,
+    "binding_side": "left",
+    "binding_safe_in": 0.75,
+    "other_safe_in": 0.375,
+    "dpi": 300
+  }
+}

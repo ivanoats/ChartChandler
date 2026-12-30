@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Larchwater Basin · Chart Chandler</title>
+<style>
+:root {color-scheme:light; --ink:#143a31; --paper:#faf9f3; --quiet:#4b6058; --line:#b6c2b6; --warm:#944224}
+* {box-sizing:border-box}
+[hidden]{display:none!important}
+body {background:var(--paper); color:var(--ink); margin:0; font:15px/1.45 system-ui,sans-serif; font-variant-numeric:tabular-nums}
+main {width:min(95%,max(1110px,calc(160svh - 50px)),1840px); margin:auto; padding-bottom:1.5rem}
+header,nav,.bar,.tools,.zoom,footer,.meta,.key,.caption,.brand {display:flex; align-items:center; flex-wrap:wrap}
+header,footer,.bar,.meta,.caption {justify-content:space-between}
+header {padding:1rem 0 .85rem; border-bottom:2px solid; gap:.6rem}
+.brand{gap:.55rem; font:bold 1.32rem Georgia,serif; letter-spacing:-.05em}
+nav {gap:1.3rem; font-size:.86rem}
+button,select,input {font:inherit; color:inherit; accent-color:var(--ink); cursor:pointer}
+button,select {background:transparent; border:1px solid var(--line); min-height:39px; padding:0 .75rem; border-radius:3px; font-weight:550}
+button[aria-pressed=true]:not(.choice) {background:var(--ink); color:white; border-color:var(--ink)}
+button:not([disabled]):hover,select:hover {background:#e5ebde; border-color:var(--ink)}
+button:disabled {opacity:.45;cursor:default}
+a {color:inherit; text-decoration-thickness:1px; text-underline-offset:.23em}
+a:hover {color:var(--warm)}
+:focus-visible {outline:3px solid #ec6922;outline-offset:3px}
+.bar {gap:.75rem;padding:1rem 0}
+h1 {margin:0;font:normal clamp(2rem,3.3vw,3.7rem)/1.05 Georgia,serif; letter-spacing:-.055em}
+.tools {font-size:.86rem;gap:.6rem}
+.zoom button {border-radius:0;min-width:40px}
+.zoom button:first-child {border-radius:3px 0 0 3px}
+.zoom button:last-child {border-radius:0 3px 3px 0}
+.zoom button+button {border-left:0}
+#less,#more {font-size:1.3rem}
+#fit {min-width:6.35rem}
+#pair::before {content:"◧";font-size:1rem;margin-right:.45rem}
+.workspace {display:grid; grid-template-columns:clamp(205px,17vw,280px) minmax(0,1fr);gap:clamp(1rem,2vw,2.2rem)}
+.choices {display:grid;gap:.8rem; align-content:start}
+.choice {display:block;text-align:left;padding:0;background:transparent;overflow:hidden;border-color:transparent;border-radius:0;font-weight:400}
+.choice[aria-pressed=true] {border-color:var(--ink);box-shadow:0 0 0 1px var(--ink);background:#e8ede2}
+.thumb {display:block;width:100%;height:clamp(68px,10vh,145px);object-fit:cover}
+.caption {padding:.42rem .5rem .1rem; font-size:1.04rem; font-weight:650;gap:.2rem}
+.caption kbd {font:500 .75rem/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:3px;padding:0 .32rem}
+.choice[aria-pressed=true] kbd {background:var(--ink);color:white;border-color:var(--ink)}
+.desc {display:block; font-size:.84rem; color:var(--quiet); padding:0 .5rem .5rem;line-height:1.4}
+figure {margin:0;min-width:0}
+#frame {position:relative;aspect-ratio:8/5;isolation:isolate;overflow:hidden;background:#e1e6de;touch-action:none;user-select:none;-webkit-user-select:none}
+#frame.enlarged {cursor:grab}
+#frame.panning {cursor:grabbing}
+.plate,#cut {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.plate {display:block;transform-origin:0 0}
+.gray .plate,.gray .thumb {filter:grayscale(1)}
+#cut {clip-path:inset(0 0 0 var(--split))}
+#divider {position:absolute;top:0;left:var(--split);bottom:0;width:44px;margin-left:-22px;display:grid;place-items:center;cursor:ew-resize;touch-action:none}
+#divider::before {content:"";position:absolute;top:0;bottom:0;border-left:2px solid white;box-shadow:0 0 4px #152319}
+#divider svg {position:relative;width:39px;height:39px;padding:8px;color:white;background:var(--ink);border:2px solid white;border-radius:50%;box-shadow:0 1px 4px #23352d80}
+#divider:focus-visible {outline:0}
+#divider:focus-visible svg {outline:4px solid #ff782e}
+#divider:focus-visible::before {border-color:#ff782e}
+.tag {position:absolute;top:.55rem;padding:.24rem .55rem;background:var(--paper);color:var(--ink);font-weight:600;font-size:.78rem;pointer-events:none}
+#leftTag {left:.55rem}#rightTag {right:.55rem}
+.meta {gap:.4rem;padding:.6rem 0;font-size:.78rem;color:var(--quiet)}
+.scale {display:flex;align-items:center;gap:.5rem;color:var(--ink)}
+#ruler {display:block;height:6px;background:linear-gradient(90deg,var(--ink) 50%,transparent 50%);border:1px solid var(--ink)}
+.key {gap:.5rem 1.2rem; font-size:.83rem; padding:.4rem 0}
+.trail,.isoline {display:inline-block;vertical-align:middle;width:2rem;height:4px;margin-right:.45rem;background:var(--sample)}
+.isoline {height:1px}
+.key span {display:inline-flex;align-items:center}
+.key svg {margin-right:.45rem}
+#help {color:var(--quiet);font-size:.84rem;line-height:1.55;margin:1.1rem 0 0}
+#missing {color:var(--warm);font-weight:600}
+footer {border-top:1px solid var(--line);padding-top:.8rem;margin-top:1rem;color:var(--quiet);font-size:.81rem;gap:.6rem}
+footer strong {color:var(--ink);font-weight:600}
+.sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:1000px) {
+ .workspace {display:block}
+ aside {margin:0 0 .85rem}
+ .choices {grid-template-columns:repeat(3,minmax(0,1fr))}
+ .thumb {height:clamp(55px,9vw,92px)}
+ .caption {font-size:.95rem}
+ .bar {padding:.8rem 0}
+ #help {margin:.6rem 0 0}
+}
+@media(max-width:650px) {
+ main {width:94%}
+ .brand {font-size:1.1rem}
+ nav {gap:.75rem;font-size:.8rem}
+ .tools {gap:.4rem; width:100%;font-size:.82rem}
+ .zoom {margin-left:auto}
+ button,select {padding:0 .6rem;min-height:42px}
+ #fit {min-width:5.25rem}
+ .choices {gap:.45rem}
+ .desc,.caption kbd {display:none}
+ .caption {font-size:clamp(.72rem,3vw,.92rem);padding:.4rem .22rem;justify-content:center}
+ .tag {font-size:.7rem;top:.25rem}
+ #help {font-size:.78rem}
+ #other {order:4;flex-basis:100%}
+ #other select {width:calc(100% - 5rem)}
+ #other::before {content:"Right side "; padding-right:.2rem}
+ #pair::before {display:none}
+ .key {font-size:.78rem;gap:.4rem 1rem}
+}
+@media(max-width:370px) {
+ .tools {gap:.25rem;font-size:.75rem}
+ .tools button {padding:0 .4rem}
+ .zoom button {min-width:32px}
+ #fit {min-width:4.7rem}
+}
+</style>
+<main>
+  <header>
+    <div class="brand">
+      <svg width="32" height="28" viewBox="0 0 32 28" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
+        <path d="M1 17 10 5l5 6 6-9 10 15M8 17l7-6 6 6M1 21q4 3 8 0t8 0t8 0q3-2 6 0M1 25q4 3 8 0t8 0t8 0q3-2 6 0"/>
+      </svg>
+      Chart Chandler
+    </div>
+    <nav aria-label="Local files"><a href="Larchwater.pdf">Print atlas</a><a download href="larchwater.gpkg">GeoPackage</a><a download href="elevation.tif">Elevation</a></nav>
+  </header>
+  <div class="bar">
+    <h1>Larchwater Basin</h1>
+    <div class="tools" role="group" aria-label="Map controls">
+      <button id="pair" aria-pressed="false" aria-controls="other divider">Compare</button>
+      <label id="other" hidden><select id="second" aria-label="Right side style"></select></label>
+      <button id="gray" aria-pressed="false">Grayscale</button>
+      <div class="zoom">
+        <button id="less" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit entire map">Fit</button><button id="more" aria-label="Zoom in">+</button>
+      </div>
+    </div>
+  </div>
+  <div class="workspace">
+    <aside>
+      <div class="choices" role="group" aria-label="Choose a style for the primary map">
+        <button class="choice" aria-keyshortcuts="1" aria-pressed="true">
+          <img class="thumb" src="survey.png" alt="">
+          <span class="caption">Field survey <kbd>1</kbd></span>
+          <span class="desc">Trace the trail across 40 m contours.</span>
+        </button>
+        <button class="choice" aria-keyshortcuts="2" aria-pressed="false">
+          <img class="thumb" src="atlas.png" alt="">
+          <span class="caption">Relief atlas <kbd>2</kbd></span>
+          <span class="desc">Read the land from green lowlands to pale summits.</span>
+        </button>
+        <button class="choice" aria-keyshortcuts="3" aria-pressed="false">
+          <img class="thumb" src="night.png" alt="">
+          <span class="caption">Night trail <kbd>3</kbd></span>
+          <span class="desc">Follow the golden route and 2 km marks.</span>
+        </button>
+      </div>
+    </aside>
+    <figure aria-label="Map style inspection">
+      <div id="frame" tabindex="0" role="group" aria-label="Larchwater Basin map" aria-describedby="help">
+        <img id="first" class="plate" src="survey.png" alt="Field survey">
+        <div id="cut" hidden><img id="right" class="plate" src="atlas.png" alt="Relief atlas"></div>
+        <span id="leftTag" class="tag" hidden></span><span id="rightTag" class="tag" hidden></span>
+        <div id="divider" tabindex="0" role="slider" aria-label="Left map share" aria-valuemin="5" aria-valuemax="95" aria-valuenow="50" hidden>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 4-5 6 5 6M13 4l5 6-5 6"/></svg>
+        </div>
+      </div>
+      <p role="alert" id="missing" hidden>Keep the three PNG maps beside this page to view them.</p>
+      <figcaption>
+        <div class="meta">
+          <span class="scale"><i id="ruler"></i><span id="distance"></span></span>
+          <span>16 × 10 km extent &nbsp; · &nbsp; North up ↑</span>
+        </div>
+        <div class="key" id="legend" aria-label="Map key"></div>
+      </figcaption>
+    </figure>
+  </div>
+  <p id="help">Choose a style with 1, 2 or 3. Zoom with + and −, then drag or use the arrow keys to pan. Press 0 to fit. In Compare mode, drag the divider or focus it and use the arrow keys.</p>
+  <div class="sr" id="status" role="status"></div>
+  <footer>
+    <strong>Fictional geography · 13.4 km from Alderford to Kestrel Tor · For design review only</strong>
+    <nav aria-label="Full-size maps"><span>Original PNGs</span><a href="survey.png">Survey</a><a href="atlas.png">Atlas</a><a href="night.png">Night</a></nav>
+  </footer>
+</main>
+<script>
+const styles = [
+  {name:"Field survey", file:"survey.png", trail:"#d53817", contour:40},
+  {name:"Relief atlas", file:"atlas.png", trail:"#692247", contour:0},
+  {name:"Night trail", file:"night.png", trail:"#ffd455", contour:100}
+];
+const byId = id => document.getElementById(id);
+const frame = byId("frame"), second = byId("second"), divider = byId("divider");
+const choices = [...document.querySelectorAll(".choice")];
+const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
+let left = 0, right = 1, split = false;
+let scale = 1, x = 0, y = 0;
+function divide(n) {
+  const value = clamp(Math.round(n),5,95);
+  frame.style.setProperty("--split",value+"%");
+  divider.setAttribute("aria-valuenow",value);
+  divider.setAttribute("aria-valuetext",styles[left].name+" "+value+"%, "+styles[right].name+" "+(100-value)+"%");
+}
+function styleKey(index) {
+  const style = styles[index];
+  const label = document.createElement("span");
+  label.style.setProperty("--sample",style.trail);
+  if (index===2) label.style.cssText+=";background:#102737;color:white;padding:.15rem .35rem";
+  const mark = document.createElement("i");
+  mark.className="trail";
+  label.append(mark,split ? style.name : "Larchwater Trail");
+  byId("legend").append(label);
+  if (style.contour) {
+    const note = document.createElement("span");
+    note.textContent=style.contour+" m contours";
+    byId("legend").append(note);
+  }
+}
+function select(index) {
+  if (index===right) right=left;
+  left=index;
+  choices.forEach((button,i)=>button.setAttribute("aria-pressed",i===left));
+  for (const [element,tag,i] of [["first","leftTag",left],["right","rightTag",right]]) {
+    byId(element).src=styles[i].file;
+    byId(element).alt=styles[i].name+" map of Larchwater Trail, settlements, roads and waterways";
+    byId(tag).textContent=styles[i].name;
+  }
+  second.replaceChildren(...styles.flatMap((s,i)=>i===left?[]:[new Option(s.name,i)]));
+  second.value=right;
+  for (const id of ["cut","other","divider","leftTag","rightTag"]) byId(id).hidden=!split;
+  byId("pair").setAttribute("aria-pressed",split);
+  divide(Number(divider.getAttribute("aria-valuenow")));
+  byId("legend").replaceChildren();
+  if (split) byId("legend").append("Larchwater Trail");
+  styleKey(left);
+  if (split) styleKey(right);
+  if (!split && left===1) {
+    const ramp=document.createElement("span");
+    ramp.innerHTML='300 m <i style="display:inline-block;width:76px;height:.8em;background:linear-gradient(90deg,#bacfa2,#a7c78c,#9db276,#d6bf81,#d49d67,#fffef5)"></i> 1,500 m';
+    byId("legend").append(ramp);
+  }
+  const summit=document.createElement("span");
+  summit.textContent="▲ Summit";
+  byId("legend").append(summit);
+  byId("status").textContent=(split?"Left "+styles[left].name+", right "+styles[right].name:styles[left].name);
+}
+function paint() {
+  x=clamp(x,1-scale,0);
+  y=clamp(y,1-scale,0);
+  for (const id of ["first","right"]) byId(id).style.transform="translate("+(x*100)+"%,"+(y*100)+"%) scale("+scale+")";
+  frame.classList.toggle("enlarged",scale>1);
+  byId("fit").textContent="Fit · "+Math.round(scale*100)+"%";
+  byId("fit").setAttribute("aria-label","Fit entire map. Zoom "+Math.round(scale*100)+"%");
+  byId("more").disabled=scale>=8;
+  byId("less").disabled=scale<=1;
+  const width=frame.getBoundingClientRect().width;
+  const km=[4,2,1,.5,.25,.1].find(n=>width*n*scale/16<=Math.min(150,width*.24)) ?? .1;
+  byId("ruler").style.width=(km*scale*width/16)+"px";
+  byId("distance").textContent=km>=1?km+" km":km*1000+" m";
+}
+function zoom(target,u=.5,v=.5) {
+  const z=clamp(target,1,8);
+  x=u-(u-x)*z/scale;
+  y=v-(v-y)*z/scale;
+  scale=z;
+  paint();
+}
+choices.forEach((button,i)=>button.onclick=()=>select(i));
+second.onchange=()=>{right=Number(second.value);select(left)};
+byId("pair").onclick=()=>{split=!split;select(left)};
+byId("gray").onclick=e=>{
+  const gray=document.body.classList.toggle("gray");
+  byId("gray").setAttribute("aria-pressed",gray);
+  byId("legend").style.filter=gray?"grayscale(1)":"";
+};
+byId("less").onclick=()=>zoom(scale/Math.SQRT2);
+byId("more").onclick=()=>zoom(scale*Math.SQRT2);
+byId("fit").onclick=()=>zoom(1);
+divider.onkeydown=e=>{
+  const now=Number(divider.getAttribute("aria-valuenow"));
+  const next={ArrowLeft:now-2,ArrowRight:now+2,ArrowUp:now+2,ArrowDown:now-2,Home:5,End:95}[e.key];
+  if (next!==undefined) {e.preventDefault();e.stopPropagation();divide(next)}
+};
+document.addEventListener("keydown",e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey||e.target===second) return;
+  if (["1","2","3"].includes(e.key)) select(Number(e.key)-1);
+  else if (e.key==="0") zoom(1);
+  else if (e.key==="+"||e.key==="=") zoom(scale*Math.SQRT2);
+  else if (e.key==="-") zoom(scale/Math.SQRT2);
+  else if (e.key==="Escape" && split) {split=false;select(left);byId("pair").focus()}
+  else if (e.target===frame && scale>1 && e.key.startsWith("Arrow")) {
+    x+=(e.key==="ArrowLeft")*.1-(e.key==="ArrowRight")*.1;
+    y+=(e.key==="ArrowUp")*.1-(e.key==="ArrowDown")*.1;
+    paint();
+  } else return;
+  e.preventDefault();
+});
+const pointers=new Map();
+function point(e) {
+  const b=frame.getBoundingClientRect();
+  return [(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height];
+}
+function gesture() {
+  const [a,b]=pointers.values();
+  if (!b) return [...a,1];
+  return [(a[0]+b[0])/2,(a[1]+b[1])/2,Math.max(.001,Math.hypot(a[0]-b[0],(a[1]-b[1])*10/16))];
+}
+frame.onpointerdown=e=>{
+  if (e.button!==0||pointers.size>=2||divider.contains(e.target)) return;
+  pointers.set(e.pointerId,point(e));
+  frame.setPointerCapture(e.pointerId);
+  if (scale>1) frame.classList.add("panning");
+};
+frame.onpointermove=e=>{
+  if (!pointers.has(e.pointerId)) return;
+  const [u,v,d]=gesture();
+  pointers.set(e.pointerId,point(e));
+  const [p,q,len]=gesture();
+  const z=clamp(scale*len/d,1,8);
+  x=p-(u-x)*z/scale;
+  y=q-(v-y)*z/scale;
+  scale=z;
+  paint();
+};
+frame.onlostpointercapture=frame.onpointercancel=frame.onpointerup=e=>{
+  pointers.delete(e.pointerId);
+  if (!pointers.size) frame.classList.remove("panning");
+};
+divider.onpointerdown=e=>divider.setPointerCapture(e.pointerId);
+divider.onpointermove=e=>{
+  if(divider.hasPointerCapture(e.pointerId)) divide(100*point(e)[0]);
+};
+frame.ondblclick=e=>{if(!divider.contains(e.target)) zoom(scale*2,...point(e))};
+frame.addEventListener("wheel",e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey) return;
+  e.preventDefault();
+  zoom(scale*Math.exp(-clamp(e.deltaY*(e.deltaMode?15:1),-100,100)*.003),...point(e));
+},{passive:false});
+for(const img of document.images) {
+  img.onerror=()=>byId("missing").hidden=false;
+  if (img.complete&&!img.naturalWidth) img.onerror();
+}
+new ResizeObserver(paint).observe(frame);
+select(0);
+paint();
+</script>
+</html>

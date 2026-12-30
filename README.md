@@ -1,0 +1,122 @@
+# ChartChandler
+
+[![CI](https://github.com/ivanoats/ChartChandler/actions/workflows/ci.yml/badge.svg)](https://github.com/ivanoats/ChartChandler/actions/workflows/ci.yml)
+
+ChartChandler turns a reader’s brief into a map proposal, then produces print and offline web maps from an approved specification. It checks the delivered files for scale, geometry, legibility and label collisions. When it moves a label, it keeps the earlier attempt for comparison.
+
+**Experimental, local and synthetic.** Use the included fictional geographies to explore the workflow. The maps are unsuitable for navigation. A human reviews each candidate before acceptance.
+
+Start with the [workshop example](#try-a-map-proposal), [cartographic design guide](docs/cartography.md), [quality checks](docs/quality.md) or [architecture decisions](docs/ADL.md).
+
+## What runs where
+
+| Workflow | Requirements |
+| --- | --- |
+| Proposals and draft review | Python and uv |
+| Studio and interactive web maps | Node.js, pnpm and Chromium for browser checks |
+| Route atlas | Local macOS typefaces for label placement in both media |
+| Native print sheets, Larchwater guides and terrain study | [Standalone QGIS renderer](adapters/qgis/README.md) and its pinned macOS environment |
+
+## Licensing
+
+The original factory, CLI, Studio, web exporter and shared specifications use [Apache 2.0](LICENSE). The optional QGIS renderer has a separate [GPLv3-only license](adapters/qgis/LICENSE). Data, fonts, artwork and third-party code retain their own terms. See the [distribution checks](docs/adr-023-verification.md).
+
+## Development and review
+
+The [CI workflow](.github/workflows/ci.yml) checks pull requests and updates to main. It builds both apps, compares schemas, tests the worker, checks the two distributions and exercises an offline map and the Studio in Chromium. It has read-only repository access. Native QGIS, system fonts and [human review](docs/human-review.md) require a separate local check. No automatic package release or website deployment runs.
+
+Use a feature branch and a pull request. See [contributing](CONTRIBUTING.md) for local checks. Earlier [progress reports](docs/progress.md) reference private development revisions and files under `runs/`. A fresh clone generates its own proof directories. The [S13 research rehearsal](docs/s13-pilot.md) requires private study inputs.
+
+## Set up the workspace
+
+Use the versions pinned in `.nvmrc`, `.python-version`, `package.json` and the lockfiles. Run from the repository root. Dependency installation on a new machine may require access to the public package registries. Map production needs no online data, model, keys or hosted service.
+
+```sh
+export NEXT_TELEMETRY_DISABLED=1
+export UV_CACHE_DIR="$PWD/.uv-cache"
+uv sync --project services/factory --frozen
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm typecheck
+pnpm build
+pnpm exec playwright install chromium
+```
+
+For a repeatable offline build, run `sh scripts/clean-build.sh` after warming the package caches. The original `requirements.txt` covers only the historical schema tests. Use the uv project for the application. PyQGIS runs under its own macOS app interpreter. See [native prerequisites](tests/renderers/print/README.md) for the exact bundle, fonts and PROJ data. Playwright uses its installed Chromium or the executable in `CHART_CHROMIUM`.
+
+For native sheets, both Larchwater guide media and the terrain study, install `chart-render` on PATH or select this local copy in the worker shell. The route atlas can run without it.
+
+```sh
+export CHART_CHANDLER_RENDERER="$PWD/adapters/qgis/chart-render"
+"$CHART_CHANDLER_RENDERER" --capabilities
+```
+
+## Try a map proposal
+
+A sketch club wants a large-print field map and an offline tablet view. The readers need to find where a trail leaves tree cover near a stream. Try the [workshop brief](examples/intake/workshop.json) on the fictional Juniper Wash trail.
+
+```sh
+mkdir -p runs
+uv run --project services/factory --frozen chart-chandler propose examples/intake/workshop.json --html runs/proposal.html
+```
+
+Open `runs/proposal.html` to inspect the proposed two-sheet layout at 1:30,000. Change the reading task or the page budget and compare the result. This step needs neither QGIS nor an approval.
+
+## Interview, draft and run
+
+The interview takes structured answers and returns a draft plan, design options and unanswered questions. It does not infer permission to use a dataset. The CLI registers an explicit MapSpec as a new immutable draft, including when the example file contains an approved status.
+
+```sh
+export PATH="$PWD/services/factory/.venv/bin:$PATH"
+chart-chandler interview tests/intake/brief.json
+chart-chandler draft examples/fictional-print.json
+chart-chandler review "$DRAFT_ID"
+```
+
+Use the returned draft ID and inspect the exact contents and SHA-256. Only the trusted local operator should issue an approval. A second medium needs a separate decision. The following commands use the values returned by the preceding step.
+
+```sh
+chart-chandler approve "$DRAFT_ID" --sha256 "$REVIEWED_SHA256" --reviewer "$REVIEWER"
+chart-chandler enqueue "$APPROVAL_ID"
+chart-chandler work "$JOB_ID"
+chart-chandler status "$JOB_ID"
+chart-chandler events "$JOB_ID" --after 0
+```
+
+Run `work` in a separate process. After interruption, resume the same job once the 30-second lease expires. Use `chart-chandler cancel "$JOB_ID"` to stop a nonterminal job. Runtime includes queue time. A blocked run returns nonzero and retains its evidence. The individual run cannot supply its own human review or repeatability evidence. Do not edit files under attempts.
+
+The optional read-only studio previews the operator registry, separate from the benchmark ledgers. Start the API and studio in separate terminals.
+
+```sh
+uv run --project services/factory --frozen uvicorn chart_chandler.api:local_app --factory --no-proxy-headers --host 127.0.0.1 --port 8000
+pnpm dev
+```
+
+Open [the studio](http://127.0.0.1:3000). No HTTP route grants approval or runs the worker.
+
+## Repeat the local benchmark
+
+Each benchmark command prints a new directory. Each creates an isolated ledger using a test reviewer, interrupts a real render after rename, recovers it and runs an uninterrupted comparison. These test decisions have no authority in the operator registry.
+
+```sh
+python scripts/benchmark.py --example synthetic-print
+python scripts/benchmark.py --example fictional-print
+python scripts/benchmark.py --example fictional-web
+```
+
+Set `CHART_PRINT_RUNS` and `CHART_WEB_RUNS` to the last two directories. The next commands recheck the paired evidence, create an unsigned proof folder and run the complete suite. Set `PROOFS` to the path printed by `proofs`.
+
+```sh
+chart-chandler proofs "$CHART_PRINT_RUNS" "$CHART_WEB_RUNS"
+CHART_CHANDLER_NATIVE=1 python -m unittest discover -s tests -v
+node scripts/studio-smoke.mjs "$CHART_WEB_RUNS"
+node scripts/proof-smoke.mjs "$PROOFS"
+uv run --project services/factory --group gis-check --frozen python scripts/check-gis.py "$PROOFS"
+```
+
+The studio smoke test needs free loopback ports 8000 and 3000 and stops both processes. Without the benchmark paths or native flag, the associated integration tests skip. The full suite runs the Ajv corpus, so install the JavaScript dependencies first.
+
+## Owner decision
+
+Follow the [review protocol](tests/acceptance/review.md). Download a separate review file from the proof page. Keep the original form intact. The provisional benchmark threshold requires each applicable score to be at least 1 and the average at least 1.5. Only terrain may be inapplicable for this example, with a reason. The form is unsigned by default.
+
+Only after actual owner approval, the local operator can use `chart-chandler package-benchmark "$CHART_PRINT_RUNS" "$CHART_WEB_RUNS" --review "$REVIEW_FILE" --confirm-owner-review`. The evaluator rechecks all four jobs, observations, timestamps and hashes. The result is a separate local benchmark copy. No publication, job-history rewrite or authorization for other maps follows.

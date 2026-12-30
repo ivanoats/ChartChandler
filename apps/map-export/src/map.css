@@ -1,0 +1,36 @@
+* { box-sizing:border-box }
+body { margin:0; background:#f9f7ef; color:#1b392d; font:1rem/1.5 system-ui,sans-serif }
+main { max-width:90rem; margin:auto; padding:0 clamp(1rem,4vw,4.5rem) }
+header, footer { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:.5rem; padding:1.35rem 0; font-size:.88rem }
+header { border-bottom:2px solid }
+.imprint { font:bold 1.5rem Georgia,serif; letter-spacing:-.05em }
+.chart { display:grid; grid-template-columns:minmax(17rem,22rem) 1fr; gap:3vw; margin:2rem 0 }
+aside { padding:1rem 0 }
+.kicker, h2 { text-transform:uppercase; font-size:.76rem; letter-spacing:.14em; font-weight:750 }
+.kicker { color:#88532d }
+h1 { font:normal clamp(3rem,5vw,4.6rem)/.98 Georgia,serif; letter-spacing:-.05em; margin:1rem 0 1.5rem }
+#legend { margin:2rem 0; padding:.5rem 0; border-block:1px solid #adbbac }
+label, button { cursor:pointer }
+input { width:1.15rem; height:1.15rem; vertical-align:middle; accent-color:#294e3d }
+.line, .dot, .square { display:inline-block; background:#294e3d; vertical-align:middle; margin:0 .5rem .15rem 0 }
+.line { width:3rem; height:4px; margin-left:.4rem }
+.dot, .square { width:.9rem; height:.9rem }
+.dot { border-radius:50%; margin-left:.35rem }
+.square { margin-left:1.5rem }
+ul { list-style:none; padding:0 }
+button { font:inherit; color:inherit; background:none; border:none; padding:.65rem 0; text-decoration:underline; text-underline-offset:4px }
+#reset { background:#294e3d; color:white; padding:.75rem 1.25rem; text-decoration:none }
+.frame { position:relative; min-height:32rem; border:1px solid #adbbac; isolation:isolate }
+#map { position:absolute; inset:0 }
+.tag { position:absolute; top:0; left:0; z-index:1; font:bold 1rem system-ui; padding:0; width:24px; height:24px; background:#294e3d; border:3px solid white; color:#1b392d; text-indent:-.55rem; line-height:5.2rem; text-decoration:none }
+.tag.Start { border-radius:50% }
+.caption { position:absolute; background:#f9f7ef; right:.6rem; bottom:.6rem; padding:.4rem; font-size:.8rem }
+#error:not(:empty) { position:absolute; background:white; padding:1rem }
+footer { border-top:1px solid #adbbac }
+:focus-visible { outline:3px solid #992e0d; outline-offset:4px }
+@media(max-width:760px) {
+  .chart { display:flex; flex-direction:column; margin:.8rem 0 }
+  .frame { min-height:24rem; order:-1 }
+  aside { padding:0 }
+  .caption { font-size:.68rem }
+}

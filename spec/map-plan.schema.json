@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "map-plan",
+  "properties": {
+    "version": {
+      "const": "0.1"
+    },
+    "medium": {
+      "enum": [
+        "graphic",
+        "web",
+        "print",
+        "gis",
+        "application",
+        null
+      ]
+    },
+    "rationale": {
+      "type": "string",
+      "minLength": 1
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "alternatives": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    },
+    "profiles": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    },
+    "status": {
+      "const": "draft"
+    }
+  },
+  "type": "object",
+  "required": [
+    "version",
+    "medium",
+    "rationale",
+    "questions",
+    "alternatives",
+    "profiles",
+    "status"
+  ],
+  "additionalProperties": false
+}

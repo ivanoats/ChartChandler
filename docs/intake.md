@@ -1,0 +1,60 @@
+# Plan a map without a registered brief
+
+Start with a reader task and an audience in your own words. Select the needs that should affect the design, enter a maximum page count and choose a synthetic trail or a custom WGS84 rectangle. Chart Chandler compares the layouts, shows how the area fits and explains the recommendation. No brief ID or renderer selection is required.
+
+## Try the three examples
+
+| Input | Offline review | What to notice |
+|---|---|---|
+| [Sketch workshop](../examples/intake/workshop.json) | [Two sheets](../runs/planning-proofs/workshop.html) | A shared paper and tablet edition calls for Ink, 14 pt reference labels and a 1:30,000 series. The shaded band shows the join. |
+| [Fictional district](../examples/intake/district.json) | [One overview](../runs/planning-proofs/district.html) | With up to three pages available, prioritizing fewer sheets picks one web reference frame at 1:40,000. Switching to detail picks three at 1:20,000. The outline represents requested bounds. |
+| [Conflicting limits](../examples/intake/conflict.json) | [Two ways to revise](../runs/planning-proofs/conflict.html) | Juniper Wash cannot fit one sheet at 1:20,000. Keep the scale and allow three pages, or keep one page and allow 1:40,000. No compromise is applied automatically. |
+
+The reviews open directly from disk on the original machine. Generated outputs are ignored by Git. Use synthetic requirements only.
+
+## In Studio
+
+After [workspace setup](../README.md#set-up-the-workspace), start the local API and Studio in separate terminals from the repository root.
+
+```sh
+uv run --project services/factory --frozen uvicorn chart_chandler.api:local_app --factory --no-proxy-headers --host 127.0.0.1 --port 8000
+pnpm dev
+```
+
+Open [Plan a map](http://127.0.0.1:3000/plan). Set the task, audience, needs, geography and budget. Expand **Media, layout and scale limits** to add hard constraints. Choose **Propose design**. Save the answers and proposal JSON before changing a field. Edits clear the recommendation and cancel outstanding requests. The planner retains no session or history.
+
+## From the command line
+
+```sh
+export PATH="$PWD/services/factory/.venv/bin:$PATH"
+mkdir -p runs
+out=$(mktemp -d runs/intake-XXXXXX)
+chart-chandler propose examples/intake/workshop.json --html "$out/workshop.html" > "$out/workshop.json"
+chart-chandler propose examples/intake/district.json --html "$out/district.html" > "$out/district.json"
+chart-chandler propose examples/intake/conflict.json --html "$out/conflict.html" > "$out/conflict.json"
+```
+
+The last example intentionally exits 1. Use `-` for standard input. The optional HTML destination must be new. The CLI prints a JSON result for exit 0 (`proposed`) and exit 1 (`needs_input` or `blocked`). Exit 2 indicates an invocation, file or JSON error. Inputs are limited to 64 KiB of UTF-8 JSON. Duplicate keys and nonfinite numbers are refused.
+
+## How to read the proposal
+
+- **Purpose and audience** retain the original wording. The planner uses explicit needs as constraints. It does not parse free text for hidden instructions. State all essential needs in the controls, then check the proposal against the prose.
+- **Needs** include orientation, water, woodland, monochrome, paper, interactive, large type and offline use. Paper requires print. Interaction requires web. Both together propose paired outputs. Automatic delivery otherwise defaults to print. Everything stays local. The broader `interview` command still covers graphics, GIS and workflow questions.
+- **Style** starts from a registered palette. Monochrome takes precedence, with weight, shape and hatching cues. Woodland otherwise selects Heath. Field survey handles the remaining cases. Large type changes the proposed label size from 11 to 14 pt. Final label fit, accessibility and reader effectiveness require proofing.
+- **Geography** accepts a pinned Copper Vale or Juniper Wash route with all stops, or a WGS84 box in west, south, east, north order. Boxes must lie in one ordinary six-degree UTM zone and one hemisphere, strictly between 80° S and 84° N. Bounding-box proposals carry a null source hash. They require new data and rights review. The line diagram shows the projected trail or boundary within the sheet frames. It is a coverage aid only.
+- **Sheet budget** allows one to six reference views. A landscape overview uses a 7.5 × 4.75 inch map frame. The portrait series uses 4.75 × 6.5 inch frames arranged west to east with 20% overlap. Each frame reserves 8% along each edge. A series can fit on one sheet. North–south stacking and rotation are outside this planner.
+- **Scale and width** use projected metres at the full reference frame width. A denominator ceiling of 30,000 permits 1:20,000, 1:25,000 and 1:30,000. The other planning scales are 1:40,000 and 1:50,000. The latter exceeds the current atlas worker profile. Screen zoom varies.
+- **Priority** sorts by finest scale then fewest sheets, or by fewest sheets then finest scale. The overview wins exact ties. Every listed alternative satisfies the same hard limits. Blocked results give possible edits for review.
+
+Each proposal includes the answer hash, reference profile hash, source hash when available, projected page extents, stop identities and next steps. The reference profile hash describes the starting style. Proposed overrides still need verification. [Prepare reviewable MapSpecs](proposal-trials.md) from an unchanged, eligible proposal. Each medium requires its own registration and explicit approval. See [ADR-020](adr/020-open-intake.md) and [ADR-021](adr/021-planned-repairs.md).
+
+## Verify locally
+
+```sh
+python -m unittest discover -s tests/intake
+python -m unittest tests.design.test_feasibility tests.acceptance.test_open_intake
+pnpm typecheck
+pnpm build
+```
+
+For the browser check use a fresh temporary `CHART_CHANDLER_ROOT` for the API on port 8000. Start the built Studio with `apps/studio/node_modules/.bin/next start apps/studio --hostname 127.0.0.1 --port 3219`. Run `node tests/renderers/web/intake.mjs "$out"` with local Playwright Chromium available. The script checks the Studio form, rejected origins, request limits, revisions, exports, diagrams and offline HTML at 320 and 1260 pixels. Stop both local processes afterward.

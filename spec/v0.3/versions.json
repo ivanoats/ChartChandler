@@ -1,0 +1,49 @@
+{
+  "version": "0.3",
+  "canonicalization": "cc-python-json-v1",
+  "hash": "sha256",
+  "mapspec_sha256": "0b906eef444236b2eddcff147bda2f0ded6cc9330904eb9d6ab5c91bdc3157fc",
+  "declarations_sha256": "e09cc9e6eae2a1f5fde979b88b0031dd5ad554ba1713d209f6692578ac019090",
+  "schemas": {
+    "candidate-manifest.schema.json": {
+      "version": "0.3",
+      "sha256": "4e2444e0a4b8655249f784894d723523ea96a5c133ef1bc89c9a6e8b3da6ad00"
+    },
+    "design-plan.schema.json": {
+      "version": "0.3",
+      "sha256": "f85d1311c114ab80a48cbf0e15702613e5d5997147217e673116b18d49d8a6e7"
+    },
+    "intent-ledger.schema.json": {
+      "version": "0.3",
+      "sha256": "4543af8c0d5f2cfde03c14b7aa184203a2c83e8c1d5d93cfc4ceff269f45e70f"
+    },
+    "mapplan.schema.json": {
+      "version": "0.3",
+      "sha256": "db7de078911e33ee9b1baf083ad7c45bc262720c0a9d6715aec2923df69b70e1"
+    },
+    "qa-report.schema.json": {
+      "version": "0.3",
+      "sha256": "a0b2a75ba589f06ec6442522f14c7908693397770842cbb1de287e6473ecb3bb"
+    },
+    "reference-catalog.schema.json": {
+      "version": "0.3",
+      "sha256": "a173345e24ff9ffceb483faaa6a4ebe38509d9eb4fd0e12562156974276817f9"
+    },
+    "review-decision.schema.json": {
+      "version": "0.3",
+      "sha256": "4d9addbbb8e619e6910310235e869b8b6e46cce860c88ac3f68baadafac5d830"
+    },
+    "run-manifest.schema.json": {
+      "version": "0.3",
+      "sha256": "a6a0a28ac502bd902e5e49d30b63c018c440773cd65e84eda0b58f6c1bd3dc02"
+    },
+    "source-manifest.schema.json": {
+      "version": "0.3",
+      "sha256": "8bf04d859448cb6033a144ef69e1476ecaa403341278dc840b8c08d0d698cb0b"
+    },
+    "style-profile.schema.json": {
+      "version": "0.3",
+      "sha256": "60fcf4302cf3ed1c00dc09047bad5e3eb2766d20bbd708ccbd61c6f1e275df04"
+    }
+  }
+}
