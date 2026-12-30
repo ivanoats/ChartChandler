@@ -1,6 +1,8 @@
 # Review a rendered atlas
 
-Start with the two-sheet Juniper Wash sketch workshop. Open the [print worksheet](../runs/human-proof-okdp6c6v/print/review.html) and the [web worksheet](../runs/human-proof-okdp6c6v/web/review.html) in a local browser. Each medium needs its own decision. The underlying drafts use synthetic test approvals. Neither worksheet confers permission to publish.
+> Names that start with `runs/` refer to proofs on the maintainer's Mac. They are not in this repository.
+
+Start with the two-sheet Juniper Wash sketch workshop. The maintainer's copy is in `runs/human-proof-okdp6c6v`. Open `print/review.html` and `web/review.html` in a local browser. To make your own, run `python scripts/review_trials.py`. Each medium needs its own decision. The underlying drafts use synthetic test approvals. Neither worksheet confers permission to publish.
 
 ## Inspect and save
 

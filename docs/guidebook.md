@@ -1,5 +1,7 @@
 # Larchwater Basin field guide
 
+> Names that start with `runs/` refer to proofs on the maintainer's Mac. They are not in this repository.
+
 Trace the trail from Alderford to Kestrel Tor. The book and the interactive profile follow the same 13.43 km line. The lake, settlements, topography and route are fictional. Treat this as a local design proof.
 
 ## Inspect the proof
@@ -18,9 +20,9 @@ Open `proof/web/index.html` directly from disk. Keep all the accompanying PNGs b
 
 ### Read the interactive profile
 
-In the [updated second edition](../runs/guide-ulw9lmuh/proof/web/index.html), the caption below the graph compares the vertical and horizontal lengths of the same 1,000 m at the current window size. At [390 × 844](../runs/guide-ulw9lmuh/profile-390.png) a vertical metre takes 2.3 times as much screen space. At [1920 × 640](../runs/guide-ulw9lmuh/profile-1920.png) it takes about half as much. The climb itself stays the same. The trail rises about 490 m from 12 km to Kestrel Tor over a horizontal trail distance of 1.4 km. Page 6 and the web caption use the same sentence derived from the profile.
+In the updated second edition (`runs/guide-ulw9lmuh`), the caption below the graph compares the vertical and horizontal lengths of the same 1,000 m at the current window size. At 390 × 844 a vertical metre takes 2.3 times as much screen space. At 1920 × 640 it takes about half as much. The climb itself stays the same. The trail rises about 490 m from 12 km to Kestrel Tor over a horizontal trail distance of 1.4 km. Page 6 and the web caption use the same sentence derived from the profile.
 
-The graph redraws the caption from its coordinate transforms. When the ratio rounds to 1.0 at one decimal place, the [tablet view](../runs/guide-ulw9lmuh/map-profile-768.png) describes height and distance as nearly the same scale. The distance slider references that caption and its keyboard instructions through `aria-describedby`. Run `node tests/renderers/web/guide.mjs runs/guide-ulw9lmuh/proof/web/index.html` to compare the scale with measurements from the rendered line. Substitute a new proof path after rebuilding.
+The graph redraws the caption from its coordinate transforms. When the ratio rounds to 1.0 at one decimal place, the tablet view describes height and distance as nearly the same scale. The distance slider references that caption and its keyboard instructions through `aria-describedby`. Run `node tests/renderers/web/guide.mjs runs/guide-ulw9lmuh/proof/web/index.html` to compare the scale with measurements from the rendered line. Substitute a new proof path after rebuilding.
 
 Open a working copy of `proof/print/guide.qgz` with its companion files. The full map is a georeferenced raster reference. The **Editable geography** group has 11 vector layers and the DEM. The two layouts reproduce the sheet extents. The reference labels are baked into the map. Render again to change type, label placement or text. The local grid has no ellipsoid, so PROJ can issue warnings during project export.
 
@@ -47,13 +49,13 @@ The independent evaluator measures the physical bars, page boxes, safe areas, de
 
 ## Working proofs on this Mac
 
-The original run is `runs/guide-0x65kgkl`. Open [the book](../runs/guide-0x65kgkl/proof/print/guide.pdf), [the offline map](../runs/guide-0x65kgkl/proof/web/index.html) or [the comparison report](../runs/guide-0x65kgkl/proof/comparison.json). The [overview and notes](../runs/guide-0x65kgkl/notes.jpg), [printed spread](../runs/guide-0x65kgkl/spread.jpg), [grayscale spread](../runs/guide-0x65kgkl/gray.jpg), [joined sheets](../runs/guide-0x65kgkl/joined.png) and [profile and key](../runs/guide-0x65kgkl/profile.jpg) are review aids. The joined sheets omit all page furniture. The PDF supplies the physical scale and margins. Each new run generates a different directory.
+The original run is `runs/guide-0x65kgkl`. Its `proof` folder holds the book (`print/guide.pdf`), the offline map (`web/index.html`) and the comparison report (`comparison.json`). The overview and notes, printed spread, grayscale spread, joined sheets and profile and key are review aids. The joined sheets omit all page furniture. The PDF supplies the physical scale and margins. Each new run generates a different directory.
 
 ## Compare editions
 
-Open the [local comparison](../runs/editions-fjnywpno/index.html), [illustrated critique](../runs/editions-fjnywpno/critique.html) or [paired PDF](../runs/editions-fjnywpno/side-by-side.pdf). The original is on the left. Select **Detail · Sable Road** to compare the first turn. Try **Phone map · 390 px** to see the effect of changing type size and detail density. Both halves pan and zoom together. Swipe aligns the images under a movable divider. Grayscale helps check the trail against roads and relief.
+`runs/editions-fjnywpno` holds the local comparison (`index.html`), illustrated critique (`critique.html`) and paired PDF (`side-by-side.pdf`). The original is on the left. Select **Detail · Sable Road** to compare the first turn. Try **Phone map · 390 px** to see the effect of changing type size and detail density. Both halves pan and zoom together. Swipe aligns the images under a movable divider. Grayscale helps check the trail against roads and relief.
 
-The book pairs are trimmed to 6 × 9 inches per half. Each comparison sheet measures 12.5 × 9.79 inches. Use the separate [revised book](../runs/guide-ulw9lmuh/proof/print/guide.pdf) for printing with bleed. The web comparisons use matched screenshots. Use the Map links for live interaction. Keep the revised [viewer](../runs/guide-ulw9lmuh/proof/web/index.html) together with all its PNG files. Below 0.065 CSS pixels per metre the map uses a simplified locator. Stop names stay at 13 px on narrow maps and 15 px on wider maps.
+The book pairs are trimmed to 6 × 9 inches per half. Each comparison sheet measures 12.5 × 9.79 inches. Use the separate revised book for printing with bleed. The web comparisons use matched screenshots. Use the Map links for live interaction. Keep the revised viewer together with all its PNG files. Below 0.065 CSS pixels per metre the map uses a simplified locator. Stop names stay at 13 px on narrow maps and 15 px on wider maps.
 
 ### Rebuild
 
@@ -71,4 +73,4 @@ uv run --project services/factory --frozen python scripts/compare_guides.py \
 node tests/renderers/web/compare.mjs runs/editions-fjnywpno/index.html
 ```
 
-The last line of the Python command gives the new comparison folder. Substitute that path in the browser test. Open index.html directly from disk or extract the entire sibling ZIP first. The comparison includes [measured evidence](../runs/editions-fjnywpno/evidence.json). The [first critique](reviews/larchwater-01.md), [intermediate findings](reviews/larchwater-02-draft.md), [second edition critique](reviews/larchwater-02.md), [interactive profile review](reviews/larchwater-02-profile.md) and [final addendum](reviews/larchwater-02-profile-final.md) record the independent review history.
+The last line of the Python command gives the new comparison folder. Substitute that path in the browser test. Open index.html directly from disk or extract the entire sibling ZIP first. The comparison includes measured evidence. The [first critique](reviews/larchwater-01.md), [intermediate findings](reviews/larchwater-02-draft.md), [second edition critique](reviews/larchwater-02.md), [interactive profile review](reviews/larchwater-02-profile.md) and [final addendum](reviews/larchwater-02-profile-final.md) record the independent review history.
