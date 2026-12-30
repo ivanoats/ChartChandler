@@ -31,6 +31,7 @@ def _records(spec, approval, attempts, authority, references):
 
     trace = []
     seen_ids, seen_files = set(), set()
+    last = decision = None
     for number, attempt in enumerate(attempts):
         if not isinstance(attempt.evidence, Evidence):
             raise ValueError("Trusted evidence required")

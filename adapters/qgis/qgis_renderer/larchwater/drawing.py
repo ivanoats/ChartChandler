@@ -5,7 +5,7 @@ import numpy as np
 from qgis.PyQt.QtCore import Qt, QPointF, QRectF
 from qgis.PyQt.QtGui import (QBrush,QPainter,QPainterPath,QImage,QPen,QFont,
                              QPolygonF,QColor)
-from landscape import W, H, PEAKS, VILLAGES, box, Point, unary_union
+from landscape import W, H, PEAKS, VILLAGES, box, unary_union
 
 STYLES = {
     "survey":dict(title="Field survey",ink="#203728",paper="#fffbed",forest="#4c7540",
@@ -112,7 +112,7 @@ class Draw:
                 for chain in chains:
                     self.line(chain.coords,s['index'],1.13 if major else .67,
                               (.38 if major else .2) if self.night else (.63 if major else .39))
-        for _,(line,a,b,width) in streams[::-1]:
+        for _,(line,_,_,width) in streams[::-1]:
             if width>=5:
                 self.line(line.coords,s["shore"],width+1.8)
                 self.line(line.coords,["#9bcee4","#48aebc","#227a99"][list(STYLES).index(self.kind)],width)

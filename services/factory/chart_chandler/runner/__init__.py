@@ -474,7 +474,7 @@ class Runner:
                             break
                         except TransientError:
                             if not _can_spend(limits, repairs, stage):
-                                raise Blocked("retry budget exhausted")
+                                raise Blocked("retry budget exhausted") from None
                             repairs[stage] = repairs.get(stage, 0) + 1
                             with self._transaction() as db:
                                 self._owned(db, job, token)

@@ -1,0 +1,10 @@
+target-version = "py311"
+extend-exclude = ["runs"]
+
+[lint]
+# Syntax errors, undefined or unused names and likely bugs. Layout is not checked.
+select = ["E9", "F", "B"]
+ignore = [
+    "B023", # Loop closures here run before the next iteration.
+    "B905", # Most uneven zips pair neighbours on purpose. Use strict=True where lengths must match.
+]
