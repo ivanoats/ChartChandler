@@ -9,7 +9,7 @@ import sqlite3
 import subprocess
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from contextvars import ContextVar
 from copy import deepcopy
 from functools import partial
@@ -45,7 +45,7 @@ def checkpoint():
     """Cooperative cancellation and deadline check for adapters."""
     if active := _ACTIVE.get():
         worker, job, token = active
-        with worker._transaction() as db:
+        with worker._read() as db:
             worker._owned(db, job, token)
 
 
@@ -70,6 +70,11 @@ def wait_process(process: subprocess.Popen, grace: float = 2) -> int:
 
 def _bytes(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode()
+
+
+def _locked(error):
+    return (isinstance(error, sqlite3.OperationalError)
+            and getattr(error, "sqlite_errorcode", 0) & 0xFF == sqlite3.SQLITE_BUSY)
 
 
 def _digest(value):
@@ -173,6 +178,11 @@ class Runner:
         self.runs.mkdir(parents=True, exist_ok=True)
         self.path = _checked(self.runs / "jobs.sqlite3")
         self.lease = lease_seconds
+        # Opening an existing ledger must not queue behind a writer.
+        with self._read() as db:
+            names = {row["name"] for row in db.execute("SELECT name FROM sqlite_master")}
+        if {"jobs", "events", "owner_reviews", "event_cursor"} <= names:
+            return
         with self._transaction() as db:
             db.execute("""CREATE TABLE IF NOT EXISTS jobs (
                 id TEXT PRIMARY KEY, state TEXT NOT NULL, spec_hash TEXT NOT NULL,
@@ -187,15 +197,39 @@ class Runner:
             db.execute("CREATE INDEX IF NOT EXISTS event_cursor ON events(job,id)")
 
     @contextmanager
-    def _transaction(self):
-        db = sqlite3.connect(self.path, isolation_level=None)
-        db.row_factory = sqlite3.Row
-        try:
-            db.execute("BEGIN IMMEDIATE")
+    def _open(self, begin, timeout):
+        with closing(sqlite3.connect(self.path, timeout=timeout, isolation_level=None)) as db:
+            db.row_factory = sqlite3.Row
+            db.execute(begin)
             with db:
                 yield db
-        finally:
-            db.close()
+
+    @contextmanager
+    def _transaction(self):
+        """Reserve the ledger for a short write. Never assess files or evidence in here."""
+        with self._open("BEGIN IMMEDIATE", max(5, self.lease)) as db:
+            yield db
+
+    @contextmanager
+    def _read(self):
+        """Read one consistent state without waiting for a writer to finish its work.
+
+        An open read delays a commit, so copy the rows out and leave promptly.
+        """
+        with self._open("BEGIN", 5) as db:
+            yield db
+
+    @contextmanager
+    def snapshot(self):
+        """Copy the ledger into memory for a long assessment. Holds no lock while in use.
+
+        Recheck anything that authorizes a write inside the write transaction.
+        """
+        with closing(sqlite3.connect(":memory:")) as copy:
+            with closing(sqlite3.connect(self.path)) as live:
+                live.backup(copy)
+            copy.row_factory = sqlite3.Row
+            yield copy
 
     @staticmethod
     def _row(db, job):
@@ -237,14 +271,14 @@ class Runner:
         return job
 
     def recent(self):
-        with self._transaction() as db:
+        with self._read() as db:
             rows = db.execute("SELECT id, state, spec_hash, done FROM jobs ORDER BY rowid DESC LIMIT 50")
             return [{"id":r["id"], "state":r["state"], "spec_sha256":r["spec_hash"],
                      "completed":list(json.loads(r["done"]))} for r in rows]
 
     def artifact(self, job, stage, name):
         """Read a checkpointed file only when its original ledger digest still matches."""
-        with self._transaction() as db:
+        with self._read() as db:
             item = json.loads(self._row(db, job)["done"])[stage]
         base = _checked(_checked(self.runs / job) / "attempts")
         folder = _checked(base / item["key"])
@@ -262,11 +296,11 @@ class Runner:
 
     def version(self, job):
         """Read the execution contract fixed at enqueue time."""
-        with self._transaction() as db:
+        with self._read() as db:
             return self._row(db, job)["version"]
 
     def status(self, job):
-        with self._transaction() as db:
+        with self._read() as db:
             row = self._row(db, job)
             done = json.loads(row["done"])
             result = {"id": job, "state": row["state"], "repairs": json.loads(row["repairs"]),
@@ -277,7 +311,7 @@ class Runner:
             return result
 
     def events(self, job, after=0):
-        with self._transaction() as db:
+        with self._read() as db:
             self._row(db, job)
             return [dict(r) for r in db.execute("SELECT * FROM events WHERE job=? AND id>? ORDER BY id", (job, after))]
 
@@ -295,13 +329,21 @@ class Runner:
         return row
 
     def _pulse(self, stop, job, token):
-        while not stop.wait(self.lease / 3):
+        delay = self.lease / 3
+        while not stop.wait(delay):
             try:
-                with self._transaction() as db:
+                # Short waits let a finished worker stop this thread promptly.
+                with self._open("BEGIN IMMEDIATE", 1) as db:
                     self._owned(db, job, token)
                     db.execute("UPDATE jobs SET expires=? WHERE id=?", (time.time() + self.lease, job))
+                delay = self.lease / 3
             except (Busy, Blocked):
                 return
+            except sqlite3.OperationalError as error:
+                if not _locked(error):
+                    raise
+                # Another writer is active. Keep trying until the lease itself expires.
+                delay = min(0.1, self.lease / 3)
 
     def run(self, job_id, stages, *, verify, version="0.1", repair=None, verify_evidence=None):
         """Optional trusted policy repair(spec, report, round_number) returns JSON overrides or None.
@@ -339,7 +381,12 @@ class Runner:
             try:
                 while row is not None:
                     row = self._work(row, token, stages, verify, version, repair, verify_evidence)
+            except Busy:
+                raise
             except Exception as error:
+                if _locked(error):
+                    # A busy database says nothing about the job. Leave it resumable.
+                    raise Busy("database is locked") from error
                 with self._transaction() as db:
                     self._owned(db, job, token, check_time=False)
                     state = "BLOCKED" if isinstance(error, (ValueError, PermissionError)) else "FAILED"

@@ -179,6 +179,65 @@ class OwnerReview(unittest.TestCase):
         with self.factory.jobs._transaction() as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM owner_reviews").fetchone()[0], 0)
 
+    def test_workers_can_write_while_a_review_is_assessed(self):
+        self.prepare("approve", paired=True)
+        assess = review.adjudicate
+        writes = []
+
+        def write(current, repeat, *args, **kwargs):
+            with sqlite3.connect(self.runs / "jobs.sqlite3", timeout=0) as db:
+                db.execute("INSERT INTO events(job, state, detail, at) VALUES('other', 'APPROVED', 'queued', 0)")
+            db.close()
+            writes.append(1)
+            return assess(current, repeat, *args, **kwargs)
+
+        with patch.object(review, "adjudicate", write):
+            self.assertEqual(self.record()["state"], "REVIEW_APPROVED")
+        self.assertEqual(writes, [1])
+
+    def test_job_changed_during_assessment_cannot_commit(self):
+        self.prepare("approve", paired=True)
+        assess = review.adjudicate
+        for table, statement in (("jobs", "UPDATE jobs SET state='CANCELLED' WHERE id=?"),
+                                 ("events", "DELETE FROM events WHERE job=? AND detail='queued'")):
+            def change(current, repeat, *args, **kwargs):
+                decision = assess(current, repeat, *args, **kwargs)
+                with self.factory.jobs._transaction() as db:
+                    db.execute(statement, (self.repeat,))
+                return decision
+
+            with self.subTest(table=table), patch.object(review, "adjudicate", change), \
+                    self.assertRaises(ValueError):
+                self.record()
+            with self.factory.jobs._transaction() as db:
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM owner_reviews").fetchone()[0], 0)
+                db.execute("DELETE FROM events")
+                db.execute("DELETE FROM jobs")
+                with sqlite3.connect(Path(TRIAL) / "runs/jobs.sqlite3") as source:
+                    for name in ("jobs", "events"):
+                        for row in source.execute(f"SELECT * FROM {name}").fetchall():
+                            db.execute(f"INSERT INTO {name} VALUES({','.join('?' * len(row))})", row)
+                source.close()
+
+    def test_decision_recorded_during_assessment_wins(self):
+        form = self.prepare("reject")
+        assess = review.adjudicate
+        for decision in ("reject", "repair"):
+            other = self.root / f"{decision}.json"
+            save(other, dict(form, decision=decision, revision="More detail" if decision == "repair" else ""))
+        nested = []
+
+        def compete(*args, **kwargs):
+            if not nested:
+                nested.append(1)
+                nested.append(review.record(self.factory, self.job, self.packet, self.root / "reject.json",
+                                            confirm_owner_review=True))
+            return assess(*args, **kwargs)
+
+        with patch.object(review, "adjudicate", compete), self.assertRaisesRegex(ValueError, "already recorded"):
+            review.record(self.factory, self.job, self.packet, self.root / "repair.json", confirm_owner_review=True)
+        self.assertEqual(self.record(), nested[1])
+
     def test_revision_survives_both_sides_of_commit(self):
         self.prepare("repair")
         parent = self.record()

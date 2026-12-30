@@ -82,6 +82,10 @@ The isolated [S9 contract inventory](../spec/v0.3/versions.json) was frozen in `
 
 [ADR-025](adr/025-pilot-harness.md) applies [ADR-016](adr/016-research-provenance.md) to a deterministic print baseline, evaluator-controlled map questions and read-only randomized decks. [S13](s13-pilot.md) exercises measurements on generated controls alone. Human study approval remains separate.
 
+## Ledger locks · 2026-12-30
+
+[ADR-026](adr/026-ledger-locks.md) moves review assessment outside the jobs lock, keeps a busy database from failing a job and amends the review locking in ADR-024.
+
 ## Bundled atlas typefaces · 2026-12-30
 
 [ADR-027](adr/027-bundled-typefaces.md) replaces the macOS system fonts in the route atlas with [pinned Liberation files](../assets/fonts/README.md). Print and web record the same label typeface. Jobs made with the earlier fonts keep their original check.
