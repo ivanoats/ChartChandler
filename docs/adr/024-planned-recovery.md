@@ -1,6 +1,6 @@
 # ADR-024 · Record planned job handoffs and recheck authority at commit
 
-2026-12-30 · Adopted for local synthetic work · [S14 results](../s14-recovery.md)
+2026-12-30 · Adopted for local synthetic work · [S14 results](../s14-recovery.md) · Review locking amended by [ADR-026](026-ledger-locks.md)
 
 ## Context
 

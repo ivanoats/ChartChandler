@@ -92,7 +92,7 @@ def _evidence(factory, brief, spec, job, approval=None):
     result = factory.jobs.status(job)
     _require(result["state"] == "BLOCKED" and "evidence" in result["outputs"],
              f"Job {job} failed before the review stop")
-    with factory.jobs._transaction() as db:
+    with factory.jobs.snapshot() as db:
         item = verified(factory, job, db)
     _require((approval is None or item["approval"] == approval) and item["approval"]["reviewer"] == IDENTITY
              and item["spec"] == spec and item["recovery"] is False,

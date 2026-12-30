@@ -1,4 +1,4 @@
-"""Read a complete planned job under the caller's jobs transaction."""
+"""Read a complete planned job from the caller's consistent view of the jobs ledger."""
 import json
 import re
 
@@ -76,10 +76,17 @@ def _authority(factory, base, row):
     return spec, approval
 
 
+def _ledger(db, row):
+    events = [dict(e) for e in db.execute("SELECT * FROM events WHERE job=? ORDER BY id", (row["id"],))]
+    return digest([dict(row), events])
+
+
 def recheck_files(factory, db, current):
-    """Recheck the external files after adjudication, under both registry locks."""
+    """Recheck the ledger rows and external files after adjudication, under both registry locks."""
     job = current["binding"]["job_id"]
     row = factory.jobs._row(db, job)
+    if _ledger(db, row) != current["ledger_sha256"]:
+        raise Blocked("job changed during review")
     base = _checked(_checked(factory.jobs.runs) / job)
     attempts = _checked(base / "attempts")
     for item in json.loads(row["done"]).values():
@@ -161,7 +168,8 @@ def _verify(factory, job, db):
                    candidate_sha256=digest(candidate), qa_sha256=digest(qa),
                    artifacts={a["path"]: a["sha256"] for a in candidate["artifacts"]})
     return dict(spec=spec, approval=approval, candidate=candidate, qa=qa, original=original,
-                inputs=inputs, binding=binding, recovery=recovery, events_sha256=events_sha256)
+                inputs=inputs, binding=binding, recovery=recovery, events_sha256=events_sha256,
+                ledger_sha256=_ledger(db, row))
 
 
 def verified(factory, job: str, db) -> dict:
