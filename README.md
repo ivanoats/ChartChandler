@@ -25,7 +25,7 @@ The original factory, CLI, Studio, web exporter and shared specifications use [A
 
 ## Development and review
 
-The [CI workflow](.github/workflows/ci.yml) checks pull requests and updates to main. It builds all three apps, compares schemas, tests the worker, checks the two distributions and exercises an offline map, the Studio and the public site in Chromium. It has read-only repository access. Native QGIS, system fonts and [human review](docs/human-review.md) require a separate local check. No automatic package release or website deployment runs.
+The [CI workflow](.github/workflows/ci.yml) checks pull requests and updates to main. It builds all three apps, compares schemas, tests the worker, checks the two distributions and exercises an offline map, the Studio and the public site in Chromium. It has read-only repository access. Native QGIS, system fonts and [human review](docs/human-review.md) require a separate local check. Package releases remain manual. Netlify builds a [website preview](apps/site/README.md#deployment) for pull requests targeting `main` and publishes the static site on pushes to `main`.
 
 Use a feature branch and a pull request. See [contributing](CONTRIBUTING.md) for local checks. Earlier [progress reports](docs/progress.md) reference private development revisions and files under `runs/`. A fresh clone generates its own proof directories. The [S13 research rehearsal](docs/s13-pilot.md) requires private study inputs.
 

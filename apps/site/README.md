@@ -24,13 +24,16 @@ The base layers are checked in so building the website needs only Node.js and pn
 
 The Juniper Wash diagrams come directly from the factory's proposal renderer using [the workshop brief](../../examples/intake/workshop.json) with one and two sheets. To regenerate them, run the footprints command above without `--check`. Review any change in scale against the quickstart. Only the sheet geometry and trail appear in the diagrams.
 
-## Publish
+## Deployment
 
-The initial production deploy used the Netlify CLI with the tested static export. Git-based deployments are off. With an authorized Netlify account, publish only the built directory from the repository root.
+Netlify watches [ivanoats/ChartChandler](https://github.com/ivanoats/ChartChandler) through the Netlify GitHub App. Each pull request targeting `main` gets a Deploy Preview. Open the Netlify check on the PR to review it. New commits update the same preview URL. Netlify may ask a maintainer to review a deploy from an untrusted contributor.
+
+A push to `main` starts a production build. The last successful production deploy stays live if the build fails. GitHub Actions checks the code independently. It needs no Netlify credentials.
+
+The [Netlify project](https://app.netlify.com/projects/chartchandler) uses the repository root as its base and `apps/site` as the package directory. [netlify.toml](netlify.toml) builds only the site workspace and publishes `apps/site/out`. Keep Netlify state, credentials, local proofs and acceptance artifacts out of the deploy.
+
+Run the browser checks against a preview by replacing `123` with the pull request number.
 
 ```sh
-netlify deploy --prod --no-build --filter @chart-chandler/site --dir "$PWD/apps/site/out" --site chartchandler
-node tests/renderers/web/site.mjs https://chartchandler.netlify.app
+node tests/renderers/web/site.mjs https://deploy-preview-123--chartchandler.netlify.app
 ```
-
-If connecting Git later, choose the repository root as the base and `apps/site` as the package directory. [netlify.toml](netlify.toml) specifies the build and publish paths. Keep Netlify state, credentials, local proof directories and acceptance artifacts out of the deploy.
