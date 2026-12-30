@@ -203,17 +203,16 @@ class OwnerReview(unittest.TestCase):
         self.assertEqual(len(self.factory.store.list()), count + 1)
         with self.assertRaisesRegex(ValueError, "different revision"):
             revise(1)
-        if os.getenv("CHART_CHANDLER_NATIVE"):
-            approval = self.factory.authority.approve(draft["id"], draft["spec_sha256"], "TEST DOUBLE")
-            job = self.factory.enqueue(approval["id"])
-            self.assertEqual(self.factory.work(job)["state"], "BLOCKED")
-            fresh = self.root / "fresh"
-            self.assertEqual(review.prepare(self.factory, job, fresh)["revision"], saved)
-            self.assertEqual(review.status(self.factory, job)["state"], "AWAITING_REVIEW")
-            self.assertEqual(review.read_json(fresh / "template.json")["decision"], "")
-            self.assertIn(saved["request"], (fresh / "review.html").read_text())
-            with self.assertRaisesRegex(ValueError, "Stale"):
-                review.record(self.factory, job, fresh, self.file, confirm_owner_review=True)
+        approval = self.factory.authority.approve(draft["id"], draft["spec_sha256"], "TEST DOUBLE")
+        job = self.factory.enqueue(approval["id"])
+        self.assertEqual(self.factory.work(job)["state"], "BLOCKED")
+        fresh = self.root / "fresh"
+        self.assertEqual(review.prepare(self.factory, job, fresh)["revision"], saved)
+        self.assertEqual(review.status(self.factory, job)["state"], "AWAITING_REVIEW")
+        self.assertEqual(review.read_json(fresh / "template.json")["decision"], "")
+        self.assertIn(saved["request"], (fresh / "review.html").read_text())
+        with self.assertRaisesRegex(ValueError, "Stale"):
+            review.record(self.factory, job, fresh, self.file, confirm_owner_review=True)
 
     def test_no_automatic_authority_or_export_substitution(self):
         form = self.prepare("approve")

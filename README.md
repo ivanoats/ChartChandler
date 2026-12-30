@@ -14,7 +14,7 @@ Start with the [workshop example](#try-a-map-proposal), [cartographic design gui
 | --- | --- |
 | Proposals and draft review | Python and uv |
 | Studio and interactive web maps | Node.js, pnpm and Chromium for browser checks |
-| Route atlas | Local macOS typefaces for label placement in both media |
+| Route atlas | Python and uv, with Chromium for browser checks. [Typefaces](assets/fonts/README.md) are included |
 | Native print sheets, Larchwater guides and terrain study | [Standalone QGIS renderer](adapters/qgis/README.md) and its pinned macOS environment |
 
 ## Licensing
@@ -23,7 +23,7 @@ The original factory, CLI, Studio, web exporter and shared specifications use [A
 
 ## Development and review
 
-The [CI workflow](.github/workflows/ci.yml) checks pull requests and updates to main. It builds both apps, compares schemas, tests the worker, checks the two distributions and exercises an offline map and the Studio in Chromium. It has read-only repository access. Native QGIS, system fonts and [human review](docs/human-review.md) require a separate local check. No automatic package release or website deployment runs.
+The [CI workflow](.github/workflows/ci.yml) checks pull requests and updates to main. It builds both apps, compares schemas, tests the worker on fresh synthetic runs, checks the two distributions and exercises an offline map and the Studio in Chromium. It has read-only repository access. Native QGIS and [human review](docs/human-review.md) require a separate local check. No automatic package release or website deployment runs.
 
 Use a feature branch and a pull request. See [contributing](CONTRIBUTING.md) for local checks. Earlier [progress reports](docs/progress.md) reference private development revisions and files under `runs/`. A fresh clone generates its own proof directories. The [S13 research rehearsal](docs/s13-pilot.md) requires private study inputs.
 

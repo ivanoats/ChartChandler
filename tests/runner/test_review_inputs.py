@@ -2,7 +2,6 @@
 from copy import deepcopy
 from hashlib import sha256
 import json
-import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -55,7 +54,6 @@ class RecoveryTrace(unittest.TestCase):
                 verified(self.factory, value, self.db)
 
 
-@unittest.skipUnless(os.getenv("CHART_CHANDLER_NATIVE"), "Needs local atlas fonts")
 class PlannedReviewInputs(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

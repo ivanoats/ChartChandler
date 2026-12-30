@@ -10,12 +10,16 @@ node scripts/s9-types.mjs
 node scripts/atlas-types.mjs
 pnpm typecheck
 pnpm build
-python -m unittest discover -s tests -v
-python -m unittest discover -s adapters/qgis/tests -v
-python scripts/check_distributions.py --portable
+uv sync --project services/factory --locked --group lint
+ruff check .
+(cd services/factory && mypy)
+python scripts/run_tests.py
+python scripts/check_distributions.py
 ```
 
-The portable check builds both distributions offline, checks their licenses and boundaries, and registers a draft using the installed core wheel. On a Mac with the required fonts, omit `--portable` to render and inspect that draft. For native changes, run the [QGIS checks](tests/renderers/print/README.md). Keep evaluation fixtures independent of renderer changes. A passing CI run does not approve a map.
+`run_tests.py` runs every test file in parallel and lists each skipped test. Add `--trials` to create the synthetic worker runs and use Chromium, which takes about four minutes. CI also passes `--strict`, which fails when a test outside the list in that script is skipped. Only tests that need QGIS on a Mac or the private S13 material belong on that list.
+
+The distribution check builds both packages offline, checks their licenses and boundaries, then renders and inspects an atlas with the installed core wheel. Pass `--portable` to stop after registering the draft. For native changes, run the [QGIS checks](tests/renderers/print/README.md). Keep evaluation fixtures independent of renderer changes. A passing CI run does not approve a map. A weekly job audits the locked packages.
 
 Keep client material, keys, local job databases, proof files and private research inputs out of patches, issues and CI logs. Do not attach restricted fonts, source data or generated maps without redistribution rights. The public source snapshot excludes the original rehearsal roster and the test containing its answer key.
 

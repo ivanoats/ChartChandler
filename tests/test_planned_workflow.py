@@ -34,7 +34,8 @@ class PlannedWorkflow(TestCase):
             self.assertEqual(status["state"],"BLOCKED")
             self.assertFalse(status["outputs"])
 
-    @skipUnless(os.environ.get("CHART_CHANDLER_NATIVE"), "Uses local fonts and Chromium")
+    @skipUnless(os.getenv("CHART_BROWSER_TESTS") or os.getenv("CHART_CHANDLER_NATIVE"),
+                "Set CHART_BROWSER_TESTS=1 with Chromium installed")
     def test_delivery_and_qa_follow_the_approved_proposal_on_each_attempt(self):
         for spec in (self.paper,self.web):
             approval = self.approve_fixture(spec)

@@ -83,7 +83,8 @@ class PlannedControls(unittest.TestCase):
             with self.subTest(patch=patch), self.assertRaisesRegex(ValueError, "woodland|Woodland"):
                 planned.treatment(good | patch, control, palette)
 
-    @unittest.skipUnless(os.getenv("CHART_CHANDLER_NATIVE"), "Needs local Chromium and atlas fonts")
+    @unittest.skipUnless(os.getenv("CHART_BROWSER_TESTS") or os.getenv("CHART_CHANDLER_NATIVE"),
+                         "Set CHART_BROWSER_TESTS=1 with Chromium installed")
     def test_rehashed_web_edits_cannot_trigger_a_placement_repair(self):
         # The workflow supplies a black-box specimen only. Alter delivered CSS
         # without changing the approved request or any upstream checkpoint.
