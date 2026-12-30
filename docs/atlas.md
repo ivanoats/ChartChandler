@@ -19,7 +19,7 @@ The survey, ink and heath palettes use the same geometry. The atlas covers each 
 
 ## Run locally
 
-Use the [workspace setup](../README.md#set-up-the-workspace) with the locked Python environment, system Arial and Georgia fonts and local Playwright Chromium. The synthetic harness creates a new isolated directory and uses test decisions only. Its first line gives the run directory. Substitute the new paths for the examples in subsequent commands.
+Use the [workspace setup](../README.md#set-up-the-workspace) with the locked Python environment and local Playwright Chromium. The [typefaces](../assets/fonts/README.md) are in the repository. The synthetic harness creates a new isolated directory and uses test decisions only. Its first line gives the run directory. Substitute the new paths for the examples in subsequent commands.
 
 ```sh
 uv run --project services/factory --frozen python scripts/atlas.py

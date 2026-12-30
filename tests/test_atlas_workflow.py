@@ -6,7 +6,6 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from chart_chandler.data.atlas import draft
-from chart_chandler.renderers.atlas import FONT_DIR
 from chart_chandler.workflow import Factory, repair_labels
 
 
@@ -34,7 +33,6 @@ class AtlasWorkflowTests(unittest.TestCase):
                 bad["checks"][index]["verdict"] = verdict
                 self.assertIsNone(repair_labels(spec, bad, 1))
 
-    @unittest.skipUnless((FONT_DIR/"Arial Bold.ttf").exists(), "macOS atlas fonts")
     def test_real_faults_exhaustion_and_reassessment(self):
         with TemporaryDirectory() as root:
             factory = Factory(Path(root))

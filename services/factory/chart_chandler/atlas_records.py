@@ -6,14 +6,16 @@ from pathlib import Path
 from .contracts import canonical, digest, validate
 from .data import LICENSE
 from .design.planned import plan_for
+from .renderers.typefaces import FACES, FONT_SET, LABEL
 
 PROFILE = "atlas-2"
+SYSTEM_LABEL = "Arial Bold"
 KINDS = ("route", "stop", "road", "stream", "water", "contour", "woodland")
 ROLES = {"route": "focus", "ink": "label", "land": "land", "water": "water", "stream": "water"}
 CAPS = {"print": ["pdf", "png"], "web": ["offline", "pan", "zoom", "legend", "feature_details", "keyboard_access"]}
 
 
-def fields(spec, source, raw):
+def fields(spec, source, raw, *, label_font=LABEL):
     """Resolve the approved task and projected frames, including every source feature."""
     collection = json.loads(raw)
     atlas = plan_for(spec, collection)
@@ -77,7 +79,7 @@ def fields(spec, source, raw):
             principle=style["principles"][0], exceptions=[], reviewer="Automated fixture check", revision=1)]),
         "style-profile": dict(contract_profile=PROFILE, profile_id=profile, revision=1, scales=[scale], media=[medium],
             genre="route", palette=palette, encoding="nominal",
-            typography=dict(family="Arial Bold", size=binding["label_pt"] if binding else 11, unit="pt" if printed else "svg-unit"),
+            typography=dict(family=label_font, size=binding["label_pt"] if binding else 11, unit="pt" if printed else "svg-unit"),
             symbols=symbols, layers=layers, label_rule="collision-aware", generalization_limit_m=0,
             layouts=[family], allowed_deviations=[], license=LICENSE, reference_hashes=[ref]),
         "design-plan": dict(contract_profile=PROFILE, profile_revision=1, decision_ids=[d["id"] for d in decisions],
@@ -87,7 +89,23 @@ def fields(spec, source, raw):
     }
 
 
-def fonts(medium):
+def label_font(profile):
+    """Records made before the bundled typefaces name Arial. Any other value must match the current set."""
+    return SYSTEM_LABEL if profile["typography"]["family"] == SYSTEM_LABEL else LABEL
+
+
+def fonts(medium, family=LABEL):
+    if family == SYSTEM_LABEL:
+        return _system_fonts(medium)
+    faces = [dict(id=name, revision="sha256:" + value) for name, value in FACES.values()]
+    if medium == "print":
+        return faces
+    # The page embeds the label typeface. Its headings and controls use whatever the reader has.
+    return [f for f in faces if f["id"] == FACES["Strong"][0]] + [
+        dict(id=name, revision="browser fallback, unpinned") for name in ("Georgia", "Avenir-Next")]
+
+
+def _system_fonts(medium):
     if medium == "web":
         return [dict(id=name, revision="browser fallback, unpinned")
                 for name in ("Arial", "Georgia", "Avenir-Next")]
@@ -108,11 +126,13 @@ def check_artifacts(spec, docs, artifacts):
         names.update(f"page-{n:02}.png" for n in range(1, len(atlas["pages"])+1))
     else:
         names.add("index.html")
+    family = label_font(docs["style-profile"])
     paths = {a["path"]: a["sha256"] for a in item["artifacts"]}
     if (item["adapter"] != ("reportlab" if printed else "svg") or item["medium"] != spec["medium"]
             or item["selection"]["design_id"] != docs["design-plan"]["id"]
             or item["selection"]["reason"] != spec["medium_rationale"]
-            or item["fonts"] != fonts(spec["medium"]) or item["render_seed"] or item["exploration_seed"]
+            or run["versions"].get("fonts") != (None if family == SYSTEM_LABEL else FONT_SET)
+            or item["fonts"] != fonts(spec["medium"], family) or item["render_seed"] or item["exploration_seed"]
             or not {"reportlab", "pypdfium2", "pypdf", "pillow"}.issubset(run["versions"])
             or item["tools"] != [dict(id=k, revision=v) for k, v in sorted(run["versions"].items())]
             or set(paths) != names or set(run["sha256"]) != names - {"run.json"}

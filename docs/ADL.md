@@ -81,3 +81,7 @@ The isolated [S9 contract inventory](../spec/v0.3/versions.json) was frozen in `
 ## Pilot evaluation rehearsal · 2026-12-30
 
 [ADR-025](adr/025-pilot-harness.md) applies [ADR-016](adr/016-research-provenance.md) to a deterministic print baseline, evaluator-controlled map questions and read-only randomized decks. [S13](s13-pilot.md) exercises measurements on generated controls alone. Human study approval remains separate.
+
+## Bundled atlas typefaces · 2026-12-30
+
+[ADR-027](adr/027-bundled-typefaces.md) replaces the macOS system fonts in the route atlas with [pinned Liberation files](../assets/fonts/README.md). Print and web record the same label typeface. Jobs made with the earlier fonts keep their original check.
