@@ -97,19 +97,40 @@ export const maps = {
 export type MapName = keyof typeof maps;
 export const order: MapName[] = ["alpine", "sound", "town"];
 
+// Lettering, pins and routes keep a steady size on screen while the map
+// underneath shrinks or grows. `scale` is screen pixels per map unit.
+const steady = (scale: number) => Math.min(0.9, Math.max(0.7, scale)) / scale;
+const isCompact = (scale: number) => scale < 0.55;
+type Lettering = { k: number; compact: boolean };
+
+// East overlook reads to the right of its pin. On a small map, Market Square
+// moves over to clear the Fox Park pin.
+function pinShift(name: MapName, i: number, compact: boolean) {
+  if (name === "alpine" && i === 2) return 26;
+  return name === "town" && i === 1 && compact ? 16 : 0;
+}
+// Distance from a pin to the baseline of its name.
+function pinOffset(name: MapName, i: number) {
+  if (name === "alpine") return [-21, 39, 8, -21][i];
+  if (name === "sound") return [36, -21, -21][i];
+  return i % 2 ? -21 : 36;
+}
+
 function Peak({
   x,
   y,
   name,
   alt,
-}: {
+  k,
+  compact,
+}: Lettering & {
   x: number;
   y: number;
   name: string;
   alt: string;
 }) {
   return (
-    <g transform={`translate(${x} ${y})`}>
+    <g transform={`translate(${x} ${y}) scale(${k})`}>
       <path
         d="M0-8 8 6H-8Z"
         fill="#283e35"
@@ -119,13 +140,15 @@ function Peak({
       <text className="peak" y="-16">
         {name}
       </text>
-      <text y="28" className="height">
-        {alt}
-      </text>
+      {!compact && (
+        <text y="28" className="height">
+          {alt}
+        </text>
+      )}
     </g>
   );
 }
-function Alpine({ labels }: { labels: boolean }) {
+function Alpine({ labels, k, compact }: Lettering & { labels: boolean }) {
   return (
     <>
       <g className="streams">
@@ -140,69 +163,144 @@ function Alpine({ labels }: { labels: boolean }) {
       </g>
       {labels && (
         <>
-          <Peak x={420} y={114} name="Mount Alder" alt="1,765 m" />
-          <Peak x={931} y={128} name="Twin Spires" alt="1,493 m" />
-          <Peak x={957} y={534} name="Granite Peak" alt="1,638 m" />
-          <Peak x={151} y={600} name="Owl Hill" alt="1,381 m" />
+          <Peak
+            x={420}
+            y={114}
+            name="Mount Alder"
+            alt="1,765 m"
+            k={k}
+            compact={compact}
+          />
+          <Peak
+            x={957}
+            y={534}
+            name="Granite Peak"
+            alt="1,638 m"
+            k={k}
+            compact={compact}
+          />
           <g className="water-name">
-            <text transform="translate(588 430) rotate(-22)">Larch Lake</text>
-            <text transform="translate(288 366) rotate(16)">Alder Creek</text>
-            <text transform="translate(996 213) rotate(-30)">Falls Creek</text>
-          </g>
-          <g className="region">
-            <text transform="translate(650 158) rotate(-45)">NORTH RIDGE</text>
-            <text transform="translate(668 641) rotate(-31)">
-              HEMLOCK RIDGE
+            <text transform={`translate(588 430) rotate(-22) scale(${k})`}>
+              Larch Lake
             </text>
-            <text transform="translate(178 278) rotate(-57)">THE PINES</text>
           </g>
-          <text x="260" y="495" className="spot">
-            Elk Meadow
-          </text>
-          <text x="475" y="323" className="spot">
-            West Point
-          </text>
-          <text x="850" y="628" className="spot">
-            The Saddle
-          </text>
-          <text x="1107" y="368" className="spot">
-            Devil’s Stair
-          </text>
+          {!compact && (
+            <>
+              <Peak
+                x={931}
+                y={128}
+                name="Twin Spires"
+                alt="1,493 m"
+                k={k}
+                compact={compact}
+              />
+              <Peak
+                x={151}
+                y={600}
+                name="Owl Hill"
+                alt="1,381 m"
+                k={k}
+                compact={compact}
+              />
+              <g className="water-name creeks">
+                <text transform={`translate(288 366) rotate(16) scale(${k})`}>
+                  Alder Creek
+                </text>
+                <text transform={`translate(996 213) rotate(-30) scale(${k})`}>
+                  Falls Creek
+                </text>
+              </g>
+              <g className="region">
+                <text transform={`translate(650 158) rotate(-45) scale(${k})`}>
+                  NORTH RIDGE
+                </text>
+                <text transform={`translate(668 641) rotate(-31) scale(${k})`}>
+                  HEMLOCK RIDGE
+                </text>
+                <text transform={`translate(178 278) rotate(-57) scale(${k})`}>
+                  THE PINES
+                </text>
+              </g>
+              <text
+                transform={`translate(260 495) scale(${k})`}
+                className="spot"
+              >
+                Elk Meadow
+              </text>
+              <text
+                transform={`translate(475 323) scale(${k})`}
+                className="spot"
+              >
+                West Point
+              </text>
+              <text
+                transform={`translate(850 628) scale(${k})`}
+                className="spot"
+              >
+                The Saddle
+              </text>
+              <text
+                transform={`translate(1107 368) scale(${k})`}
+                className="spot"
+              >
+                Devil’s Stair
+              </text>
+            </>
+          )}
         </>
       )}
     </>
   );
 }
-// Leave room around names, the compass rose and the course on the chart.
-const soundings = depths
-  .split(" ")
-  .map((d) => d.split(",").map(Number))
-  .filter(([x, y]) => {
+// Leave room around names, the compass rose and the course on the chart. The
+// figures stay the same size on screen, so show fewer of them on a small map.
+const allSoundings = depths.split(" ").map((d) => d.split(",").map(Number));
+function soundingsFor(k: number) {
+  const wide = Math.max(1, k);
+  const names = [
+    ...maps.sound.points.map(([x, y, title], i) => [
+      x,
+      y + (pinOffset("sound", i) - 6) * k,
+      title.length * 5.8,
+    ]),
+    [635, 347, 58],
+  ];
+  const shown: number[][] = [];
+  for (const [x, y, depth] of allSoundings) {
+    const dx = x - 729,
+      dy = y - 571;
     if (
-      Math.abs(x - 729) < 112 &&
-      Math.abs((x - 729) * 0.79 + (y - 571) * 0.62) < 27
+      Math.abs(dx * 0.62 - dy * 0.79) < 145 * wide &&
+      Math.abs(dx * 0.79 + dy * 0.62) < 27 * wide
     )
-      return false;
+      continue;
     if (
       x > 410 &&
       x < 690 &&
       y > 157 &&
       y < 493 &&
-      Math.abs(x - 612 + (y - 190) * 0.65) < 40
+      Math.abs(x - 612 + (y - 190) * 0.65) < 40 * wide
     )
-      return false;
-    const lettering = [
-      [451, 470, 76],
-      [524, 297, 84],
-      [612, 226, 96],
-      [635, 347, 68],
-    ];
-    return !lettering.some(
-      ([cx, cy, r]) => Math.abs(x - cx) < r && Math.abs(y - cy) < 26,
-    );
-  });
+      continue;
+    if (
+      names.some(
+        ([cx, cy, half]) =>
+          Math.abs(x - cx) < (half + 16) * k && Math.abs(y - cy) < 22 * k,
+      )
+    )
+      continue;
+    if (
+      shown.some(
+        ([sx, sy]) => Math.abs(x - sx) < 38 * k && Math.abs(y - sy) < 28 * k,
+      )
+    )
+      continue;
+    shown.push([x, y, depth]);
+  }
+  return shown;
+}
 
-function Sound({ labels }: { labels: boolean }) {
+function Sound({ labels, k, compact }: Lettering & { labels: boolean }) {
   return (
     <>
       <g className="rhumb">
@@ -226,70 +324,118 @@ function Sound({ labels }: { labels: boolean }) {
       {labels && (
         <>
           <g className="soundings">
-            {soundings.map(([x, y, n]) => {
-              return (
-                <text key={x + "-" + y} x={x} y={y}>
-                  {n}
-                </text>
-              );
-            })}
+            {soundingsFor(k).map(([x, y, n]) => (
+              <text
+                key={x + "-" + y}
+                transform={`translate(${x} ${y}) scale(${k})`}
+              >
+                {n}
+              </text>
+            ))}
           </g>
           <text
             className="sea-title"
-            transform="translate(729 571) rotate(-52)"
+            transform={`translate(729 571) rotate(-52) scale(${compact ? k * 0.75 : k})`}
           >
             Kestrel Sound
           </text>
-          <text className="region" transform="translate(398 617) rotate(-41)">
-            WEST CAPE
-          </text>
-          <text className="region" transform="translate(924 419) rotate(-76)">
-            BIRCH ISLAND
-          </text>
-          <text className="region" transform="translate(265 290) rotate(-39)">
-            SAND POINT
-          </text>
-          <text className="spot" x="635" y="347">
-            Gull Rock
-          </text>
+          {!compact && (
+            <>
+              <text
+                className="region"
+                transform={`translate(398 617) rotate(-41) scale(${k})`}
+              >
+                WEST CAPE
+              </text>
+              <text
+                className="region"
+                transform={`translate(924 419) rotate(-76) scale(${k})`}
+              >
+                BIRCH ISLAND
+              </text>
+              <text
+                className="region"
+                transform={`translate(265 290) rotate(-39) scale(${k})`}
+              >
+                SAND POINT
+              </text>
+              <text
+                className="spot"
+                transform={`translate(635 347) scale(${k})`}
+              >
+                Gull Rock
+              </text>
+            </>
+          )}
         </>
       )}
     </>
   );
 }
 
-function Town({ labels }: { labels: boolean }) {
+function Town({ labels, k, compact }: Lettering & { labels: boolean }) {
   return (
-    labels && (
+    labels &&
+    !compact && (
       <>
-        <text className="region" transform="translate(355 202) rotate(19)">
+        <text
+          className="region"
+          transform={`translate(355 202) rotate(19) scale(${k})`}
+        >
           WEST END
         </text>
-        <text className="region" transform="translate(324 556) rotate(19)">
+        <text
+          className="region"
+          transform={`translate(324 556) rotate(19) scale(${k})`}
+        >
           OLD TOWN
         </text>
-        <text className="region" transform="translate(768 498) rotate(-14)">
+        <text
+          className="region"
+          transform={`translate(768 498) rotate(-14) scale(${k})`}
+        >
           EAST BANK
         </text>
-        <text className="region" transform="translate(838 187) rotate(-14)">
+        <text
+          className="region"
+          transform={`translate(838 187) rotate(-14) scale(${k})`}
+        >
           NORTH HILL
         </text>
-        <text className="water-name" transform="translate(565 261) rotate(-55)">
+        <text
+          className="water-name"
+          transform={`translate(565 261) rotate(-55) scale(${k})`}
+        >
           River Moss
         </text>
-        <text className="spot" transform="translate(531 433) rotate(-14)">
+        <text
+          className="spot"
+          transform={`translate(531 433) rotate(-14) scale(${k})`}
+        >
           West Bridge
         </text>
-        <text className="spot" transform="translate(662 556) rotate(8)">
+        <text
+          className="spot"
+          transform={`translate(662 556) rotate(8) scale(${k})`}
+        >
           Lower Bridge
         </text>
-        <text className="spot" transform="translate(763 292) rotate(-14)">
+        <text
+          className="spot"
+          transform={`translate(763 292) rotate(-14) scale(${k})`}
+        >
           Hill Street
         </text>
-        <text className="spot" transform="translate(395 392) rotate(19)">
+        <text
+          className="spot"
+          transform={`translate(395 392) rotate(19) scale(${k})`}
+        >
           Market Street
         </text>
-        <text className="spot" transform="translate(304 673) rotate(19)">
+        <text
+          className="spot"
+          transform={`translate(304 673) rotate(19) scale(${k})`}
+        >
           South Avenue
         </text>
       </>
@@ -303,18 +449,27 @@ const routes = {
   town: "M291 275 302 255 444 305 686 389 899 332",
 };
 
+const dashes: Partial<Record<MapName, number[]>> = {
+  alpine: [10, 7],
+  sound: [22, 7, 3, 7],
+};
+
 export function Plate({
   name,
   labels = true,
   route = true,
   points = true,
+  scale = 0.8,
 }: {
   name: MapName;
   labels?: boolean;
   route?: boolean;
   points?: boolean;
+  scale?: number;
 }) {
   const data = maps[name];
+  const k = steady(scale);
+  const lettering = { labels, k, compact: isCompact(scale) };
   return (
     <svg
       aria-hidden="true"
@@ -324,44 +479,38 @@ export function Plate({
     >
       <image href={`/maps/${name}.webp`} width={1200} height={820} />
       {name === "alpine" ? (
-        <Alpine labels={labels} />
+        <Alpine {...lettering} />
       ) : name === "sound" ? (
-        <Sound labels={labels} />
+        <Sound {...lettering} />
       ) : (
-        <Town labels={labels} />
+        <Town {...lettering} />
       )}
       {route && (
         <g strokeLinecap="round" strokeLinejoin="round" fill="none">
           <path
             stroke="#fff9ea"
-            strokeWidth={name === "town" ? 14 : 8}
+            strokeWidth={(name === "town" ? 14 : 8) * k}
             d={routes[name]}
           />
           <path
             stroke={data.color}
-            strokeWidth={name === "town" ? 9 : 5}
-            strokeDasharray={
-              name === "town"
-                ? undefined
-                : name === "alpine"
-                  ? "10 7"
-                  : "22 7 3 7"
-            }
+            strokeWidth={(name === "town" ? 9 : 5) * k}
+            strokeDasharray={dashes[name]?.map((n) => n * k).join(" ")}
             d={routes[name]}
           />
         </g>
       )}
       {points &&
         data.points.map(([x, y, title], i) => (
-          <g key={title} transform={`translate(${x} ${y})`}>
+          <g key={title} transform={`translate(${x} ${y}) scale(${k})`}>
             <circle r={10} stroke="white" strokeWidth="3" fill={data.color} />
             <circle r="4" fill="white" />
             {labels && (
               <text
                 className="pinname"
-                x={name === "alpine" && i === 2 ? 26 : 0}
+                x={pinShift(name, i, lettering.compact)}
                 textAnchor={name === "alpine" && i === 2 ? "start" : "middle"}
-                y={name === "alpine" ? [36, 39, 8, -21][i] : i % 2 ? -21 : 36}
+                y={pinOffset(name, i)}
               >
                 {title}
               </text>
