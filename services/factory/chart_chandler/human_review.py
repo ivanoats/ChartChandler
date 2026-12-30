@@ -110,7 +110,7 @@ def _lineage(factory, db, current):
 def prepare(factory, job, directory, *, repeat=None):
     """Create an unsigned packet. Never write into a candidate or replace an export."""
     directory = Path(directory)
-    with factory.jobs._transaction() as db:
+    with factory.jobs.snapshot() as db:
         _require(not _saved(db, job), "This candidate has a decision. Use review-status for its receipt.")
         current, other = _pair(factory, db, job, repeat)
         revision = _lineage(factory, db, current)
@@ -135,6 +135,8 @@ def prepare(factory, job, directory, *, repeat=None):
                 with (staging / name).open("xb") as out:
                     out.write(data)
             _require(_hashes(staging) == _expected(current, files), "Review export changed")
+            with factory.jobs._read() as live:
+                _require(not _saved(live, job), "This candidate received a decision during export")
             staging.rename(directory)
     return dict(job=job, file=str(directory/"review.html"), can_approve=can_approve,
                 binding=current["binding"], repeat=repeat, revision=revision)
@@ -171,29 +173,33 @@ def record(factory, job, directory, decision_file, *, confirm_owner_review):
     _require(confirm_owner_review is True, "The local owner must explicitly confirm this decision")
     reviewer = _identity()
     form = read_json(decision_file)
-    # Acquire jobs first, as on worker commits. Hold the late draft lock
-    # through the jobs commit so authority cannot change during that write.
-    with ExitStack() as locks, factory.jobs._transaction() as db:
+    # Assess a ledger copy so that a slow review never blocks a worker.
+    with factory.jobs.snapshot() as db:
         current, other, revision = _open(factory, db, job, form)
         existing = _saved(db, job)
-        if existing:
-            _require(existing["review"]["reviewer"] == reviewer and canonical(existing["form"]) == canonical(form),
-                     "A different owner decision is already recorded for this candidate")
-            receipt = _replay(existing, current, other, revision)
-        else:
-            files, _ = _packet(current, other, revision)
-            directory = _checked(Path(directory))
-            _require(_hashes(directory) == _expected(current, files), "Review packet differs from the live candidate")
-            stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-            receipt = _receipt(current, other, form, reviewer, stamp, revision)
-            registry = locks.enter_context(factory.store.connect())
-            registry.execute("BEGIN IMMEDIATE")
-            recheck_files(factory, db, current)
-            if other:
-                recheck_files(factory, db, other)
-            _require(_lineage(factory, db, current) == revision, "Revision history changed")
-            db.execute("INSERT INTO owner_reviews(job, candidate, payload, sha256) VALUES(?,?,?,?)",
-                       (job, current["binding"]["candidate_sha256"], canonical(receipt), digest(receipt)))
+    if not existing:
+        files, _ = _packet(current, other, revision)
+        directory = _checked(Path(directory))
+        _require(_hashes(directory) == _expected(current, files), "Review packet differs from the live candidate")
+        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        receipt = _receipt(current, other, form, reviewer, stamp, revision)
+        # Acquire jobs first, as on worker commits. Hold the late draft lock
+        # through the jobs commit so authority cannot change during that write.
+        with ExitStack() as locks, factory.jobs._transaction() as db:
+            existing = _saved(db, job)
+            if not existing:
+                registry = locks.enter_context(factory.store.connect())
+                registry.execute("BEGIN IMMEDIATE")
+                recheck_files(factory, db, current)
+                if other:
+                    recheck_files(factory, db, other)
+                _require(_lineage(factory, db, current) == revision, "Revision history changed")
+                db.execute("INSERT INTO owner_reviews(job, candidate, payload, sha256) VALUES(?,?,?,?)",
+                           (job, current["binding"]["candidate_sha256"], canonical(receipt), digest(receipt)))
+    if existing:
+        _require(existing["review"]["reviewer"] == reviewer and canonical(existing["form"]) == canonical(form),
+                 "A different owner decision is already recorded for this candidate")
+        receipt = _replay(existing, current, other, revision)
     return _result(receipt)
 
 
@@ -205,7 +211,7 @@ def _result(receipt):
 
 def status(factory, job):
     """Revalidate stored decisions before returning them, even after a successful commit."""
-    with factory.jobs._transaction() as db:
+    with factory.jobs.snapshot() as db:
         receipt = _saved(db, job)
         if not receipt:
             current = verified(factory, job, db)
