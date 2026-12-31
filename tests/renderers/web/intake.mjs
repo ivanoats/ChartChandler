@@ -65,6 +65,7 @@ try {
   const result = await submit("proposed");
   assert.equal(result.design.scale,30000);
   assert.ok(!Object.hasOwn(result.answers,"stream_clearance"));
+  assert.ok(!Object.hasOwn(result.answers,"road_clearance"));
   assert.equal(result.design.medium,"both");
   assert.equal(await review.locator("rect").count(),2);
   assert.equal(await review.locator("polyline").evaluate(el=>el.points.length),result.design.target_path.length);
@@ -111,17 +112,28 @@ try {
   await review.getByRole("button",{name:"Prepare MapSpecs"}).click();
   await review.getByRole("button",{name:"Download web MapSpec"}).waitFor();
   await fit("copper-vale");
-  await control("stream_clearance").check();
+  const streams = form.getByRole("checkbox",{name:/Keep labels clear of streams/});
+  const roads = form.getByRole("checkbox",{name:/Also keep labels clear of roads/});
+  assert.equal(await roads.count(),0);
+  await streams.check();
+  assert.ok(!await roads.isChecked());
   const incompatible = await submit("needs_input");
   assert.ok(incompatible.questions.some(q=>q.includes("Stream clearance")));
   await page.locator('input[value="interactive"]').uncheck();
   await control("medium").selectOption("print");
-  for (const slug of ["alder-fork","basalt-brook"]) {
+  for (const [slug, protectRoads] of [["alder-fork",false],["basalt-brook",false],["basalt-brook",true]]) {
     await control("source").selectOption(slug);
+    await roads.setChecked(protectRoads);
     const proposal = await submit("proposed");
     assert.equal(proposal.answers.geography.source, slug);
     assert.equal(proposal.design.source_sha256, sources[slug].sha256);
     assert.equal(proposal.answers.stream_clearance,true);
+    if (protectRoads) {
+      assert.equal(proposal.answers.road_clearance,true);
+      await review.getByText(/Keep label backgrounds clear of roads/).waitFor();
+    } else {
+      assert.ok(!Object.hasOwn(proposal.answers,"road_clearance"));
+    }
     await review.getByText(/Keep label backgrounds clear of streams/).waitFor();
     await review.getByRole("button",{name:"Prepare MapSpecs"}).click();
     const download = page.waitForEvent("download");
@@ -129,8 +141,19 @@ try {
     const spec = await json(await (await download).path());
     assert.equal(spec.medium,"print");
     assert.deepEqual(spec.reviewed_proposal.answers,proposal.answers);
-    await fit(slug);
+    await fit(protectRoads ? slug+"-roads" : slug);
   }
+  await page.getByRole("button",{name:"Start from a brief"}).click();
+  await page.getByRole("button",{name:"Return to manual entry"}).click();
+  assert.ok(await streams.isChecked() && await roads.isChecked());
+  await streams.uncheck();
+  assert.equal(await roads.count(),0);
+  const ordinary = await submit("proposed");
+  assert.ok(!Object.hasOwn(ordinary.answers,"stream_clearance"));
+  assert.ok(!Object.hasOwn(ordinary.answers,"road_clearance"));
+  await streams.check();
+  assert.ok(!await roads.isChecked());
+  assert.equal(await review.locator("button").count(),0);
   if (process.argv[2]) {
     for (const width of [320,1260]) {
       await page.setViewportSize({width,height:900});

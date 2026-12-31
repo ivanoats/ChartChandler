@@ -28,10 +28,33 @@ function answers(form:HTMLFormElement, maxScale:number) {
     audience:data.get("audience"), purpose:data.get("purpose"), needs:data.getAll("needs"),
     geography:{source},
     ...(data.has("stream_clearance") ? {stream_clearance:true} : {}),
+    ...(data.has("stream_clearance") && data.has("road_clearance") ? {road_clearance:true} : {}),
     page_budget:Number(data.get("page_budget")), priority:data.get("priority"),
     medium:data.get("medium"), layout:data.get("layout"),
     max_denominator:Number(data.get("max_denominator") || maxScale), min_width_m:Number(data.get("min_width_m") || 0)
   };
+}
+
+function PrintClearance({saved}:{saved:FormData|null}) {
+  const [streams, setStreams] = useState(!!saved?.has("stream_clearance"));
+  const [roads, setRoads] = useState(!!saved?.has("road_clearance"));
+  return <>
+    <label className={styles.confirm}>
+      <input type="checkbox" name="stream_clearance" checked={streams} onChange={event => {
+        setStreams(event.target.checked);
+        if (!event.target.checked) setRoads(false);
+      }}/>
+      <span>Keep labels clear of streams
+        <small>For print maps with Waterways selected. May add short leader lines.</small>
+      </span>
+    </label>
+    {streams && <label className={styles.confirm}>
+      <input type="checkbox" name="road_clearance" checked={roads} onChange={event => setRoads(event.target.checked)}/>
+      <span>Also keep labels clear of roads
+        <small>Favor short leader lines that avoid crossing roads and streams.</small>
+      </span>
+    </label>}
+  </>;
 }
 
 function save(name:string, json:string) {
@@ -278,7 +301,7 @@ export default function Plan({sources, maxScale, maxPages}:{sources:{slug:string
               <option value="fewest_pages">Fewest pages</option></select>
           </label>
         </div>
-        <details open={!!brief}>
+        <details open={!!brief || !!previous("stream_clearance")}>
           <summary>Media, layout and scale limits</summary>
           <div className={styles.grid}>
             <label>Medium<select name="medium" defaultValue={previous("medium")}>
@@ -295,12 +318,7 @@ export default function Plan({sources, maxScale, maxPages}:{sources:{slug:string
               <input name="min_width_m" defaultValue={previous("min_width_m")} type="number" min="0" step="any" placeholder="0"/>
             </label>
           </div>
-          <label className={styles.confirm}>
-            <input type="checkbox" name="stream_clearance" defaultChecked={!!previous("stream_clearance")}/>
-            <span>Keep labels clear of streams<br/>
-              <small>For print maps with Waterways selected. May add short leader lines.</small>
-            </span>
-          </label>
+          <PrintClearance saved={usingBrief ? null : manual}/>
         </details>
         {brief && <label className={styles.confirm}>
           <input ref={reviewed} type="checkbox" required/>
