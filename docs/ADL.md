@@ -155,3 +155,7 @@ The isolated [S9 contract inventory](../spec/v0.3/versions.json) was frozen in `
 ## San Juan orientation proof · 2026-12-31
 
 [ADR-044](adr/044-san-juan-proof.md) limits the first real-data worker to the owner-approved Census subset and two local drafts. Independent evaluation and a human decision remain separate from permission to use the source.
+
+## Authorized model access · 2026-12-31
+
+[ADR-045](adr/045-paid-model-access.md) permits paid model subscriptions, optional local inference and comparisons between hosted models on synthetic inputs. The software user approves the proposed model and budget before each real run. This changes the paid-model default in [ADR-006](adr/006-local-security.md) and preserves the zero spending limit in [ADR-042](adr/042-agent-jobs.md).
