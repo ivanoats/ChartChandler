@@ -647,6 +647,9 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
                 or set(repair["insets"]) - {"1", "2"}):
             raise ValueError("Unsupported inset repair")
         insets = repair["insets"]
+        if answers.get("paired_insets"):
+            from .print.crossings import validate_pair
+            validate_pair(insets)
         repair = {k: v for k, v in repair.items() if k != "insets"}
     if repair is not None:
         allowed = ["alternates", "leaders"]
@@ -722,7 +725,11 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
             paper.symbols = answers.get("symbols", "round")
             if str(i) in insets:
                 from .print.crossings import resolve
-                paper.detail = resolve(plate, insets[str(i)])
+                choice = insets[str(i)]
+                if answers.get("paired_insets") and isinstance(choice, list):
+                    paper.detail = [resolve(plate, choice[0]), resolve(plate, choice[1], additional=True)]
+                else:
+                    paper.detail = resolve(plate, choice)
             paper.sheet(title, plate, i, len(plates), neutral=neutral)
         sheets.save(rasterize=rasterize)
     elif spec["medium"] == "web":

@@ -99,3 +99,90 @@ class CrossingDetails(TestCase):
         self.assertNotEqual(critic.requests[2]["image_sha256"], critic.requests[4]["image_sha256"])
         with self.assertRaisesRegex(ValueError, "scale label"):
             streams.measure(stage / "render", proposal, first["insets"])
+
+
+class PairedDetails(TestCase):
+    def test_crowded_approach_beyond_local_crossing(self):
+        from shapely.geometry import LineString, MultiLineString, Point
+
+        origin = Point(0, 0)
+        trail = LineString([(-32, 0), (32, 0)])
+        clear = LineString([(0, -30), (0, 30)])
+        nearby = LineString([(7, 2), (19, 2)])
+        for other in (clear, MultiLineString([clear, nearby]),
+                      LineString([(0, -10), (0, 0), (0, 5), (10, 5), (12, 3), (14, 3), (15, 6)])):
+            self.assertFalse(crossings.approach(origin, trail, other)["crowded"])
+        stream = LineString([(0, -10), (0, 0), (0, 6), (9, 6), (11, 3), (19, 3)])
+        reach = crossings.approach(origin, trail, stream)
+        self.assertTrue(reach["crowded"])
+        self.assertGreater(reach["length_pt"], 8)
+        self.assertGreaterEqual(reach["bounds_pt"][0], 8)
+        self.assertNotIn(8, crossings.frames(reach).get("center", []))
+
+    def test_pair_scope_and_retained_designs(self):
+        self.assertEqual(propose(dict(REQUEST, paired_insets=False))["status"], "needs_input")
+        previous, = drafts(propose(REQUEST))
+        paired, = drafts(propose(dict(REQUEST, paired_insets=True)))
+        self.assertNotEqual(digest(previous), digest(paired))
+        with self.assertRaises(ValueError):
+            resolve(dict(previous, restrictions=paired["restrictions"]))
+        baseline = crossings.prior_details()
+        pine = baseline["2"]
+        for wrong in ([pine, pine], [PINE, WEST], [pine, WEST, WEST], [pine]):
+            with self.assertRaises(ValueError):
+                crossings.validate_pair({**baseline, "2": wrong})
+
+    def test_unflagged_or_unmeasured_second_crossing_is_excluded(self):
+        reach = dict(crowded=True, bounds_pt=[-14, 6, -8, 12])
+        attempt = dict(paired=True, insets=crossings.prior_details(),
+                       findings=[dict(sheet=1, verdict="concern"), dict(sheet=2, verdict="clear")],
+                       streams=[dict(sheet=i, crossings=[dict(id="2", approach=reach),
+                                                        dict(id="3", approach=reach)]) for i in (1, 2)])
+        self.assertEqual(insets.options(attempt), {})
+        attempt["findings"][1]["verdict"] = "concern"
+        self.assertEqual(list(insets.options(attempt)["2"]), ["3"])
+        with self.assertRaisesRegex(ValueError, "Invalid repair"):
+            insets.design(Replies({"2": dict(PINE, crossing="3")}), {}, attempt, [], monotonic()+30, {})
+        attempt["streams"][1]["crossings"][1]["approach"] = dict(crowded=False)
+        self.assertEqual(insets.options(attempt), {})
+
+    @skipUnless(os.environ.get("CHART_CHANDLER_NATIVE"), "Uses native atlas fonts")
+    def test_gull_point_and_pine_flats_on_one_sheet(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        factory = Factory(root / "registry")
+        proposal = propose(dict(REQUEST, paired_insets=True))
+        spec, = drafts(proposal)
+        entry = factory.store.create(spec)
+        receipt = factory.authority.approve(entry["id"], digest(spec), "TEST DOUBLE · paired details")
+        critic = Replies()
+        second = dict(crossing="3", zoom=2.5, framing="southwest", front="stream")
+        producer = Replies({"2": second}, {"2": None})
+        result = proof(factory, receipt["id"], producer, critic, root / "proof")
+        self.assertEqual(result["status"], "needs_human_review")
+        base, revised = result["attempts"]
+        self.assertEqual(base["insets"], crossings.prior_details())
+        self.assertEqual(revised["insets"]["2"], [base["insets"]["2"], second])
+        self.assertEqual(critic.requests[0]["image_sha256"], critic.requests[2]["image_sha256"])
+        self.assertNotEqual(critic.requests[1]["image_sha256"], critic.requests[3]["image_sha256"])
+        for request in critic.requests:
+            self.assertEqual(set(request["input"]), {"sheet", "purpose", "audience"})
+        choices = producer.requests[0]["input"]["candidates"]
+        self.assertEqual(list(choices), ["2"])
+        self.assertEqual(list(choices["2"]), ["3"])
+        found = choices["2"]["3"]
+        self.assertEqual(found["nearest"], "Gull Point")
+        self.assertFalse(found["shallow"] or found["near_stop"])
+        self.assertAlmostEqual(found["approach"]["length_pt"], 7.5, places=1)
+        page = revised["streams"][1]
+        self.assertEqual(len(page["detail_errors_pt"]), 2)
+        for errors in page["detail_errors_pt"]:
+            self.assertLess(max(errors.values()), .03)
+        self.assertEqual(page["covered_mm"], 0)
+        self.assertTrue(all(c["stream_ink"] for c in page["crossings"]))
+        directory = root / "proof/attempt-1"
+        qa = json.loads((directory / "qa.json").read_bytes())
+        self.assertFalse(qa["accepted"])
+        self.assertEqual({c["id"] for c in qa["checks"] if c["verdict"] != "pass"}, {"RUN-01", "VIS-01"})
+        for wrong in (dict(second, zoom=2), dict(second, framing="south")):
+            with self.assertRaises(ValueError):
+                streams.measure(directory / "render", proposal, {"2": [base["insets"]["2"], wrong]})

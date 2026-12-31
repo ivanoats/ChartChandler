@@ -16,6 +16,7 @@ _PROMPTS = {
                   "or a WGS84 bbox in west, south, east, north order."),
     "page_budget": "How many map pages are available at most? Choose a whole number from 1 to 6.",
     "medium": "Which delivery is required? Choose auto, print, web or both.",
+    "paired_insets": "Enable paired insets with true or omit the field.",
     "crossing_insets": "Enable crossing insets with true or omit the field.",
     "stream_review": "Enable stream review with true or omit the field.",
     "preparation": "Which geographic preparation method should we use, atlas or survey?",
@@ -77,6 +78,8 @@ def _clarify(answers):
             or "large_type" not in answers["needs"] or answers["page_budget"] != 2
             or answers.get("priority", "detail") != "detail"):
         questions.append("Crossing insets need the two-page Copper Vale stream review with large type and detail priority.")
+    if not questions and answers.get("paired_insets") and not answers.get("crossing_insets"):
+        questions.append("Paired details require crossing insets.")
     return questions
 
 

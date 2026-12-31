@@ -57,7 +57,12 @@ def _draft(proposal, medium, root):
         spec["restrictions"].append(
             "Stream review may adjust labels and leaders, open stop centers in map and key, "
             "and bring streams to the foreground with an optional pale edge. Preserve all features, anchors, type and scale.")
-    if answers.get("crossing_insets"):
+    if answers.get("paired_insets"):
+        spec["restrictions"].append(
+            "Keep the north-up Mill Gate detail at 2x centered and Pine Flats at 8x south. "
+            "Allow one more measured approach on sheet 2, with its own north-up frame, scale and square locator. "
+            "Fit both details in the header. Preserve main map geography, stop labels and scale.")
+    elif answers.get("crossing_insets"):
         spec["restrictions"].append(
             "Allow one north-up crossing detail per header, a violet locator and revised header type. "
             "Enlarge trail, stream and stop geometry 2, 4, 5, 8, 10 or 16 times, centered or framed north or south. Keep the main map unchanged.")

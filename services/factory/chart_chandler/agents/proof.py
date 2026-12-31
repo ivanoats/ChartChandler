@@ -81,8 +81,11 @@ def proof(factory, approval_id, producer, critic, output):
     budget = min(2, limits["max_repairs_per_stage"], limits["max_repairs_total"])
     stream_review = proposal["answers"].get("stream_review", False)
     details = {} if proposal["answers"].get("crossing_insets") else None
+    paired = proposal["answers"].get("paired_insets", False)
     if details is not None:
-        result["version"] = "inset-proof-1"
+        if paired:
+            details = insets.prior_details()
+        result["version"] = "paired-inset-proof-1" if paired else "inset-proof-1"
         placement = "crossing_clearance"
     elif stream_review:
         result["version"] = "stream-proof-1"
@@ -109,6 +112,8 @@ def proof(factory, approval_id, producer, critic, output):
                        findings=[])
         if details is not None:
             attempt["insets"] = details
+            if paired:
+                attempt["paired"] = True
         result["attempts"].append(attempt)
         gate = _gate(spec, report)
         if gate == "blocked" or (stream_review and gate != "review"):
@@ -125,6 +130,8 @@ def proof(factory, approval_id, producer, critic, output):
             if hashlib.sha256(png).hexdigest() != manifest["sha256"][name]:
                 raise ValueError("Image changed since inspection")
             instructions = CRITIC + (insets.REVIEW if details is not None else "")
+            if paired:
+                instructions = insets.PAIR_REVIEW
             finding = ask(critic, "critic", instructions, dict(task, sheet=page), FINDING, log, deadline, png, scope=scope)
             attempt["findings"].append(dict(sheet=page, **finding))
             save(output / "advice.json", log)

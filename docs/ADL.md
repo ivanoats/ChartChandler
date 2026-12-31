@@ -135,3 +135,7 @@ The isolated [S9 contract inventory](../spec/v0.3/versions.json) was frozen in `
 ## Enlarged crossing details · 2026-12-31
 
 [ADR-039](adr/039-crossing-insets.md) lets Codex select and frame one measured crossing per sheet in the Copper Vale proof. Claude Code reviews each new sheet independently.
+
+## Paired crossing details · 2026-12-31
+
+[ADR-040](adr/040-paired-insets.md) detects sustained crowding beyond a crossing and lets Codex add a second verified detail to the Copper Vale sheet that contains Pine Flats.

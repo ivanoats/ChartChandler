@@ -89,11 +89,12 @@ class Critic:
         return identity, read_requirements(end["result"].strip().encode())
 
 
-def trial(output, *, stream_review=False, crossing_insets=False):
+def trial(output, *, stream_review=False, crossing_insets=False, paired_insets=False):
     output.mkdir(mode=0o700)
     (output / "brief.txt").write_text(BRIEF)
     producer = Cartographer()
-    proposal = plan(BRIEF, producer, output / "plan", stream_review=stream_review, crossing_insets=crossing_insets)
+    proposal = plan(BRIEF, producer, output / "plan", stream_review=stream_review,
+                    crossing_insets=crossing_insets, paired_insets=paired_insets)
     print(json.dumps(proposal), flush=True)
     if proposal["status"] != "proposed" or [d["file"] for d in proposal["drafts"]] != ["print.mapspec.json"]:
         raise ValueError("Expected a single print proposal")
@@ -120,6 +121,8 @@ def main():
                         help="Start from leader lines and let Codex respond to confirmed stream occlusion")
     parser.add_argument("--crossing-insets", action="store_true",
                         help="Start from pale-edged streams and let Codex design enlarged crossing details")
+    parser.add_argument("--paired-insets", action="store_true",
+                        help="Keep both previous crossing details and design a second inset on sheet 2")
     args = parser.parse_args()
     if not args.use_subscriptions:
         print(BRIEF + "Preview only. No model calls.")
@@ -129,7 +132,8 @@ def main():
     root.mkdir(exist_ok=True)
     output = root / ("copper-cli-" + uuid4().hex[:12])
     print(output, flush=True)
-    result = trial(output, stream_review=args.stream_review, crossing_insets=args.crossing_insets)
+    result = trial(output, stream_review=args.stream_review,
+                   crossing_insets=args.crossing_insets, paired_insets=args.paired_insets)
     print(result["status"], [a.get("insets", a["placement"]) for a in result["attempts"]])
     return int(result["status"] != "needs_human_review")
 

@@ -117,3 +117,24 @@ On 2026-12-31 both runs started from a byte-identical copy of the previous PDF. 
 The Gull Point crossing fell outside the shallow-angle and stop thresholds. The cartographer could not select it. The projected source contains a single intersection with each of the three streams in question. A change in drawing order carries no information about a bridge or ford.
 
 All three second-trial proofs passed nine machine checks and kept every label clear of streams. The final enlarged paths differed by less than 0.001 pt from the corresponding transformed main map paths. An offline replay of the recorded decisions reproduced three PDFs and six sheet PNGs byte for byte. Claude reviewed downscaled images. Both final sheets received concerns. Reader testing at print size and the formal repeatability gate remain open.
+
+### Paired crossing trial
+
+Run the [paired experiment](adr/040-paired-insets.md) with the same fictional brief and subscription safeguards. Omit `--use-subscriptions` for an offline preview.
+
+```sh
+python -m scripts.copper_vale_cli --use-subscriptions --paired-insets
+```
+
+On 2026-12-31 the trial reproduced the previous two-page PDF byte for byte. The original intersection test found just 5.14 pt of nearby stream east of Gull Point, below its 8 pt threshold. The new approach test found a continuous 7.50 pt stretch southwest of the crossing where the cased strokes could meet. The source trail crosses this stream once.
+
+Claude Code independently described the ambiguity on the baseline. Codex kept Pine Flats at 8× and added a crop shifted southwest along the approach at 2.5×, keeping north up and drawing the trail in front. Claude saw the stream beside the trail without a second crossing. Codex then widened the crop to 2× to show more of the approach.
+
+| Sheet 2 detail | Final scale | Claude’s reading |
+|---|---|---|
+| Pine Flats, violet circle | 1:2,500 | The crossing is northwest of the stop. The upper edge crops a bend on the western approach. |
+| East of Gull Point, ochre square | 1:10,000 | The trail crosses between two nearby bends. The stream runs alongside it to the southwest. |
+
+Claude questioned whether the locators describe the exact coverage of the details. They mark the crossing centers. It also noted the tight western crossing near Rail Cut and differing line order between the main map and details. Line order conveys no bridge or ford information.
+
+All three proofs passed nine machine checks. The enlarged lines in both final windows matched transformed PDF geometry within 0.001 pt. Sheet 1 stayed byte-identical as a PNG. Offline replay reproduced all three PDFs and six sheet images. Independent visual and formal repeatability gates remain open. See `proof/summary.json` for each decision, measured approach and review.
