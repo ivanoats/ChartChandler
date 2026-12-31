@@ -139,3 +139,7 @@ The isolated [S9 contract inventory](../spec/v0.3/versions.json) was frozen in `
 ## Paired crossing details · 2026-12-31
 
 [ADR-040](adr/040-paired-insets.md) detects sustained crowding beyond a crossing and lets Codex add a second verified detail to the Copper Vale sheet that contains Pine Flats.
+
+## Saved AI answers · 2026-12-31
+
+[ADR-041](adr/041-saved-answers.md) saves each answer before an AI proof uses it, so an interrupted run resumes without asking again.
