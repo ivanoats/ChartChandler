@@ -102,17 +102,30 @@ class AgentTests(TestCase):
         from base64 import b64decode
         from hashlib import sha256
 
-        tag = dict(name="local:v1", size=100, digest="a"*64, capabilities=["vision"])
+        tag = dict(name="local:v1", size=100, digest="a"*64)
         tags = dict(models=[tag])
-        local.side_effect = [tags, dict(model=tag["name"], done_reason="stop",
+        local.side_effect = [tags, dict(capabilities=["completion", "vision"]), dict(model=tag["name"], done_reason="stop",
                                         message=dict(content=json.dumps(CRITIQUE))), tags]
         log = []
         ask(Ollama(tag["name"]), "critic", CRITIC, {"sheet": 1}, FINDING, log,
             monotonic() + 10, b"sheet")
-        messages = local.call_args_list[1].args[2]["messages"]
+        messages = local.call_args_list[2].args[2]["messages"]
         self.assertEqual([m["role"] for m in messages], ["system", "user"])
         self.assertEqual(b64decode(messages[-1]["images"][0]), b"sheet")
         self.assertEqual(log[0]["request"]["image_sha256"], sha256(b"sheet").hexdigest())
+        self.assertEqual(local.call_args_list[1].args[0], "/api/show")
+
+    @patch("chart_chandler.agents.models._local")
+    def test_text_only_model_never_receives_an_image(self, local):
+        from time import monotonic
+
+        tags = dict(models=[dict(name="local:v1", size=100, digest="a"*64)])
+        for details in ({}, dict(capabilities=None), dict(capabilities=["completion"])):
+            local.reset_mock()
+            local.side_effect = [tags, details]
+            with self.subTest(details=details), self.assertRaisesRegex(ValueError, "vision model"):
+                Ollama("local:v1").answer({}, b"sheet", monotonic() + 10)
+            self.assertEqual([c.args[0] for c in local.call_args_list], ["/api/tags", "/api/show"])
 
     def test_machine_veto(self):
         paper = drafts(propose(json.loads((ROOT / "examples/intake/workshop.json").read_bytes())))[0]

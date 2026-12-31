@@ -41,6 +41,7 @@ class Ollama:
     def __init__(self, name):
         self.name = name
         self.revision = None
+        self.vision = False
 
     def _check(self, deadline, vision):
         tags = _local("/api/tags", deadline)["models"]
@@ -53,8 +54,13 @@ class Ollama:
             raise ValueError("Local model changed during this run")
         self.revision = match["digest"]
         self.family = match.get("details", {}).get("family")
-        if vision and "vision" not in match.get("capabilities", []):
-            raise ValueError("Critic requires an installed vision model")
+        if vision and not self.vision:
+            # Ollama documents capabilities on this endpoint, not in the model list.
+            # The digest is pinned above, so one lookup covers the whole run.
+            details = _local("/api/show", deadline, dict(model=self.name))
+            if "vision" not in (details.get("capabilities") or []):
+                raise ValueError("Critic requires an installed vision model")
+            self.vision = True
 
     def answer(self, request, png, deadline):
         self._check(deadline, bool(png))

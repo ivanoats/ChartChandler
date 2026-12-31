@@ -15,6 +15,8 @@ Use the same fictional trail and reader task throughout. Can walk leaders find e
 | C · Autonomous repair | Have the cartographer interpret the criticism and measured failures, choose a permitted change, rerender and repeat both checks. Start with label placement. | Retain each attempt. Stop on unsafe changes, unresolved faults, exhausted budget or insufficient evidence. Show a corrected defect and a case requiring human judgment. |
 | D · Production integration | Bring the proven loop into a versioned worker with durable advice, cancellation and recovery. Add an approved ChatGPT or Claude connection, cross-sheet review, web screenshots and more design tools. | Resume without duplicate calls or stale decisions. Reject authority drift. Compare time, cost, interventions, errors and reader outcomes with the scripted baseline before changing defaults. |
 
+This experiment is the first working version of [Phase 7](#phase-7--put-agents-to-work-in-the-factory), which stays the plan for normal jobs. A leads to its brief and design agents, B to its review agent, C to its repair agent, and D is step 7.1.
+
 A–C start with opt-in, detached print proofs using a local vision model or an operator-mediated exchange. A shared model with fresh conversations isolates context but can share blind spots. The Copper Vale benchmark pairs Codex and Claude Code through an explicit subscription option. Never send data off-device automatically. Keep paid APIs, real datasets and publication out of this milestone. Approval for a changed brief, source, scale, style or feature set requires a new draft.
 
 The [first local trial](ai-cartographer.md#first-synthetic-trial) exercised A–C on one synthetic brief. In the [stream visibility trial](ai-cartographer.md#stream-visibility-trial), Codex responded to Claude Code and cleared four labels from streams. The [enlarged crossing trial](ai-cartographer.md#enlarged-crossing-trial) added scale and framing choices. Claude could trace the Pine Flats bend, but flagged another crossing outside the measured candidates. The [paired trial](ai-cartographer.md#paired-crossing-trial) detected the crowded approach east of Gull Point and added a second detail beside Pine Flats. Next, compare location symbols with exact extent boxes at print size, check how walk leaders trace cropped approaches and test critic abstention on unreadable sheets.
@@ -165,11 +167,11 @@ The runner refuses anything not marked synthetic. Relax that check only for the 
 
 ## Phase 7 · Put agents to work in the factory
 
-A software factory is a set of agents that coordinate to build software. ChartChandler should do the same for maps. No model runs in the factory today: every step from proposal to evaluation is rule-based Python. This phase adds agents that help make each map and review it, and automates as much of the review as the evidence supports. A person still decides whether a map is good.
+A software factory is a set of agents that coordinate to build software. ChartChandler should do the same for maps. No model runs in a normal job today: every step from proposal to evaluation is rule-based Python. The separate [AI cartographer](ai-cartographer.md) tries these agents on fictional proofs. This phase adds agents that help make each map and review it, and automates as much of the review as the evidence supports. A person still decides whether a map is good.
 
 Code keeps drawing the geography. An agent chooses how the map looks and what to fix, never where something is or what it is called.
 
-This is a plan only. It authorizes no model calls, spending or new dependencies.
+This is a plan only. It authorizes no model calls in normal jobs, spending or new dependencies.
 
 ```mermaid
 flowchart TD
