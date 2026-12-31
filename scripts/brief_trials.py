@@ -10,7 +10,11 @@ import time
 from chart_chandler.contracts import ROOT, save
 from chart_chandler.design.briefs import CASES, draft
 from chart_chandler.workflow import Factory
-from benchmark import CRASH_LEASE
+
+if __package__:
+    from scripts.benchmark import CRASH_LEASE
+else:
+    from benchmark import CRASH_LEASE
 
 
 def run_one(root, item):

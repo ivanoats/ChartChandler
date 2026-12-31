@@ -10,7 +10,11 @@ from chart_chandler.contracts import ROOT, digest, save
 from chart_chandler.intake import propose
 from chart_chandler.intake.bridge import drafts
 from chart_chandler.workflow import Factory
-from benchmark import CRASH_LEASE
+
+if __package__:
+    from scripts.benchmark import CRASH_LEASE
+else:
+    from benchmark import CRASH_LEASE
 
 
 def crash(root, job):

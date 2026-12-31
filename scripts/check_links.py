@@ -8,6 +8,7 @@ from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[1]
 LINK = re.compile(r"\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
+REFERENCE = re.compile(r"^ {0,3}\[(?!\^)[^\]]+\]:\s*<?([^\s>]+)")
 FENCE = re.compile(r"^\s*(```|~~~).*?^\s*\1\s*$", re.M | re.S)
 EXTERNAL = re.compile(r"[a-z][a-z0-9+.-]*:", re.I)
 
@@ -26,15 +27,17 @@ def anchors(path):
 
 def problems(root, tracked):
     """Yield every link that a fresh clone cannot follow."""
+    root = root.resolve()
     files = {(root / name).resolve() for name in tracked}
-    folders = {parent for path in files for parent in path.parents}
+    folders = {parent for path in files for parent in path.parents if parent.is_relative_to(root)}
     for name in sorted(tracked):
         if not name.endswith(".md"):
             continue
         source = root / name
         text = FENCE.sub(lambda m: "\n" * m[0].count("\n"), source.read_text())
         for number, line in enumerate(text.splitlines(), 1):
-            for target in LINK.findall(re.sub(r"`[^`]*`", "", line)):
+            plain = re.sub(r"`[^`]*`", "", line)
+            for target in LINK.findall(plain) + REFERENCE.findall(plain):
                 if EXTERNAL.match(target):
                     continue
                 file, _, anchor = unquote(target).partition("#")
