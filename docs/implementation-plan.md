@@ -1,14 +1,31 @@
 # Chart Chandler implementation plan
 
-Revised 2026-12-30 · Local working plan based on the supplied Linux review and four evaluation findings
+Revised 2026-12-30 · The [original vision](research-and-original-plan.md#1-original-request-and-product-vision) is a cartographer who can take a brief, make a map, inspect the result and improve it without prompting at each step. The next milestone is one complete example of that workflow. Keep the existing deterministic factory as a comparison and as the authority for geographic and technical checks.
 
 This plan reconciles the original Linux review at `0c65b58` with [issue #2](https://github.com/ivanoats/ChartChandler/issues/2) and the work merged through `042ae73`. Prioritize the remaining ledger and lease risks while completing the S13 synthetic rehearsal. The four evaluation findings add a parallel workstream. They leave release policy unchanged.
 
-## Order of work
+## First priority · AI cartography
+
+Use the same fictional trail and reader task throughout. Can walk leaders find each bend relative to a stream on two legible sheets? Compare the original and revised sheets at delivery size. [ADR-037](adr/037-ai-proofs.md) defines the first local experiment.
+
+| Order | Build | Evidence required |
+|---|---|---|
+| A · Cartographer | Interpret a plain-language brief. Ask about missing facts, recommend a design, explain the tradeoffs and submit structured requirements to the existing planner. | An incomplete brief ends with questions. A supported brief yields reviewable draft files. Only a person can approve an exact draft. |
+| B · Independent visual critic | Give a fresh session each rendered sheet and the reader task. Withhold producer reasoning, check results, answer keys and prior critiques. | Record the image digest, observation, location and uncertainty. Demonstrate both a visible defect and abstention. Compare critiques with independent measurements. |
+| C · Autonomous repair | Have the cartographer interpret the criticism and measured failures, choose a permitted change, rerender and repeat both checks. Start with label placement. | Retain each attempt. Stop on unsafe changes, unresolved faults, exhausted budget or insufficient evidence. Show a corrected defect and a case requiring human judgment. |
+| D · Production integration | Bring the proven loop into a versioned worker with durable advice, cancellation and recovery. Add an approved ChatGPT or Claude connection, cross-sheet review, web screenshots and more design tools. | Resume without duplicate calls or stale decisions. Reject authority drift. Compare time, cost, interventions, errors and reader outcomes with the scripted baseline before changing defaults. |
+
+A–C start with opt-in, detached print proofs using a local vision model or an operator-mediated exchange. A shared model with fresh conversations isolates context but can share blind spots. Test a second critic model when available. Never send data off-device automatically. Keep paid services, real datasets and publication out of this milestone. Approval for a changed brief, source, scale, style or feature set requires a new draft.
+
+The [first local trial](ai-cartographer.md#first-synthetic-trial) exercised A–C on one synthetic brief. Next, test a different critic on the same sheets, check whether the recommended change addresses the measured failure and test abstention on unreadable inputs before extending repair authority.
+
+## Supporting work
+
+Keep safety and recovery fixes moving alongside A–C. Finish worker reliability before D. Additional pilot treatments and rubric calibration can wait. Retain the original Linux review at `0c65b58` and the four evaluation findings below as supporting work.
 
 | Sequence | Result | Dependency |
 |---|---|---|
-| In progress · S13 | Independently selectable geography, labels and rasterization with matched proofs, attachment checks and sealed replay | Synthetic inputs only, no recruitment |
+| Baseline · S13 | Independently selectable geography, labels and rasterization with matched proofs, attachment checks and sealed replay | Synthetic inputs only, no recruitment |
 | 1 · Worker | Read isolation, bounded contention handling, recoverable diagnostics and versioned local storage | Finish the 1.1 follow-up and preserve race tests |
 | E1 and E2 · Measurement | Instrument the rubric and compare color metrics in separate changes | Independent tests, synthetic scores only |
 | E3 · Diversity | Within-brief comparisons in the operator report | E2 |
@@ -20,7 +37,7 @@ This plan reconciles the original Linux review at `0c65b58` with [issue #2](http
 | 6 · First real map | One licensed, pinned dataset through both media | 5, owner review and explicit dataset approval |
 | 7 · Agents | Agents that draft the brief, design the map, review it and repair it, while code draws the geography and a person decides | E4 for the record, E1 and E3 for measurement, and approval of a model and budget before any real call |
 
-Use feature branches from current main, separate commits and pull requests for review. Keep proof files, private rosters and local records out of Git. No deployments, paid calls, recruitment, human responses or publication of evidence. Never rewrite historical evidence. Record each changed result with its baseline, reason, tests and limitations. Run the factory suite, type checks, builds and relevant acceptance tests under [CONTRIBUTING](../CONTRIBUTING.md). Treat unavailable coverage explicitly.
+Use isolated local feature branches and review each milestone before committing. Keep proof files, private rosters and local records out of Git. No deployments, paid calls, recruitment, human responses or publication of evidence. Never rewrite historical evidence. Record each changed result with its baseline, reason, tests and limitations. Run the factory suite, type checks, builds and relevant acceptance tests under [CONTRIBUTING](../CONTRIBUTING.md). Treat unavailable coverage explicitly.
 
 ## Phase 1 · Worker reliability
 
@@ -84,6 +101,8 @@ The [frozen run schema](../spec/v0.3/run-manifest.schema.json) requires a null m
 
 The owner approved [ADR-036](adr/036-advisory-provenance.md) on 2026-12-31. The [v0.4 example](../tests/fixtures/provenance/valid.json) shows how to bind advice to frozen evidence. Model access and spending remain separate decisions.
 
+A–C keep separate, advisory-only records for model identity, request and response, candidate and evidence. External handoffs carry unverified attribution. Reject malformed replies before acting. For D, review a successor schema, preserve old validators and replay historical fixtures before enabling model-assisted jobs in the ledger.
+
 ## Phase 2 · Tests on Linux and in CI
 
 [PR #6](https://github.com/ivanoats/ChartChandler/pull/6) merged the bundled Liberation 2.1.5 faces, synthetic CI trials, strict skip reporting, Python checks and scheduled dependency auditing. [ADR-027](adr/027-bundled-typefaces.md) documents the compatibility boundary. Preserve earlier hashes for historical profiles.
@@ -132,7 +151,7 @@ Adding one map source today means editing about ten files, so this comes before 
 
 ## Phase 6 · First real map
 
-The largest product gap is that the factory can only draw the fictional places built into it. Close it with one small public dataset, not a general importer.
+The factory can currently draw only the fictional places built into it. Close it with one small public dataset, not a general importer.
 
 1. Choose a dataset with a clear open license, and record its source, date, license, required credit and hash.
 2. Import it as a pinned local file. Do not add live downloads yet.
@@ -270,7 +289,7 @@ Out of scope: an agent that draws geography, writes drawing code, finds data, ap
 
 ## Remaining owner decisions
 
-None of these block Phase 1. The [launch checklist](launch-checklist.md) already holds the first two open.
+The local AI experiment can proceed independently. The [launch checklist](launch-checklist.md) already holds the first two open.
 
 - [ ] Review the synthetic print and web pair, and record a decision. This opens Phase 6.
 - [ ] Choose the first public dataset and approve its license. This also opens Phase 6.

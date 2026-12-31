@@ -123,3 +123,7 @@ The isolated [S9 contract inventory](../spec/v0.3/versions.json) was frozen in `
 ## Visual convergence within a brief · 2026-12-30
 
 [ADR-035](adr/035-visual-convergence.md) records a separate operator comparison for guided S13 rehearsals. A6 measures the delivered print marks and preserves exact sheet groups alongside provisional visual clusters. The sealed evidence and reader decks stay unchanged.
+
+## AI cartography experiment · 2026-12-30
+
+[ADR-037](adr/037-ai-proofs.md) isolates AI planning, per-sheet visual critique and bounded label repair from the deterministic worker and owner decisions.

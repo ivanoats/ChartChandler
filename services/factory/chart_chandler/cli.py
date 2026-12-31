@@ -26,6 +26,18 @@ def main():
         check.add_argument("--sha256", required=True)
         if action == "pilot-preview":
             check.add_argument("--order", type=int, required=True, choices=range(1, 5))
+    for action, description in (("ai-plan", "Interpret a fictional text brief and prepare detached drafts"),
+                                ("ai-proof", "Inspect and repair an approved synthetic print proof")):
+        agent = commands.add_parser(action, help=description, allow_abbrev=False)
+        if action == "ai-plan":
+            agent.add_argument("brief", type=Path, help="UTF-8 text file or - for stdin")
+        else:
+            agent.add_argument("approval_id")
+            agent.add_argument("--critic-model", help="Optional separate local vision model")
+        provider = agent.add_mutually_exclusive_group(required=True)
+        provider.add_argument("--model", help="Installed local Ollama name:tag")
+        provider.add_argument("--exchange", type=Path, help="Local turn directory for external assistants")
+        agent.add_argument("--output", type=Path, required=True, help="New advisory proof directory")
     proposal = commands.add_parser("propose", help="Plan from reader requirements without registering a job")
     proposal.add_argument("file", type=Path, help="Requirements JSON or - for standard input")
     proposal.add_argument("--html", type=Path, help="Create a new standalone HTML review")
@@ -90,6 +102,45 @@ def main():
     args = parser.parse_args()
     cmd = args.command
     try:
+        if cmd in ("ai-plan", "ai-proof"):
+            from .agents import plan
+            from .agents.models import Exchange, Ollama, Waiting
+            from .agents.proof import proof
+            if args.output.exists() or args.output.is_symlink():
+                raise ValueError("Choose a new output directory")
+            model = Exchange(args.exchange) if args.exchange else Ollama(args.model)
+            try:
+                if cmd == "ai-plan":
+                    if args.brief == Path("-"):
+                        raw = sys.stdin.buffer.read(8193)
+                    elif args.brief.is_file():
+                        with args.brief.open("rb") as stream:
+                            raw = stream.read(8193)
+                    else:
+                        raise ValueError("Expected a text file or -")
+                    result = plan(raw.decode("utf-8"), model, args.output)
+                else:
+                    if args.exchange and args.critic_model:
+                        raise ValueError("Use separate conversations for exchange critics")
+                    critic = Ollama(args.critic_model) if args.critic_model else model
+                    factory = Factory(Path(os.environ.get("CHART_CHANDLER_ROOT", WORKSPACE)) / "runs")
+                    if args.exchange:
+                        # Rebuild private candidates between turns. Only completed
+                        # exchanges consume the requested output directory.
+                        from tempfile import TemporaryDirectory
+                        with TemporaryDirectory(dir=args.output.parent) as tmp:
+                            staged = Path(tmp) / "proof"
+                            result = proof(factory, args.approval_id, model, critic, staged)
+                            if args.output.exists():
+                                raise ValueError("Exchange and proof directories must be separate")
+                            staged.rename(args.output)
+                    else:
+                        result = proof(factory, args.approval_id, model, critic, args.output)
+            except Waiting as pending:
+                print(json.dumps(dict(status="awaiting_reply", instructions=str(pending))))
+                return 1
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0 if result["status"] in ("proposed", "needs_human_review") else 1
         if cmd.startswith("pilot-"):
             from . import pilot
             if cmd == "pilot-preview":

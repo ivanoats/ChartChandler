@@ -8,6 +8,8 @@ ChartChandler turns a reader’s brief into a map proposal, then produces print 
 
 Explore the [interactive examples](https://chartchandler.netlify.app/#examples), [quickstart](https://chartchandler.netlify.app/docs/) and [professional services](https://chartchandler.netlify.app/services/). The [public site](apps/site) uses original illustrations, separate from the factory acceptance fixtures.
 
+Try the [AI cartographer and visual critic](docs/ai-cartographer.md) on a fictional trail map. The opt-in prototype can revise print label placement after independent checks.
+
 Start with the [workshop example](#try-a-map-proposal), [cartographic design guide](docs/cartography.md), [quality checks](docs/quality.md) or [architecture decisions](docs/ADL.md).
 
 ## Quickstart
