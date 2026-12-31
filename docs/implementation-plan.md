@@ -18,7 +18,7 @@ This plan reconciles the original Linux review at `0c65b58` with [issue #2](http
 | 4 · Studio | Helpful errors, isolation, live status and correct coordinates | Live status depends on 1 |
 | 5 · Simplification | Validated catalog and compatible job policies | 2 and a retirement decision |
 | 6 · First real map | One licensed, pinned dataset through both media | 5, owner review and explicit dataset approval |
-| 7 · AI helpers | A brief assistant and an advisory map critic, both optional | E4 for the record, E1 for the critic, and approval of a model and budget before any real call |
+| 7 · Agents | Agents that draft the brief, design the map, review it and repair it, while code draws the geography and a person decides | E4 for the record, E1 and E3 for measurement, and approval of a model and budget before any real call |
 
 Use feature branches from current main, separate commits and pull requests for review. Keep proof files, private rosters and local records out of Git. No deployments, paid calls, recruitment, human responses or publication of evidence. Never rewrite historical evidence. Record each changed result with its baseline, reason, tests and limitations. Run the factory suite, type checks, builds and relevant acceptance tests under [CONTRIBUTING](../CONTRIBUTING.md). Treat unavailable coverage explicitly.
 
@@ -80,7 +80,7 @@ Show per-brief pairwise summaries, the count of candidates with a close neighbor
 
 ### E4 · Review advisory model provenance separately
 
-The [frozen run schema](../spec/v0.3/run-manifest.schema.json) requires a null model. Propose a separate ADR and versioned successor retaining the frozen validator for old evidence. A deterministic record keeps null. Require model identity, immutable revision, prompt or configuration digest and explicit advisory-only status when populated. Document the digest domain, reject incomplete or malformed advice and prevent it from becoming a QA authority. Exercise valid, malformed and null examples and replay old fixtures before adoption. No model calls or model conditions are authorized.
+The [frozen run schema](../spec/v0.3/run-manifest.schema.json) requires a null model. Propose a separate ADR and versioned successor retaining the frozen validator for old evidence. A deterministic record keeps null. Require model identity, immutable revision, prompt or configuration digest and explicit advisory-only status when populated. Document the digest domain, reject incomplete or malformed advice and prevent it from becoming a QA authority. Phase 7 later extends this record to design and repair decisions. Exercise valid, malformed and null examples and replay old fixtures before adoption. No model calls or model conditions are authorized.
 
 ## Phase 2 · Tests on Linux and in CI
 
@@ -140,75 +140,129 @@ The runner refuses anything not marked synthetic. Relax that check only for the 
 
 **Done when** both versions pass the independent checks, show the right credit and have a recorded human decision.
 
-## Phase 7 · Add AI at both ends of the factory
+## Phase 7 · Put agents to work in the factory
 
-No model runs in the factory today. Every step from proposal to evaluation is rule-based Python. This phase adds two optional helpers: one turns a plain-English request into requirements, the other critiques the finished map. Drawing, geography and pass or fail checks stay rule-based, so a model cannot invent a place or approve its own work.
+A software factory is a set of agents that coordinate to build software. ChartChandler should do the same for maps. No model runs in the factory today: every step from proposal to evaluation is rule-based Python. This phase adds agents that help make each map and review it, and automates as much of the review as the evidence supports. A person still decides whether a map is good.
+
+Code keeps drawing the geography. An agent chooses how the map looks and what to fix, never where something is or what it is called.
 
 This is a plan only. It authorizes no model calls, spending or new dependencies.
 
 ```mermaid
-flowchart LR
-  A[Plain-English request] --> B[Brief assistant, AI]
+flowchart TD
+  A[Plain-English request] --> B[Brief agent]
   B --> C{You confirm the requirements}
-  C --> D[Planner, worker and evaluator, unchanged]
-  D --> E[Map critic, AI]
-  D --> F{You decide}
-  E -->|advice only| F
-  F -->|revise the requirements| C
+  C --> D[Design agent]
+  D --> P{You approve the exact draft}
+  P --> R[Code draws the map]
+  R --> E[Independent checks, code]
+  E -->|pass| V[Review agent]
+  E -->|repairable fault| F[Repair agent]
+  E -->|any other fault| H
+  V -->|problem it can name| F
+  F -->|allowed change| R
+  F -->|limit reached or outside the approval| H
+  V -->|nothing left to fix| H{You decide}
+  H -->|revise the requirements| C
 ```
+
+### Who does what
+
+| Part | Decides | Cannot |
+| --- | --- | --- |
+| Brief agent | What the request asks for | Supply coordinates or guess a missing answer |
+| Design agent | Layout, color, type, symbols, emphasis and which names matter most | Change a feature, name, position, source or scale |
+| Drawing code | Nothing. It draws the approved geography and design | |
+| Independent checks | Whether the map is correct. A failure is final for that version | Be overruled by an agent |
+| Review agent | What looks wrong or hard to read, and whether to send the map back | Pass a failed check or approve a map |
+| Repair agent | Which allowed change to try next | Go beyond the approved limits |
+| You | The requirements, the draft and whether the map is good | |
 
 ### 7.1 Set the boundary first
 
-Write a decision record that extends [ADR-003](adr/003-orchestration.md) and [ADR-015](adr/015-quality-authorities.md), then build the shared part.
+Write a decision record that extends [ADR-003](adr/003-orchestration.md), then build the shared part. It must also change two earlier decisions. [ADR-011](adr/011-bounded-repair.md) limits repairs to label placement under a fixed policy, and [ADR-015](adr/015-quality-authorities.md) makes model critique advisory. Here a review can also start a repair, but independent checks keep their veto and approval stays with a person.
 
-- Put the helpers in a new `assist` package. The runner, renderers and evaluator must not import it, and a test enforces that. With no model configured, the factory behaves exactly as it does now.
-- Use one small provider-neutral call: instructions, input and a JSON Schema go in, validated JSON comes out. Reject anything that fails the schema. Two single calls do not need an agent framework.
-- Give the model no tools, file access, approval token or ledger access. Treat request text and map labels as data, never as instructions.
-- Save each answer beside the job as advice, with the model, its revision, the prompt digest, the input digest and the cost. Use the record from [E4](#e4--review-advisory-model-provenance-separately). The frozen run manifest keeps its null model and zero cost, because no model takes part in the run.
+- Put the agents in a new `agents` package. The runner calls them through one interface. The renderers and evaluator must not import it, and a test enforces that. With no model configured, the factory behaves exactly as it does now.
+- Use one small provider-neutral call: instructions, input and a JSON Schema go in, validated JSON comes out. Reject anything that fails the schema. The existing worker coordinates the agents as recorded stages, so no separate agent framework is needed.
+- Give the agents no tools, file access, approval token or ledger access. Treat request text and map labels as data, never as instructions.
+- Save every answer before acting on it, with the model, its revision, the prompt digest, the input digest and the cost. A restart or replay reuses the saved answer, so the same job gives the same map.
+- Version the records. The frozen run manifest requires a null model, and every approval has a zero cost limit. A job that uses agents needs a successor to both that names each agent's decisions and sets a spending limit. [E4](#e4--review-advisory-model-provenance-separately) covers advice only, so extend its proposal to decisions. Old records keep their original validator.
 - Ship a replay adapter that returns saved answers. Tests and CI use it, so they need no key, network or budget.
 
-**Done when** the replay adapter works end to end and every existing output hash is unchanged.
+**Done when** a job runs from request to review on saved answers, survives a crash at every agent stage without asking twice for a saved answer, and every existing output hash is unchanged.
 
-### 7.2 Brief assistant
+### 7.2 Brief agent
 
-Today a requester fills in a form, and the [planner](intake.md) deliberately does not interpret free text. The assistant fills in that same form from a paragraph.
+Today a requester fills in a form, and the [planner](intake.md) deliberately does not interpret free text. This agent fills in that same form from a paragraph.
 
 - It returns a draft of the existing [requirements](../spec/intake/requirements.schema.json) and quotes the words behind each value. A value with no supporting words becomes a question.
 - It lists anything the factory cannot do, such as an unsupported place or theme. It must never drop a request silently or swap in the nearest option.
 - It never supplies coordinates. Geography comes from the source catalog or from bounds the person typed.
-- The person edits and confirms the requirements in Studio or the CLI. The planner, draft and approval steps then run as they do now.
+- The person edits and confirms the requirements in Studio or the CLI.
 
-**Done when** a paragraph becomes a confirmed proposal in Studio, and the same confirmed answers give the same proposal hash whether typed or drafted by the assistant.
+**Done when** a paragraph becomes a confirmed proposal in Studio, and the same confirmed answers give the same proposal hash whether typed or drafted by the agent.
 
-### 7.3 Map critic
+### 7.3 Design agent
 
-The critic looks at the final sheets after the automatic checks finish and comments on design.
+Today the planner picks a treatment from a small registry with fixed rules. This agent makes the design choices for each brief.
 
-- Each comment names the sheet, the feature, the [rubric](quality.md) dimension, what is wrong and a suggested change.
-- It cannot change a check, a score or a job's state. Its comments are not a reviewer's score and stay out of the agreement figures in [E1](#e1--measure-rubric-reliability-before-calibration).
-- Show the comments only after the reviewer has saved their own first impressions, so the model does not steer them.
-- A suggestion can only become a revised set of requirements. That means a new proposal, a new approval and a new job. The worker's bounded label repair keeps its fixed rules.
+- It fills in a design schema: page composition, palette, type sizes, line weights, symbols, emphasis and label priority. Each field has a permitted range. It cannot return coordinates, shapes, drawing code or new text for the map.
+- It gives a reason for each choice, tied to the reader's task.
+- It must keep every required feature and name. It may suggest leaving out an optional one, and the draft lists each omission.
+- It offers up to three designs. The existing color and layout checks reject unsafe ones before the person sees them, and the [E3](#e3--detect-visual-convergence-within-a-brief) report shows when they are too alike.
+- The person picks one and approves that exact draft. The approval also fixes how far a repair may move each design value.
 
-**Done when** a reviewer can read the advice next to the map, and deleting it changes no verdict, hash or decision.
+**Done when** two different briefs for the same place give visibly different designs, both pass the independent checks, and a comparison of the drawn features with the source shows no difference beyond the listed omissions.
 
-### 7.4 Prove that each helper earns its place
+### 7.4 Review agent
+
+This agent looks at the finished sheets after the independent checks pass. It covers what those checks cannot measure, such as a crowded corner, a weak title or a label that reads as belonging to the wrong place.
+
+- Each finding names the sheet, the feature, the [rubric](quality.md) dimension, what is wrong, how serious it is and what would fix it.
+- It sees the map and the brief, but not the design agent's reasons, so it does not inherit them.
+- A serious finding sends the map to the repair agent. "Nothing found" only moves the map on to the person. It is never recorded as a pass or an approval.
+- The person sees the final map, what was found, what was repaired and what remains. Each finding links to its place on the sheet, so a review starts with the open questions.
+- Its findings are not a reviewer's score and stay out of the agreement figures in [E1](#e1--measure-rubric-reliability-before-calibration). While 7.6 measures the agent, reviewers save their own first impressions before seeing its findings.
+
+Automate more of the review as the results in 7.6 justify it. A fault the agent finds reliably can become a new independent check in code.
+
+**Done when** a planted design fault is found, repaired and rechecked without a person, and the map still waits for a person's decision.
+
+### 7.5 Repair agent
+
+Today the worker can only move labels, using a fixed policy. This agent picks a fix for a failed check or a review finding.
+
+- It chooses from a fixed list of moves: reposition a label, add a leader, or change a text size, line weight, color or frame position within the approved range. It cannot delete a feature, rename it, move it or hide it.
+- Only faults that a listed move can fix reach it. Missing data, wrong geography, rights problems and mislabeled leaders still block the job.
+- After each repair the code redraws the map and every independent check runs again. A repair that fixes one fault and causes another is not kept.
+- Repairs share the approved limits: two attempts per stage and five overall at most, plus the spending limit. It cannot repeat a failed attempt. When it runs out, the job stops and shows the best version that passed the checks, if there is one.
+- Anything outside the approved range becomes a suggested change to the requirements, with a new approval and a new job.
+
+**Done when** each move has a test that fixes its fault, and attempts to go beyond the range, repeat a failure or alter a feature are refused.
+
+### 7.6 Prove that each agent earns its place
 
 Set the pass marks before the first real model run. The evaluator owner writes the expected answers and keeps some cases back.
 
-| Helper | Test set | Measure |
-| --- | --- | --- |
-| Brief assistant | Written requests: clear, vague, contradictory, impossible, and with hidden instructions | Correct values, invented values, and unsupported requests it failed to report |
-| Map critic | Synthetic maps with one planted fault each, plus clean copies | Faults found, false alarms, and comments that point to the wrong feature |
+| Agent | Test set | Measure | Compare with |
+| --- | --- | --- | --- |
+| Brief | Written requests: clear, vague, contradictory, impossible, and with hidden instructions | Correct values, invented values, and unsupported requests it failed to report | Filling in the form by hand |
+| Design | Briefs with different readers and tasks for the same places | Designs that pass the checks, variety between briefs, and blind preference by a person | The rule-based planner |
+| Review | Synthetic maps with one planted fault each, plus clean copies | Faults found, false alarms, and findings that point to the wrong feature | The automatic checks alone |
+| Repair | Maps with one or more repairable faults | Faults fixed, new faults caused, and attempts used | The current label policy |
 
-Run each case several times, because answers vary. Report cost and time per map. Invented values and unreported requests matter most, since the person may not notice them. Compare the assistant with filling in the form by hand, and the critic with the automatic checks alone. Drop a helper that does not beat its comparison.
+Then test the whole factory: rules only, one agent doing every job, and the four agents with and without the review agent. These match the conditions already planned for [S13](spikes.md). Measure the time a person spends per map as well as its quality.
+
+Run each case several times, because answers vary. Report cost and time per map. Invented values, unreported requests and missed faults matter most, since the person may not notice them. Drop an agent that does not beat its comparison.
 
 ### Order and limits
 
 1. Build 7.1 and the test sets with saved answers. This needs no model and no spending.
-2. Build the brief assistant. Its value is limited until Phase 6, because the factory can only draw its two fictional places.
-3. Build the critic after E1 has settled the rubric.
+2. Build the review agent first. Planted faults show whether it can be trusted before anything acts on its findings.
+3. Build the repair agent, then the design agent.
+4. Build the brief agent last. Its value is limited until Phase 6, because the factory can only draw its built-in fictional places.
 
-Out of scope: a model that draws maps or writes drawing code, finds data, picks its own repairs or runs several agents together. Reconsider more agents only if one call falls short on these tests.
+Out of scope: an agent that draws geography, writes drawing code, finds data, approves a map or publishes one.
 
 ## Remaining owner decisions
 
