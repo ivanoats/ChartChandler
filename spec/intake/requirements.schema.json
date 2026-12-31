@@ -24,6 +24,7 @@
     "page_budget": {"type":"integer","minimum":1,"maximum":6},
     "medium": {"enum":["auto","print","web","both"],"default":"auto"},
     "stream_review": {"const":true},
+    "crossing_insets": {"const":true},
     "preparation": {"enum":["atlas","survey"]},
     "lettering": {"enum":["classic","compositor"]},
     "rasterizer": {"enum":["pdfium","poppler"]},

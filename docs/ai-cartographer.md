@@ -98,3 +98,22 @@ Claude still questioned the shallow crossing between Mill Gate and Aspen Terrace
 Replaying the recorded proof responses offline reproduced all three PDF files and all six sheet images byte for byte. This checks the renderer with fixed decisions. It leaves the formal repeatability gate open.
 
 Inspect `proof/summary.json` for measurements, findings and decisions. Each `proof/attempt-N/` contains its own `qa.json`, PDF and sheet images under `render/`. These proofs remain local and advisory.
+
+### Enlarged crossing trial
+
+Use the same fictional brief and subscription checks as above. The [inset option](adr/039-crossing-insets.md) includes stream review and starts with the previous pale-edged map. Omit `--use-subscriptions` for an offline preview. Inspect `proof/summary.json` for the cartographer’s choices and the critic’s observations.
+
+```sh
+python -m scripts.copper_vale_cli --use-subscriptions --crossing-insets
+```
+
+On 2026-12-31 both runs started from a byte-identical copy of the previous PDF. In the first trial, only centered crops were available. Claude Code could locate both crossings but lost the next bend at Pine Flats even at 16×. The second trial gave Codex nearby trail and stream vertices, a choice of north, south or center framing, and smaller stop rings at moderate magnification. Each trial used three Codex turns and six separate Claude sheet reviews.
+
+| Sheet | First revision in the second trial | Final choice and Claude’s assessment |
+|---|---|---|
+| Mill Gate to Aspen Terrace | 4× north. Claude spotted a gap where the lower bend left the frame. | 2× centered, 1:10,000, stream in front. One crossing was clear. The next bend still looked close enough to touch the stream. |
+| Pine Flats | 8× south with the trail in front. | Retained at 1:2,500. Claude could place the crossing northwest of the stop and the next bend east of the stream. It questioned a separate crossing east of Gull Point. |
+
+The Gull Point crossing fell outside the shallow-angle and stop thresholds. The cartographer could not select it. The projected source contains a single intersection with each of the three streams in question. A change in drawing order carries no information about a bridge or ford.
+
+All three second-trial proofs passed nine machine checks and kept every label clear of streams. The final enlarged paths differed by less than 0.001 pt from the corresponding transformed main map paths. An offline replay of the recorded decisions reproduced three PDFs and six sheet PNGs byte for byte. Claude reviewed downscaled images. Both final sheets received concerns. Reader testing at print size and the formal repeatability gate remain open.

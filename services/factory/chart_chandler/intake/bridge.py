@@ -24,6 +24,8 @@ def _eligible(proposal):
         raise ValueError("The proposed projection or scale is outside the atlas worker profile")
     if proposal["answers"].get("stream_review") and design["family"] != "series":
         raise ValueError("Stream review requires portrait series sheets")
+    if proposal["answers"].get("crossing_insets") and (design["scale"], design["page_count"]) != (20000, 2):
+        raise ValueError("Crossing insets require two 1:20,000 sheets")
     if design["label_pt"] not in (11, 14):
         raise ValueError("Unsupported stop label size")
     return ("print", "web") if design["medium"] == "both" else (design["medium"],)
@@ -55,6 +57,10 @@ def _draft(proposal, medium, root):
         spec["restrictions"].append(
             "Stream review may adjust labels and leaders, open stop centers in map and key, "
             "and bring streams to the foreground with an optional pale edge. Preserve all features, anchors, type and scale.")
+    if answers.get("crossing_insets"):
+        spec["restrictions"].append(
+            "Allow one north-up crossing detail per header, a violet locator and revised header type. "
+            "Enlarge trail, stream and stop geometry 2, 4, 5, 8, 10 or 16 times, centered or framed north or south. Keep the main map unchanged.")
     spec["restrictions"].extend([
         f'Keep the {design["family"]} layout at a reference scale of {scale}. '
         f'Use {design["page_count"]} of {answers["page_budget"]} available sheets. '

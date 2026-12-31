@@ -131,3 +131,7 @@ The isolated [S9 contract inventory](../spec/v0.3/versions.json) was frozen in `
 ## Stream visibility experiment · 2026-12-31
 
 [ADR-038](adr/038-stream-review.md) lets a separately scoped synthetic proof respond to visual concerns about stream visibility after machine checks pass. The operator must opt in before the draft is created.
+
+## Enlarged crossing details · 2026-12-31
+
+[ADR-039](adr/039-crossing-insets.md) lets Codex select and frame one measured crossing per sheet in the Copper Vale proof. Claude Code reviews each new sheet independently.

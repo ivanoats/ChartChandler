@@ -16,6 +16,7 @@ _PROMPTS = {
                   "or a WGS84 bbox in west, south, east, north order."),
     "page_budget": "How many map pages are available at most? Choose a whole number from 1 to 6.",
     "medium": "Which delivery is required? Choose auto, print, web or both.",
+    "crossing_insets": "Enable crossing insets with true or omit the field.",
     "stream_review": "Enable stream review with true or omit the field.",
     "preparation": "Which geographic preparation method should we use, atlas or survey?",
     "lettering": "Which placement method should we use, classic or compositor?",
@@ -71,6 +72,11 @@ def _clarify(answers):
             or "monochrome" in answers["needs"]
             or answers["geography"].get("source") not in {"copper-vale", "juniper-wash"}):
         questions.append("Stream review needs a standard color print atlas of Copper Vale or Juniper Wash with water.")
+    if not questions and answers.get("crossing_insets") and (
+            not answers.get("stream_review") or answers["geography"].get("source") != "copper-vale"
+            or "large_type" not in answers["needs"] or answers["page_budget"] != 2
+            or answers.get("priority", "detail") != "detail"):
+        questions.append("Crossing insets need the two-page Copper Vale stream review with large type and detail priority.")
     return questions
 
 

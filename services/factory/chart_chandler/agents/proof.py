@@ -9,7 +9,7 @@ from ..intake.bridge import resolve
 from ..workflow import repair_labels, stages
 from . import TEXT, fields
 from .models import ask, remaining
-from . import streams
+from . import insets, streams
 
 CRITIC = """Independently inspect this map image for the stated reader task.
 Report one specific observation about hierarchy or legibility, its location and your
@@ -80,7 +80,11 @@ def proof(factory, approval_id, producer, critic, output):
     task = dict(purpose=spec["purpose"], audience=spec["audience"])
     budget = min(2, limits["max_repairs_per_stage"], limits["max_repairs_total"])
     stream_review = proposal["answers"].get("stream_review", False)
-    if stream_review:
+    details = {} if proposal["answers"].get("crossing_insets") else None
+    if details is not None:
+        result["version"] = "inset-proof-1"
+        placement = "crossing_clearance"
+    elif stream_review:
         result["version"] = "stream-proof-1"
         available = ["stream_labels", "stream_rings", "crossing_clearance"]
         placement = "leaders"
@@ -95,19 +99,23 @@ def proof(factory, approval_id, producer, critic, output):
         art = directory / "render"
         art.mkdir()
         repair = {"placement": placement} if index or stream_review else None
+        if details:
+            repair["insets"] = details
         callbacks["render"](spec, inputs, art, repair=repair)
         report = callbacks["evaluate"](spec, dict(inputs, render=art), directory)
         save(directory / "qa.json", report)
         manifest = json.loads((art / "run.json").read_bytes())
         attempt = dict(placement=placement, run_sha256=digest(manifest), qa_sha256=digest(report),
                        findings=[])
+        if details is not None:
+            attempt["insets"] = details
         result["attempts"].append(attempt)
         gate = _gate(spec, report)
         if gate == "blocked" or (stream_review and gate != "review"):
             result["status"] = "qa_blocked"
             break
         if stream_review:
-            attempt["streams"] = streams.measure(art, proposal)
+            attempt["streams"] = streams.measure(art, proposal, details)
         scope = dict(approval=result["approval_sha256"], attempt=index, sheets={
             k: v for k, v in manifest["sha256"].items() if k.endswith(".png")
         })
@@ -116,9 +124,20 @@ def proof(factory, approval_id, producer, critic, output):
             png = (art / name).read_bytes()
             if hashlib.sha256(png).hexdigest() != manifest["sha256"][name]:
                 raise ValueError("Image changed since inspection")
-            finding = ask(critic, "critic", CRITIC, dict(task, sheet=page), FINDING, log, deadline, png, scope=scope)
+            instructions = CRITIC + (insets.REVIEW if details is not None else "")
+            finding = ask(critic, "critic", instructions, dict(task, sheet=page), FINDING, log, deadline, png, scope=scope)
             attempt["findings"].append(dict(sheet=page, **finding))
             save(output / "advice.json", log)
+        if details is not None:
+            result["status"] = "needs_human_review"
+            if index >= budget or not insets.options(attempt):
+                break
+            updated = insets.design(producer, task, attempt, log, deadline, scope)
+            save(output / "advice.json", log)
+            if any(updated == prior["insets"] for prior in result["attempts"]):
+                break
+            details = updated
+            continue
         choices = available
         if stream_review:
             choices = streams.actions(attempt["streams"], attempt["findings"], available, placement)
