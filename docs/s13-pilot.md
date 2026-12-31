@@ -34,7 +34,7 @@ jq -r '.report, .measurements' "$comparison"
 node tests/renderers/web/pilot-diversity.mjs "$(jq -er .report "$comparison")"
 ```
 
-Open the returned HTML report to compare each set of four final editions. The first sheet links to the whole PDF. Read each row as the largest differences across **all** sheets. The JSON file retains the measurements for individual roles, stops and frames. Only maps for the same task and source are paired. The four practice maps stay outside the comparison.
+Keep the report folder and the sealed study folder side by side under their original names. The images and PDF links use relative paths. Open the returned HTML report to compare each set of four final editions. The first sheet links to the whole PDF. Read each row as the largest differences across **all** sheets. The JSON file retains the measurements for individual roles, stops and frames. Only maps for the same task and source are paired. The comparison stops if their scales differ. The four practice maps stay outside the comparison.
 
 An exact set has the same ordered PNG hashes. A close pair meets every [visual threshold](adr/035-visual-convergence.md). The neighbor count includes every map with a close match, even if it could fit into more than one group. The effective count groups editions only when all pairs in a group are close. Inspect groups with little variation before choosing examples. These are provisional indicators. They cannot establish perceptual equivalence or approve a design.
 

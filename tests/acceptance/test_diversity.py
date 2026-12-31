@@ -111,14 +111,17 @@ class VisualConvergenceTests(TestCase):
                 b = candidate("b")
                 if kind == "palette":
                     del b["palette"]["water"]
+                    missing = "right.palette.water"
                 elif kind == "pages":
                     b["pages"].append(deepcopy(b["pages"][0]))
                     b["hashes"].append("c"*64)
+                    missing = "left.pages.2"
                 else:
                     del b["pages"][0][kind]["east"]
+                    missing = f"right.pages.1.{kind}.east"
                 pair = compare(b)
                 self.assertFalse(pair["close"])
-                self.assertTrue(any(kind in path for path in pair["missing"]), pair)
+                self.assertEqual(pair["missing"], [missing])
 
     def test_task_and_geography_partition_even_identical_rasters(self):
         a = candidate("a")
@@ -140,6 +143,8 @@ class VisualConvergenceTests(TestCase):
         report = summarize(rows)
         group, = report["groups"]
         self.assertEqual(len(group["pairs"]), 6)
+        close = {(p["left"], p["right"]): p["labels"] for p in group["pairs"] if p["close"]}
+        self.assertEqual(close, {("a", "b"): 1/128, ("b", "c"): 1/128})
         self.assertEqual(group["close_neighbors"], 3)
         self.assertEqual(group["effective_designs"], 3)
         self.assertEqual(group["clusters"], [["a", "b"], ["c"], ["d"]])

@@ -70,7 +70,14 @@ class OperatorTests(TestCase):
         self.assertEqual(json.loads(Path(first["measurements"]).read_bytes()), report)
         page = Path(first["report"]).read_text()
         self.assertIn("../trial%20%231/operator/registry/a/final/atlas.pdf", page)
+        self.assertIn("Synthetic · control</a>", page)
+        self.assertIn(">Shape</th>", page)
         self.assertIn("Exact sheets", page)
         self.assertIn("1 effective design</b>", page)
         self.assertNotIn("Every pair already differs", page)
         self.assertNotIn("decks/", page)
+
+        briefs[1]["scale"] = 50000
+        with patch.object(pilot_diversity, "measure", return_value=marks), self.assertRaisesRegex(
+                ValueError, "Mixed scales for task control at brief b"):
+            pilot_diversity.analyze(factory, "f"*64, protocol, specs, records)

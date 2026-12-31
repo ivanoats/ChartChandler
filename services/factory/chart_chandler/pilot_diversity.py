@@ -14,6 +14,7 @@ def analyze(factory, pin, protocol, specs, records):
     """Consume only final renders in the disposable, replayed registry."""
     candidates = []
     editions = {}
+    scales = {}
     for brief, record in zip(protocol["briefs"], records, strict=True):
         if brief["practice"]:
             continue
@@ -22,6 +23,9 @@ def analyze(factory, pin, protocol, specs, records):
         outputs = factory.jobs.status(binding["job_id"])["outputs"]
         render = outputs["render"]
         source, = brief["sources"]
+        group = brief["task"], source["sha256"]
+        if scales.setdefault(group, brief["scale"]) != brief["scale"]:
+            raise ValueError(f"Mixed scales for task {brief['task']} at brief {key}")
         marks = measure(specs[key], factory.jobs.runs / render, factory.jobs.runs / outputs["source"])
         sheets = record["sheets"]
         hashes = [binding["artifacts"][name] for name in sheets]
@@ -88,7 +92,7 @@ def _brief(group, editions, prefix, number):
 <div class="scroll" tabindex="0" role="region" aria-label="{title} distances">
 <table><thead><tr><th scope="col">Pair</th><th scope="col">ΔE00 · role</th>
 <th scope="col">Labels</th><th scope="col">Stops</th><th scope="col">Frame</th>
-<th scope="col">Symbols</th><th scope="col">Comparison</th></tr></thead><tbody>{rows}</tbody></table></div>
+<th scope="col">Shape</th><th scope="col">Comparison</th></tr></thead><tbody>{rows}</tbody></table></div>
 <p>By appearance · {sets('clusters')}<br>By sheet hashes · {sets('exact_groups')}</p>
 <a href="#top">Back to briefs ↑</a></section>"""
 
@@ -97,7 +101,7 @@ def html(report, folder):
     prefix = "../" + quote(folder, safe="") + "/operator/registry/"
     groups = report["groups"]
     editions = report["editions"]
-    navigation = "".join(f'<a href="#brief-{i}">{escape(editions[g["candidates"][0]]["landscape"])}</a>'
+    navigation = "".join(f'<a href="#brief-{i}">{escape(editions[g["candidates"][0]]["landscape"])} · {escape(g["task"])}</a>'
                          for i, g in enumerate(groups, 1))
     sections = "".join(_brief(g, editions, prefix, i) for i, g in enumerate(groups, 1))
     thresholds = report["method"]["thresholds"]

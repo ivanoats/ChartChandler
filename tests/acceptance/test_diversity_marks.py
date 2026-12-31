@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from chart_chandler.evaluate.diversity_marks import measure
+from chart_chandler.evaluate.diversity_marks import _page, measure
 
 
 class DiversityMarks(TestCase):
@@ -90,3 +90,31 @@ class DiversityMarks(TestCase):
         self.assertAlmostEqual(observed[0] - x, 1/342)
         observed[0] = x
         self.assertEqual(moved, original)
+
+
+class MeasuredEdges(TestCase):
+    def setUp(self):
+        self.control = dict(stops={"stop-2": ("North Bluff", (25, 75))})
+        self.sheet = dict(page=2, origin=(36, 56), media=(450, 666), frame=(0, 0, 100, 100),
+                          labels=[dict(name="North Bluff", box=(30, 30, 50, 42))],
+                          symbols=[dict(box=(21, 71, 29, 79))])
+
+    def test_roundoff_only_clamps_the_reported_coordinates(self):
+        raw = (-10-5e-8, 94+5e-8, 10-5e-8, 106+5e-8)
+        self.sheet["labels"][0]["box"] = raw
+        page = _page(self.sheet, self.control, "test-map")
+        self.assertEqual(page["labels"]["stop-2"], [0., 1.])
+        self.assertEqual(self.sheet["labels"][0]["box"], raw)
+
+    def test_real_excursions_fail_with_the_exact_stop(self):
+        for x in (-2e-7, 100+2e-7, float("nan")):
+            self.sheet["labels"][0]["box"] = (x-10, 94, x+10, 106)
+            with self.subTest(x=x), self.assertRaisesRegex(ValueError, "test-map, page 2, stop stop-2: label centre"):
+                _page(self.sheet, self.control, "test-map")
+
+    def test_missing_or_ambiguous_matches_report_the_source_stop(self):
+        for field, mark in (("symbols", "symbol"), ("labels", "label")):
+            for count in (0, 2):
+                reason = f"test-map, page 2, stop stop-2: expected one {mark}.*found {count}"
+                with self.subTest(field=field, count=count), self.assertRaisesRegex(ValueError, reason):
+                    _page(self.sheet | {field: self.sheet[field]*count}, self.control, "test-map")
