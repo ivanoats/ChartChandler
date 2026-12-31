@@ -3,11 +3,13 @@ import math
 
 from pyproj import Transformer
 
-# Physical inset 342 × 468 pt. Keep the same geographic windows on screen.
-FRAME_IN = (4.75, 6.5)
+from ..data.catalog import CRS, FRAMES, PROJECTED_CRS, SCALES, SOURCE_BY_URI, SOURCES
+
+# Keep the same physical series windows on screen.
+FRAME_IN = tuple(pt / 72 for pt in FRAMES["series"]["frame_pt"])
+MAX_PAGES = FRAMES["series"]["max_pages"]
 OVERLAP = .2
 MARGIN = .08
-SCALES = (20000, 25000, 30000, 40000, 50000)
 
 
 def project(collection, extent):
@@ -18,7 +20,7 @@ def project(collection, extent):
             and -80 < south < north < 84 and (south >= 0 or north <= 0)):
         raise ValueError("Choose one UTM zone and hemisphere")
     crs = f"EPSG:{(32600 if south >= 0 else 32700) + zone}"
-    transform = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
+    transform = Transformer.from_crs(CRS, crs, always_xy=True)
 
     def point(pair):
         return list(transform.transform(*pair, errcheck=True))
@@ -34,9 +36,9 @@ def project(collection, extent):
     return crs, features
 
 
-def sheets(route, stops, *, frame_in=FRAME_IN, scales=SCALES, max_pages=6):
+def sheets(route, stops, *, frame_in=FRAME_IN, scales=SCALES, max_pages=MAX_PAGES):
     """Take the most detailed permitted scale covering every stop within the page budget."""
-    if type(max_pages) is not int or not 1 <= max_pages <= 6:
+    if type(max_pages) is not int or not 1 <= max_pages <= MAX_PAGES:
         raise ValueError("Invalid sheet budget")
     if len(frame_in) != 2 or any(not math.isfinite(v) or v <= 0 for v in frame_in):
         raise ValueError("Invalid frame dimensions")
@@ -63,9 +65,22 @@ def sheets(route, stops, *, frame_in=FRAME_IN, scales=SCALES, max_pages=6):
     raise ValueError("Route exceeds the available scale or sheet count")
 
 
-def layout(collection, extent, *, frame_in=FRAME_IN, scales=SCALES, max_pages=6):
+def layout(collection, extent, *, frame_in=FRAME_IN, scales=SCALES, max_pages=MAX_PAGES):
     crs, features = project(collection, extent)
     route, = [f["coordinates"] for f in features if f["kind"] == "route"]
     stops = {f["id"]:f["coordinates"] for f in features if f["kind"] == "stop"}
     pages = sheets(route, stops, frame_in=frame_in, scales=scales, max_pages=max_pages)
     return dict(crs=crs, features=features, pages=pages)
+
+
+def standard_layout(collection, extent, uri):
+    """Verify the default series. Trial and planned layouts use their own constraints."""
+    slug = SOURCE_BY_URI.get(uri)
+    if slug is None or SOURCES[slug]["group"] != "standard":
+        raise ValueError("Expected a standard atlas source")
+    source = SOURCES[slug]
+    plan = layout(collection, extent)
+    if (plan["crs"] != PROJECTED_CRS or len(plan["pages"]) != source["sheets"]
+            or any(page["scale"] != source["scale"] for page in plan["pages"])):
+        raise ValueError(f"Default layout differs from the atlas catalog for {slug}")
+    return plan

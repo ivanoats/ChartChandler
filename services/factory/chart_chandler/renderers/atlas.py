@@ -9,13 +9,14 @@ from pathlib import Path
 import shapely
 from shapely.geometry import LineString, Polygon, box
 
-from ..contracts import ROOT
+from ..contracts import ROOT, require_web_workspace
+from ..data.catalog import FRAMES
 from .print.editions import EDITIONS, FONT_DIR as FONT_DIR, font_names, local_font
 from .typefaces import FONT_SET, font_bytes, typeface
 from .print.vector import Font, Sheets, pdf_versions
 
-PORTRAIT = (342, 468)
-LANDSCAPE = (540, 342)
+PORTRAIT = tuple(FRAMES["series"]["frame_pt"])
+LANDSCAPE = tuple(FRAMES["overview"]["frame_pt"])
 LABEL_SIZE = 11
 TEMPLATE = ROOT / "apps/map-export/atlas.html"
 ORDER = ("woodland", "contour", "water", "stream", "road", "route")
@@ -621,6 +622,8 @@ class Paper:
 
 def render_atlas(spec, atlas, output: Path, *, repair=None):
     """Render every sheet from the approved atlas, varying label placement only."""
+    if spec.get("medium") == "web":
+        require_web_workspace()
     family = atlas.get("family")
     if family not in (None, "overview", "series"):
         raise ValueError("Unknown atlas layout")

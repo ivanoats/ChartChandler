@@ -3,11 +3,11 @@ import json
 
 from ..contracts import ROOT
 from ..data.atlas import PLANNED_CATALOG, inventory, read
+from ..data.catalog import FRAMES, PROJECTED_CRS, SCALES
 from . import atlas
-from .atlas import SCALES
 
 # A portrait series may fit on one sheet. A landscape overview must.
-_FRAMES = {"series": ((342, 468), 6), "overview": ((540, 342), 1)}
+_FRAMES = {name: (tuple(item["frame_pt"]), item["max_pages"]) for name, item in FRAMES.items()}
 
 
 def _rectangle(bbox, project):
@@ -46,6 +46,8 @@ def _targets(geography, project):
     collection = json.loads(read(slug, ROOT))
     _, extent = inventory(collection)
     crs, features = project(collection, extent)
+    if crs != PROJECTED_CRS:
+        raise ValueError("Source projection differs from the atlas catalog")
     route, = [f["coordinates"] for f in features if f["kind"] == "route"]
     stops = {f["id"]: f["coordinates"] for f in features if f["kind"] == "stop"}
     return crs, extent, route, stops

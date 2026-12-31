@@ -1,0 +1,96 @@
+"""Compare the raw production catalog to the independent A6 controls, including the actual fixture bytes."""
+from hashlib import sha256
+import json
+from unittest import TestCase
+
+from chart_chandler.contracts import ROOT, canonical, digest
+from chart_chandler.evaluate import atlas, pipelines, planned, registry
+
+
+# Editorial terms of the six registered trials, frozen before the catalog migration.
+_TRIAL_TERMS = {
+    "copper-vale-crossings": (2, 0, "Walking group",
+                              "Trace the trail past Pine Flats and identify where streams cross it.",
+                              "Use two detailed sheets to separate trails from streams."),
+    "copper-vale-woodland": (1, 0, "Habitat class",
+                             "Compare the woodland edge at Mill Gate and Copper Ford.",
+                             "Show both woodland edges on a single landscape sheet."),
+    "copper-vale-reproduction": (None, 3000, "Readers of a photocopied guide",
+                                 "Find Rail Cut on both sheets and continue east to North Bluff without color.",
+                                 "Cover at least 3 km per sheet and repeat Rail Cut at the join."),
+    "juniper-wash-crossings": (None, 0, "Trail survey group",
+                               "Track the stream crossings from Willow Draw to Juniper Pass across all sheets.",
+                               "Fit the whole route on two facing survey pages."),
+    "juniper-wash-woodland": (None, 0, "Field sketching group",
+                              "Compare the proximity of woodland to Split Rock, Sage Hollow and Dry Gulch.",
+                              "Use three sheets for close comparisons across the valley."),
+    "juniper-wash-reproduction": (2, 0, "Readers of a monochrome handout",
+                                  "Distinguish Raven Ridge and Rim Spur and follow the trail to Sage Hollow without color.",
+                                  "Keep the whole route on one landscape handout in grayscale."),
+}
+
+
+def controls():
+    sources = {
+        slug: dict(group=row.group, file=f"{slug}.geojson", sha256=row.sha256, title=slug.replace("-", " ").title(),
+                   scale=row.scale, sheets=row.sheets)
+        for slug, row in atlas.SOURCES.items()
+    }
+    profiles = {}
+    treatment = dict(composition="folio", pipeline="press", symbols="diamond", inks="alternative")
+    for key, (title, purpose, _) in registry._PROFILES.items():
+        standard = registry._palette(key)
+        profiles[key] = dict(title=title, purpose=purpose, palette=standard, palette_sha256=digest(standard),
+                             alternative=pipelines.palette(treatment, key))
+    trials = {}
+    for case, (_, scale, pages, profile) in atlas.TRIALS.items():
+        sheet, min_width_m, audience, purpose, reason = _TRIAL_TERMS[case]
+        trials[case] = dict(source=case.rsplit("-", 1)[0], task=profiles[profile]["purpose"], sheet=sheet,
+                            audience=audience, purpose=purpose, pages=pages, min_width_m=min_width_m,
+                            scale=scale, reason=reason)
+    frames = {key: dict(frame_pt=size, max_pages=1 if key == "overview" else 6) for key, size in planned.FRAMES.items()}
+    return dict(version="atlas-catalog-1", crs=atlas.CRS, projected_crs=atlas.PROJECTED_CRS,
+                scales=list(registry.SCALES), render_scales=list(planned.RENDER_SCALES), frames=frames,
+                sources=sources, profiles=profiles, trials=trials)
+
+
+class AtlasCatalog(TestCase):
+    def test_production_matches_independent_controls(self):
+        actual = json.loads((ROOT / "spec/atlas-catalog.json").read_bytes())
+        self.compare_fields("atlas-catalog", controls(), actual)
+
+    def compare_fields(self, path, expected, actual):
+        if isinstance(expected, dict) and isinstance(actual, dict):
+            for field in sorted(expected.keys() | actual.keys()):
+                child = f"{path}.{field}"
+                with self.subTest(path=child):
+                    self.assertIn(field, actual, f"{child} missing from catalog")
+                    self.assertIn(field, expected, f"{child} has no A6 control")
+                    self.compare_fields(child, expected[field], actual[field])
+        else:
+            # Canonical comparison distinguishes 1 from true and 20000 from 20000.0.
+            self.assertEqual(canonical(expected), canonical(actual), path)
+
+    def test_pins_match_original_fixtures(self):
+        for uri, pin in atlas.PINS.items():
+            with self.subTest(uri=uri):
+                self.assertEqual(sha256((ROOT / uri).read_bytes()).hexdigest(), pin)
+
+    def test_legacy_mapspec_digests_match_before_migration(self):
+        # Frozen digest of 26 sorted MapSpec hashes captured at 2cdf4a6.
+        # Exercise producers as black boxes, never as providers of expectations.
+        from chart_chandler.data.atlas import draft
+        from chart_chandler.design.briefs import draft as trial
+        from chart_chandler.intake import propose
+        from chart_chandler.intake.bridge import drafts
+
+        workshop = json.loads((ROOT / "examples/intake/workshop.json").read_bytes())
+        specimens = drafts(propose(workshop), version="0.1")
+        for medium in ("print", "web"):
+            for slug in ("copper-vale", "juniper-wash"):
+                for profile in ("atlas-survey-v1", "atlas-ink-v1", "atlas-heath-v1"):
+                    specimens.append(draft(slug, medium, profile))
+                for task in ("crossings", "woodland", "reproduction"):
+                    specimens.append(trial(f"{slug}-{task}", medium))
+        self.assertEqual(digest(sorted(map(digest, specimens))),
+                         "04c65a15672284f7d1c0705789401e79ae5ddea1499b9d1d4ac376563955f474")

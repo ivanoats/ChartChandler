@@ -42,6 +42,7 @@ def main():
     proposal.add_argument("file", type=Path, help="Requirements JSON or - for standard input")
     proposal.add_argument("--html", type=Path, help="Create a new standalone HTML review")
     convert = commands.add_parser("proposal-drafts", help="Write one reviewable MapSpec per requested medium")
+    convert.add_argument("--mapspec-version", choices=("0.1", "0.2"), default="0.2")
     convert.add_argument("file", type=Path, help="Unchanged proposal JSON or - for standard input")
     convert.add_argument("--output", type=Path, required=True, help="New local directory for the drafts")
     task = commands.add_parser("brief-draft", help="Print a registered synthetic reader task without approving it")
@@ -178,7 +179,7 @@ def main():
             if cmd == "proposal-drafts":
                 from .contracts import canonical, digest
                 from .intake.bridge import drafts
-                specs = drafts(document)
+                specs = drafts(document, version=args.mapspec_version)
                 args.output.mkdir()
                 written = []
                 for spec in specs:

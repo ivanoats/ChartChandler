@@ -209,14 +209,14 @@ def _result(receipt):
                 receipt_sha256=digest(receipt), receipt=receipt)
 
 
-def status(factory, job):
+def _review_status(factory, job):
     """Revalidate stored decisions before returning them, even after a successful commit."""
     with factory.jobs.snapshot() as db:
         receipt = _saved(db, job)
         if not receipt:
             current = verified(factory, job, db)
             return dict(state="AWAITING_REVIEW", job=job, binding=current["binding"],
-                        revision=_lineage(factory, db, current))
+                        revision=_lineage(factory, db, current)), current["spec"]["version"]
         current, other, revision = _open(factory, db, job, receipt["form"])
         result = _result(_replay(receipt, current, other, revision))
         if receipt["review"]["decision"] == "repair":
@@ -225,17 +225,21 @@ def status(factory, job):
                 _require(link["request"] == receipt["form"]["revision"]
                          and link["receipt_sha256"] == result["receipt_sha256"], "Revision request changed")
             result["successor"] = link
-        return result
+        return result, current["spec"]["version"]
+
+
+def status(factory, job):
+    return _review_status(factory, job)[0]
 
 
 def revise(factory, job, proposal, *, receipt_sha256, response):
     """Register a changed sibling draft. Never interpret review text as worker instructions."""
-    reviewed = status(factory, job)
+    reviewed, version = _review_status(factory, job)
     _require(reviewed["state"] == "REVISION_REQUESTED" and reviewed["receipt_sha256"] == receipt_sha256,
              "Expected the current revision request and receipt hash")
     _require(isinstance(response, str) and response.strip() and len(response) <= 1024, "Explain the changes")
     form = reviewed["receipt"]["form"]
-    matches = [spec for spec in drafts(proposal) if spec["medium"] == form["binding"]["medium"]]
+    matches = [spec for spec in drafts(proposal, version=version) if spec["medium"] == form["binding"]["medium"]]
     _require(len(matches) == 1, "Revision must preserve the requested medium")
     spec = matches[0]
     _require(digest(spec) != form["binding"]["spec_sha256"], "Revision requires a changed draft")

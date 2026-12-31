@@ -5,6 +5,8 @@ from hashlib import sha256
 from html import escape
 import json
 
+from .intake.bridge import reviewed_binding
+
 
 _PROMPTS = {
     "geographic_integrity": ("Geographic integrity", "Trace the route across sheet edges. Do stops, crossings and scale agree with the source?"),
@@ -215,7 +217,7 @@ def _note(name, title, prompt):
 def html(form, spec, qa, can_approve: bool, *, revision=None) -> str:
     """Display the frozen proposal export and preserve its exact review bindings."""
     binding = form["binding"]
-    count = json.loads(spec["restrictions"][-1])["page_count"]
+    count = reviewed_binding(spec)["page_count"]
     policy = b64encode(sha256(_SCRIPT.encode()).digest()).decode()
     checks = "".join(
         f'<dt>{escape(c["id"])} · {escape(c["verdict"])}</dt><dd>{escape(str(c["observed"]))}</dd>'

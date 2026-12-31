@@ -9,7 +9,8 @@ from math import dist
 from ..contracts import ROOT, digest
 from ..data import LICENSE
 from ..data.atlas import PROFILES, draft, read
-from .atlas import OVERLAP, SCALES, layout
+from ..data.catalog import FRAMES, SCALES, TREATMENTS, TRIALS
+from .atlas import OVERLAP, standard_layout
 from .color import delta_e00
 
 LEGACY_EXPLORATION = "atlas-exploration-1"
@@ -17,24 +18,17 @@ EXPLORATION = "atlas-exploration-2"
 
 _SURVEY = "atlas-survey-v1"
 _INK = "atlas-ink-v1"
-_HEATH = "atlas-heath-v1"
-# Changes to the pinned renderer palettes require a new registry revision.
-_TREATMENTS = {
-    _SURVEY: ("Field survey", "crossings", "7ef3ea52201a49a69e0dbf4ba1f347e2b3881c558f7c8f976b3b1ae28b9d5cb8"),
-    _INK: ("Ink", "reproduction", "694eea3d636ba84fbe6ccb5042a14e86e8631f9c85e24c121bd7224313593e32"),
-    _HEATH: ("Heath", "woodland", "9aba55e49f1197dde42facc0cd676fe8b8df00c29be8ffcf505fb3b6d164ae16"),
-}
 
 
 def profiles():
     """Return detached, content-addressed entries. Web label units scale with the SVG."""
     records = []
-    for key, (title, purpose, expected) in _TREATMENTS.items():
+    for key, item in TREATMENTS.items():
         palette = PROFILES[key].copy()
-        if digest(palette) != expected:
+        if digest(palette) != item["palette_sha256"]:
             raise ValueError(f"Unregistered palette revision for {key}")
         entry = dict(
-            profile_id=key, revision=1, title=title, purpose=purpose, palette=palette,
+            profile_id=key, revision=1, title=item["title"], purpose=item["purpose"], palette=palette,
             media=["print", "web"], scales=list(SCALES), grayscale=key == _INK,
             roles=dict(route="focus", stop="reference", road="context", stream="context",
                        water="context", contour="context", woodland="context"),
@@ -43,7 +37,7 @@ def profiles():
             symbols=dict(route="cased-line", stop="circle", road="double-line", stream="line",
                          water="fill", contour="line", woodland="fill"),
             typography=dict(family="Arial", print_pt=11, web_svg_units=11),
-            layout=dict(print="spread", web="viewport", overlap=OVERLAP, frame_pt=[342, 468]),
+            layout=dict(print="spread", web="viewport", overlap=OVERLAP, frame_pt=FRAMES["series"]["frame_pt"].copy()),
             license=LICENSE, permitted_use="local-synthetic-test",
         )
         records.append(dict(entry, sha256=digest(entry)))
@@ -52,25 +46,11 @@ def profiles():
 
 def briefs():
     """Three focused sheets and three complete series. Keep every sheet in the deliverable."""
-    tasks = [
-        ("copper-vale", "crossings", 2, "Walking group",
-         "Trace the trail past Pine Flats and identify where streams cross it."),
-        ("copper-vale", "woodland", 1, "Habitat class",
-         "Compare the woodland edge at Mill Gate and Copper Ford."),
-        ("copper-vale", "reproduction", None, "Readers of a photocopied guide",
-         "Find Rail Cut on both sheets and continue east to North Bluff without color."),
-        ("juniper-wash", "crossings", None, "Trail survey group",
-         "Track the stream crossings from Willow Draw to Juniper Pass across all sheets."),
-        ("juniper-wash", "woodland", None, "Field sketching group",
-         "Compare the proximity of woodland to Split Rock, Sage Hollow and Dry Gulch."),
-        ("juniper-wash", "reproduction", 2, "Readers of a monochrome handout",
-         "Distinguish Raven Ridge and Rim Spur and follow the trail to Sage Hollow without color."),
-    ]
-    return [dict(id=f"{source}-{task}", source=source, task=task, audience=audience, purpose=purpose,
-                 view="series" if sheet is None else "sheet", sheet=sheet,
-                 baseline=_INK if task == "reproduction" else _SURVEY,
-                 constraint="grayscale" if task == "reproduction" else "color")
-            for source, task, sheet, audience, purpose in tasks]
+    return [dict(id=key, source=t["source"], task=t["task"], audience=t["audience"], purpose=t["purpose"],
+                 view="series" if t["sheet"] is None else "sheet", sheet=t["sheet"],
+                 baseline=_INK if t["task"] == "reproduction" else _SURVEY,
+                 constraint="grayscale" if t["task"] == "reproduction" else "color")
+            for key, t in TRIALS.items()]
 
 
 def _lab(color):
@@ -138,12 +118,13 @@ def explore(brief, *, seed=0, limit=3, series_profile=None, version=EXPLORATION)
         raise ValueError("Expected a limit of 1–3 and a nonnegative 31-bit seed")
     if not isinstance(brief, dict) or not any(digest(brief) == digest(b) for b in briefs()):
         raise ValueError("Unregistered synthetic reading task")
-    if series_profile is not None and series_profile not in _TREATMENTS:
+    if series_profile is not None and series_profile not in TREATMENTS:
         raise ValueError("Unknown series treatment")
     records = profiles()
     source = brief["source"]
     scope = draft(source, "print")
-    atlas = layout(json.loads(read(source, ROOT)), scope["geography"]["extent"])
+    atlas = standard_layout(json.loads(read(source, ROOT)), scope["geography"]["extent"],
+                            scope["sources"][0]["uri"])
     pages = atlas["pages"]
     if brief["sheet"] is not None and not 1 <= brief["sheet"] <= len(pages):
         raise ValueError("Reading task is outside the atlas")

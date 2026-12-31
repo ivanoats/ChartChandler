@@ -2,6 +2,7 @@
 from copy import deepcopy
 
 from ..contracts import digest, validate, validator
+from ..data.catalog import PROJECTED_CRS, RENDER_SCALES, SCALES
 from ..data.atlas import PLANNED_CATALOG, PILOT_CATALOG, PRACTICE_CATALOG
 from ..design.feasibility import enumerate_layouts
 from ..design.registry import profiles
@@ -102,7 +103,7 @@ def _changes(layout, answers):
         changes["layout"] = layout["family"]
     if layout["page_count"] > answers["page_budget"]:
         changes["page_budget"] = layout["page_count"]
-    if layout["scale"] > answers.get("max_denominator", 50000):
+    if layout["scale"] > answers.get("max_denominator", SCALES[-1]):
         changes["max_denominator"] = layout["scale"]
     if _width(layout) < answers.get("min_width_m", 0):
         changes["min_width_m"] = _width(layout)
@@ -183,7 +184,7 @@ def _design(answers, fit, layout):
          "Use Heath to distinguish woodland from open ground." if "woodland" in needs else
          "Use Field survey for strong contrast between linear features and the light ground."),
     ]
-    if layout["scale"] == 50000 or fit["crs"] != "EPSG:32626":
+    if layout["scale"] not in RENDER_SCALES or fit["crs"] != PROJECTED_CRS:
         reasons.append("This scale or projection falls outside the current atlas worker profile. "
                        "It needs separate implementation and verification.")
     if layout["page_count"] > 1:

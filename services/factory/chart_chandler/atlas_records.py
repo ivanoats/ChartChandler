@@ -2,6 +2,8 @@
 from hashlib import sha256
 import json
 
+from .intake.bridge import reviewed_binding
+
 from .contracts import canonical, digest, validate
 from .data import LICENSE
 from .design.planned import plan_for
@@ -147,7 +149,7 @@ def _system_fonts(medium, edition=None):
 
 def _answers(spec):
     from .data.atlas import is_planned
-    return json.loads(spec["restrictions"][-1])["answers"] if is_planned(spec) else {}
+    return reviewed_binding(spec)["answers"] if is_planned(spec) else {}
 
 
 def adapter(spec):

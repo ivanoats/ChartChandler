@@ -33,6 +33,32 @@ def fixture():
 
 
 class PlannedControls(unittest.TestCase):
+    def test_dedicated_binding_preserves_reviewed_terms_and_rejects_ambiguity(self):
+        from chart_chandler.intake import propose
+        from chart_chandler.intake.bridge import drafts
+
+        proposal = propose(json.loads((ROOT / "examples/intake/workshop.json").read_bytes()))
+        old = drafts(proposal, version="0.1")
+        revised = drafts(proposal, version="0.2")
+        for legacy, current in zip(old, revised, strict=True):
+            with self.subTest(medium=current["medium"]):
+                request = planned.binding(current)
+                self.assertEqual(digest(request), "71e76fb997d868e092922f3bbc79f338057850e4953b25b9eb8e3a88363c4089")
+                self.assertEqual(request, planned.binding(legacy))
+                self.assertEqual(current["restrictions"], legacy["restrictions"][:-1])
+                self.assertNotEqual(digest(current), digest(legacy))
+                for forged in (
+                    legacy | dict(reviewed_proposal=request),
+                    current | dict(version="0.1"),
+                    current | dict(restrictions=legacy["restrictions"]),
+                    current | dict(restrictions=current["restrictions"][:-1]),
+                    current | dict(reviewed_proposal=None),
+                    current | dict(reviewed_proposal=request | dict(label_pt=11)),
+                    current | dict(reviewed_proposal=request | dict(answers_sha256="a"*64)),
+                ):
+                    with self.assertRaises(ValueError):
+                        planned.binding(forged)
+
     def test_request_constraints_survive_even_if_the_candidate_is_rehashed(self):
         spec, candidate, original = fixture()
         result = pending_report(spec, candidate, original, created_at=STAMP)
@@ -49,6 +75,35 @@ class PlannedControls(unittest.TestCase):
         spec["style"]["palette"]["woodland"] = "#FFFFFF"
         with self.assertRaisesRegex(ValueError, "treatment"):
             planned.binding(spec)
+
+    def test_dense_mobile_hatching_corrects_only_verified_viewport_rounding(self):
+        from shapely.geometry import box
+
+        spec, _, _ = fixture()
+        control = dict(request=planned.binding(spec), frame=(0, 0, 342, 468), phase=0,
+                       objects={"wood": ("woodland", box(0, 0, 342, 342))})
+        # Independent analytic cuts through a square. Height rounds down on mobile.
+        scale = .999982
+        pad = 171 * (1 - scale)
+        cuts = []
+        for v in range(8, 684, 8):
+            start, end = max(0, v - 342), min(342, v)
+            cuts.append([(pad + start * scale, end * scale), (pad + end * scale, start * scale)])
+        sheet = dict(buttons=[], labels=[], hatched_key=True, frame=(0, 0, 342, 468*scale),
+                     viewportLinear=(scale, 0, 0, scale), hatches=cuts,
+                     hatchInk=[("rgb(85, 85, 85)", .35)] * len(cuts))
+        colors = spec["style"]["palette"]
+        planned.treatment(sheet, control, colors)
+        for patch in (
+            dict(viewportLinear=(1, 0, 0, 1)),
+            dict(frame=(0, 0, 342, 467)),
+            dict(hatches=cuts[1:]),
+            dict(hatches=[cuts[1], *cuts[1:]]),
+            # Each shortened end is within the pointwise tolerance. The aggregate is not.
+            dict(hatches=[(a, (x - .008, y + .008)) for a, (x, y) in cuts]),
+        ):
+            with self.subTest(fields=list(patch)), self.assertRaisesRegex(ValueError, "woodland"):
+                planned.treatment(sheet | patch, control, colors)
 
     def test_rank_is_independent_of_claimed_fit(self):
         route = LineString([(0, 0), (5500, 100)])

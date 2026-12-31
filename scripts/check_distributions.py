@@ -42,9 +42,10 @@ def build(folder, project, license_id):
                 for version in ("v0.3", "v0.4"):
                     assert f"chart_chandler/resources/spec/{version}/run-manifest.schema.json" in names
                 assert not any("fixtures/oracles/s13" in name for name in names)
-                schema = json.loads((ROOT / "spec/intake/requirements.schema.json").read_bytes())
-                sources = schema["properties"]["geography"]["oneOf"][0]["properties"]["source"]["enum"]
-                assert all(f"chart_chandler/resources/fixtures/{slug}.geojson" in names for slug in sources)
+                assert "chart_chandler/resources/spec/v0.2/mapspec.overlay.json" in names
+                catalog = json.loads((ROOT / "spec/atlas-catalog.json").read_bytes())
+                assert all("chart_chandler/resources/fixtures/" + source["file"] in names
+                           for source in catalog["sources"].values())
                 assert not any("qgis_renderer/" in name or "adapters/" in name or
                                name.endswith(("/native.py", "/guide_native.py", "/guide_plates.py"))
                                for name in names)
@@ -66,6 +67,19 @@ def isolated_core(portable):
         assert find_spec(package) is None, package
     assert ROOT != WORKSPACE == Path.cwd()
     factory = Factory(WORKSPACE / "runs")
+    from chart_chandler.intake import propose
+    from chart_chandler.intake.bridge import drafts
+    proposal = propose(json.loads((ROOT / "examples/intake/workshop.json").read_bytes()))
+    _, web = drafts(proposal, version="0.2")
+    web_entry = factory.store.create(web)
+    grant = factory.authority.approve(web_entry["id"], web_entry["spec_sha256"], "TEST DOUBLE")
+    try:
+        factory.enqueue(grant["id"])
+    except ValueError as error:
+        assert "source checkout" in str(error), error
+    else:
+        raise AssertionError("Installed worker accepted a browser-dependent job")
+    assert factory.jobs.recent() == []
     entry = factory.store.create(draft("juniper-wash", "print"))
     if portable:
         assert factory.store.get(entry["id"])["spec"] == entry["spec"]

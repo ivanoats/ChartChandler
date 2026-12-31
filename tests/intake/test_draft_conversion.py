@@ -41,6 +41,7 @@ class ConversionTests(TestCase):
         for row in result["drafts"]:
             file = Path(row["file"])
             draft = json.loads(file.read_bytes())
+            self.assertEqual(draft["version"], "0.2")
             self.assertEqual(row["spec_sha256"], digest(draft))
             entry = self.invoke("draft", file)
             self.assertEqual(entry["state"], "NEEDS_APPROVAL")

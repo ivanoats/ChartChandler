@@ -14,6 +14,13 @@ def without(record, key):
 
 
 class ContextRegistryTests(unittest.TestCase):
+    def test_registered_entries_keep_their_historical_order_and_content(self):
+        # Captured at 2cdf4a6, before moving the registrations to the shared catalog.
+        self.assertEqual(digest(registry.profiles()),
+                         "f73f624b00cd577cfa3277e3ba257e04a4bdc409066dab551dbeab72669fc31f")
+        self.assertEqual(digest(registry.briefs()),
+                         "62aaacf622f30d8ce3cf1b73cb0eebdb256ef65bff33331d0b99261083d16284")
+
     def test_profiles_are_detached_and_bound_to_the_existing_renderer(self):
         profiles = registry.profiles()
         self.assertEqual({p["profile_id"] for p in profiles}, set(PROFILES))

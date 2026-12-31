@@ -6,13 +6,15 @@ from pathlib import Path
 from importlib.metadata import version
 
 from .approval import Approvals, RENDER_CONTRACT
-from .contracts import ROOT, digest, save, validate
+from . import contracts
+from .contracts import ROOT, digest, require_web_workspace, save, validate
 from .data import snapshot
 from .data.atlas import PROFILES as ATLAS_PROFILES, has_atlas_records, is_planned, is_trial
 from .data.guide import GUIDES
 from .design import plan
-from .design.atlas import layout
-from .runner import AGENT_VERSION, PENDING_VERSION, PLANNED_VERSION, Runner, wait_process
+from .design.atlas import standard_layout
+from .runner import AGENT_VERSION, PENDING_VERSION, PLANNED_VERSION, TERMINAL, Runner, _checked, wait_process
+from .runner.policies import EVIDENCE, for_version
 from . import agent_records, pending as benchmark
 from .store import DraftStore
 
@@ -42,7 +44,7 @@ def _atlas_plan(spec, raw, sources):
     if has_atlas_records(spec):
         from .design.planned import plan_for
         return plan_for(spec, json.loads(raw))
-    return layout(json.loads(raw), sources["extent"])
+    return standard_layout(json.loads(raw), sources["extent"], spec["sources"][0]["uri"])
 
 
 def design(spec, inputs, output):
@@ -57,6 +59,7 @@ def design(spec, inputs, output):
 
 
 def web_bundle(spec, raw, output):
+    require_web_workspace()
     dist = ROOT / "apps/map-export/dist"
     if not (dist / "index.html").is_file() or dist.is_symlink():
         raise ValueError("Build the static web adapter with pnpm build first")
@@ -191,38 +194,48 @@ class Factory:
             raise ValueError("Agents only work on synthetic planned print maps without the stream experiments")
         return self.authority.approve_agents(record, identity, critic=critic, repair=repair)
 
+    def _enqueue(self, spec, record, version):
+        if spec["medium"] == "web":
+            require_web_workspace()
+        return self.jobs.enqueue(spec, record, version=version)
+
     def enqueue(self, approval_id, *, pending=False):
         record = self.authority.load(approval_id)
         if "agents" in record:
             draft = self.store.get(record["approval"]["draft_id"])
             if pending or not draft or not self.authority.verify_agents(draft["spec"], record):
                 raise ValueError("Approval no longer valid")
-            return self.jobs.enqueue(draft["spec"], record, version=AGENT_VERSION)
+            return self._enqueue(draft["spec"], record, AGENT_VERSION)
         draft = self.store.get(record["draft_id"])
         if not draft or not self.authority.verify(draft["spec"], record):
             raise ValueError("Approval no longer valid")
         if is_planned(draft["spec"]):
             if pending:
                 raise ValueError("Planned maps use the proposal worker")
-            return self.jobs.enqueue(draft["spec"], record, version=PLANNED_VERSION)
+            return self._enqueue(draft["spec"], record, PLANNED_VERSION)
         if is_trial(draft["spec"]) and not pending:
             raise ValueError("Registered reading tasks require pending execution")
         if pending:
             if not benchmark.eligible(draft["spec"], record):
                 raise ValueError("Pending execution is restricted to the isolated synthetic benchmarks")
-            return self.jobs.enqueue(draft["spec"], record, version=PENDING_VERSION)
-        return self.jobs.enqueue(draft["spec"], record, version=RENDER_CONTRACT)
+            return self._enqueue(draft["spec"], record, PENDING_VERSION)
+        return self._enqueue(draft["spec"], record, RENDER_CONTRACT)
 
     def work(self, job_id, team=None):
         """Run a job. Only a job approved for agents takes a team, and it cannot run without one."""
         version_id = self.jobs.version(job_id)
+        if version_id != RENDER_CONTRACT and version_id not in EVIDENCE:
+            raise ValueError("Incompatible worker version. Preserve the job and obtain a fresh approval.")
+        policy = for_version(version_id)
+        if policy.agents != (team is not None):
+            raise ValueError("This job needs its saved answers" if policy.agents else "This job does not use agents")
+        if contracts.INSTALLED and self.jobs.status(job_id)["state"] not in TERMINAL:
+            # A job queued from a checkout must remain resumable there. Do not claim it here.
+            path = _checked(_checked(self.jobs.runs / job_id) / "spec.json")
+            if json.loads(path.read_bytes())["medium"] == "web":
+                require_web_workspace()
         pending = version_id == PENDING_VERSION
         planned = version_id == PLANNED_VERSION
-        agents = version_id == AGENT_VERSION
-        if agents != (team is not None):
-            raise ValueError("This job needs its saved answers" if agents else "This job does not use agents")
-        if not (pending or planned or agents or version_id == RENDER_CONTRACT):
-            raise ValueError("Incompatible worker version. Preserve the job and obtain a fresh approval.")
         decision = {}
 
         def verify_agents(spec, record):
@@ -246,14 +259,14 @@ class Factory:
             decision["hash"] = digest(record)
             return True
 
-        if agents:
+        if policy.agents:
             callbacks, inspect = benchmark.adapters(job_id, decision, stages(decision))
 
             def verify_attempt(spec, inputs, *, history):
                 return inspect(spec, inputs) and agent_records.check(spec, decision["grant"], inputs, history)
             return self.jobs.run(job_id, callbacks | team.stages(decision, self.jobs.runs / job_id), verify=verify_agents,
                                  version=version_id, repair=agent_records.repair, verify_evidence=verify_attempt)
-        if pending or planned:
+        if policy.recording:
             callbacks, verify_evidence = benchmark.adapters(job_id, decision, stages(decision))
             return self.jobs.run(job_id, callbacks, verify=verify, version=version_id,
                                  repair=repair_labels if planned else None,

@@ -4,23 +4,57 @@ Derive the optimum from the request and the independently projected source,
 never the planner, selected scale, or reported page count.
 """
 import json
+import math
 import re
 
 from chart_chandler.contracts import canonical, digest, validate
-from .atlas import PILOT_PINS, PRACTICE_PINS, PINS, registered, require
+from .atlas import PILOT_PINS, PRACTICE_PINS, PINS, SOURCES, registered, require
 from .pipelines import palette
 
 FRAMES = {"overview": [540, 342], "series": [342, 468]}
+RENDER_SCALES = (20000, 25000, 30000, 40000)
+
+
+def _restrictions(request, medium):
+    """Reader-facing terms fixed for MapSpec 0.2, independent of the draft builder."""
+    answers = request["answers"]
+    terms = ["Synthetic test data only. No navigation or publication."]
+    if answers.get("stream_review"):
+        terms.append("Stream review may adjust labels and leaders, open stop centers in map and key, "
+                     "and bring streams to the foreground with an optional pale edge. "
+                     "Preserve all features, anchors, type and scale.")
+    else:
+        terms.append("Only label placement may change during repair.")
+    if answers.get("paired_insets"):
+        terms.append("Keep the north-up Mill Gate detail at 2x centered and Pine Flats at 8x south. "
+                     "Allow one more measured approach on sheet 2, with its own north-up frame, scale and square locator. "
+                     "Fit both details in the header. Preserve main map geography, stop labels and scale.")
+    elif answers.get("crossing_insets"):
+        terms.append("Allow one north-up crossing detail per header, a violet locator and revised header type. "
+                     "Enlarge trail, stream and stop geometry 2, 4, 5, 8, 10 or 16 times, centered or framed north or south. "
+                     "Keep the main map unchanged.")
+    units = "pt" if medium == "print" else "SVG units"
+    terms.append(f'Keep the {request["family"]} layout at a reference scale of 1:{request["scale"]:,}. '
+                 f'Use {request["page_count"]} of {answers["page_budget"]} available sheets. '
+                 f'Preserve every stop and set each stop label at {request["label_pt"]} {units}.')
+    return terms
 
 
 def binding(spec):
-    raw = spec["restrictions"][-1]
-    request = json.loads(raw)
-    require(isinstance(request, dict) and raw == canonical(request).decode() and request.get("version") == "planned-1"
+    if spec["version"] == "0.1":
+        require("reviewed_proposal" not in spec and spec["restrictions"], "Invalid legacy binding")
+        raw = spec["restrictions"][-1]
+        request = json.loads(raw)
+        require(raw == canonical(request).decode(), "Noncanonical legacy binding")
+    else:
+        require(spec["version"] == "0.2", "Unsupported proposal version")
+        request = spec.get("reviewed_proposal")
+    require(isinstance(request, dict) and request.get("version") == "planned-1"
             and set(request) == {"version", "answers", "answers_sha256", "proposal_sha256", "family",
                                   "scale", "page_count", "frame_pt", "label_pt", "hatch"}
+            and isinstance(request["proposal_sha256"], str)
             and re.fullmatch(r"[0-9a-f]{64}", request["proposal_sha256"]), "Invalid proposal binding")
-    answers = validate("intake/requirements", request["answers"])
+    answers = validate("intake/requirements", request["answers"], source_slugs=tuple(SOURCES))
     from .print_stages import check_request
     check_request(answers)
     key = digest(answers)
@@ -58,7 +92,7 @@ def binding(spec):
     require(type(request["page_count"]) is int and 1 <= request["page_count"] <= answers["page_budget"]
             and (family == "series" or request["page_count"] == 1)
             and answers.get("layout", "auto") in ("auto", family)
-            and request["scale"] in {20000, 25000, 30000, 40000}
+            and request["scale"] in RENDER_SCALES
             and request["scale"] <= answers.get("max_denominator", 50000)
             and FRAMES[family][0] * 254 * request["scale"] / 720000 >= answers.get("min_width_m", 0),
             "Proposed layout outside sheet, scale or width constraints")
@@ -73,6 +107,8 @@ def binding(spec):
         require(spec["print"] is None and spec["web"]["keyboard_access"] is True and
                 set(spec["web"]["interaction"]) == {"pan", "zoom", "legend", "feature_details"},
                 "Incorrect interactive specification")
+    if spec["version"] == "0.2":
+        require(spec["restrictions"] == _restrictions(request, medium), "Wrong or ambiguous proposal restrictions")
     return request
 
 
@@ -83,7 +119,7 @@ def expected_layout(request, route):
     for family, (w, h) in FRAMES.items():
         if answers.get("layout", "auto") not in ("auto", family):
             continue
-        for scale in (20000, 25000, 30000, 40000):
+        for scale in RENDER_SCALES:
             # 25.4 mm per 72 pt. Interior margins leave 84% and each
             # successive frame contributes another 80% of its width.
             width, height = (size * 254 * scale / 720000 for size in (w, h))
@@ -135,6 +171,18 @@ def treatment(sheet, control, palette):
               for part in get_parts(g.intersection(cuts)) if part.length]
     length = sum(part.length for part in wanted)
     lines = MultiLineString(segments)
-    require(abs(lines.length - length) <= .25 and (not length or
+    measured = lines.length
+    if web:
+        # CSS rounds viewport height to fractional pixels. SVG fits uniformly
+        # against the shorter axis. Even a 0.009 pt difference can accumulate
+        # over hundreds of cuts. Correct total length only after confirming the
+        # root transform independently; keep the original pointwise test below.
+        fit = min(1, sheet["frame"][3] / h)
+        require(math.dist(sheet["frame"], control["frame"]) <= .05
+                and math.dist(sheet["viewportLinear"], (fit, 0, 0, fit)) <= 1e-6,
+                "Distorted woodland hatch viewport")
+        require(len(segments) == len(wanted), "Wrong number of woodland hatch cuts")
+        measured /= fit
+    require(abs(measured - length) <= .25 and (not length or
             GeometryCollection(wanted).hausdorff_distance(lines) < .025),
             "Wrong or missing woodland hatching")

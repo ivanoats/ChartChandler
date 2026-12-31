@@ -5,6 +5,8 @@ import math
 
 from shapely import Polygon, clip_by_rect, get_parts
 
+from ..data.catalog import FRAMES, SCALES
+
 
 # WGS84 ellipsoid, Krüger series in the third flattening through n^4.
 _F = 1 / 298.257223563
@@ -60,12 +62,12 @@ def project(collection, extent):
 
 def sheets(route, stops, *, frame_in, scales, max_pages):
     """Search centred 80%-pitch windows by increasing scale denominator and count."""
-    if type(max_pages) is not int or not 1 <= max_pages <= 6:
+    if type(max_pages) is not int or not 1 <= max_pages <= FRAMES["series"]["max_pages"]:
         raise ValueError("Invalid page budget")
     if len(frame_in) != 2 or not all(0 < x < math.inf for x in frame_in):
         raise ValueError("Invalid survey frame")
     scales = sorted(scales)
-    if any(type(s) is not int or s not in (20000, 25000, 30000, 40000, 50000) for s in scales):
+    if any(type(s) is not int or s not in SCALES for s in scales):
         raise ValueError("Unsupported survey scale")
     xs, ys = zip(*route, strict=True)
     mid_x, mid_y = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2

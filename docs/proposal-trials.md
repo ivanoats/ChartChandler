@@ -25,6 +25,8 @@ chart-chandler proposal-drafts "$out/proposal.json" --output "$out/drafts"
 chart-chandler draft "$out/drafts/print.mapspec.json"
 ```
 
+Studio and the CLI generate [MapSpec 0.2](adr/043-reviewed-mapspec.md). Inspect `reviewed_proposal` for the original answers and design constraints. Use `--mapspec-version 0.1` only to reproduce the older format.
+
 The conversion prints the canonical hash of each MapSpec. The last command registers the print draft and returns its registry ID and hash. Use `chart-chandler review DRAFT_ID` to inspect the stored specification. Compare the purpose, audience, permissions, every required layer, print geometry or web controls, limits and final restrictions against the proposal. Check that the displayed hash matches the intended sibling. Use the CLI approval command only after explicit reviewer authorization for that exact draft. Repeat registration and review separately for web.
 
 After approval, `chart-chandler enqueue APPROVAL_ID` selects the proposal worker. `chart-chandler work JOB_ID` runs the stages. Use `chart-chandler status JOB_ID` and `chart-chandler events JOB_ID` to inspect the result. A review stop returns exit 1 from work. Check the actual reports before interpreting any blocked state. Studio compares original and revised atlas sheets from the local registry.
@@ -32,7 +34,7 @@ After approval, `chart-chandler enqueue APPROVAL_ID` selects the proposal worker
 ## When a draft is unavailable
 
 - Keep the original proposal JSON. Editing the selected plan, alternatives or numeric representation can invalidate the binding. Revise the answers and regenerate the proposal.
-- The current worker requires Copper Vale or Juniper Wash, EPSG:32626, an overview or portrait series and a denominator of 20,000, 25,000, 30,000 or 40,000. Bounding boxes without a pinned source and proposals at 1:50,000 remain advisory.
+- The current worker requires a [registered synthetic route](atlas.md#register-a-synthetic-route), EPSG:32626, an overview or portrait series and a denominator of 20,000, 25,000, 30,000 or 40,000. Bounding boxes without a pinned source and proposals at 1:50,000 remain advisory.
 - The reference stop sizes are 11 or 14 points on paper and the corresponding SVG units on screen. The browser zoom changes the displayed size. New runs use ReportLab for print and standalone SVG for web. The separate Meridian Reach pipeline still uses QGIS and MapLibre.
 - Only measured placement defects qualify for up to two corrections. Missing evidence, wrong type size, changed hatching, altered source or approval, and other blocking failures prevent automatic correction. Never change the request to resolve a collision.
 - A proposal can establish physical fit. The free-text task and qualitative design principles still need a human check. No new source rights, geographic facts or accessibility certification follow from a successful trial.

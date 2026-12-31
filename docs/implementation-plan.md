@@ -35,7 +35,7 @@ Keep safety and recovery fixes moving alongside A–C. Finish worker reliability
 | 2 · Portability | Font reproducibility, Linux tests, local CI-equivalent checks | Verify remaining gaps after PR #6 |
 | 3 · Documentation | Repository rules and link checks landed in [PR #7](https://github.com/ivanoats/ChartChandler/pull/7) | [One-command setup check](../README.md#quickstart) on clean Linux |
 | 4 · Studio | Helpful errors, isolation, live status and correct coordinates | [Studio browser checks](../scripts/studio-smoke.mjs) |
-| 5 · Simplification | Validated catalog and compatible job policies | 2 and a retirement decision |
+| 5 · Simplification | Validated catalog and compatible job policies | [Worker compatibility](architecture.md#worker-policies) |
 | 6 · First real map | One licensed, pinned dataset through both media | 5, owner review and explicit dataset approval |
 | 7 · Agents | Agents that draft the brief, design the map, review it and repair it, while code draws the geography and a person decides | E4 for the record, E1 and E3 for measurement, and approval of a model and budget before any real call |
 
@@ -137,15 +137,13 @@ The [web checks](../scripts/check_portability.py) run the production Studio agai
 
 ## Phase 5 · Simplify the factory
 
-Adding one map source today means editing about ten files, so this comes before real data.
+The [source catalog](atlas.md#register-a-synthetic-route) supplies producer settings and Studio choices. The evaluator maintains independent expectations. A field-by-field test checks for drift. An ordinary synthetic route needs one registration, one GeoJSON file and independently verified controls.
 
-1. **Create one source catalog.** File names, hashes, coordinate systems, scales, sheet counts and palettes are repeated across the data, design, intake and Studio code. Move them to one validated file that the producers and Studio read. The evaluator must keep its own copy, because its independence is the point. Add a test that reports any difference between the two.
-2. **Retire old job versions.** Three generations (`0.3.1`, `-pending` and `-planned`) share one function of about 200 lines, `Runner._work`. Split it into a common loop and one small policy per version. Then stop creating new jobs with the versions you no longer need, but keep them readable.
-3. **Give the reviewed proposal its own field.** It is stored as JSON text in the last entry of the map’s `restrictions` list, a limit that ADR-021 already admits. The schemas in `spec/` are frozen, so this needs a new schema version and a decision record.
-4. **Remove leftovers.** `ReviewJournal` in `runner/review.py` is used only by its own tests. The runner also has its own copies of the hashing helpers in `contracts.py`.
-5. **Finish or limit the installed package.** From the code, web rendering and browser checks need files that the installed Python package does not include. Either include them or fail early with a clear message.
+The four [worker policies](architecture.md#worker-policies) share checkpoint, recovery and repair code. All four still serve distinct workflows. Keep each available for new and interrupted jobs. The journal used only in tests now lives with those tests. The runner and contract validators share canonical bytes and hash functions.
 
-**Done when** a new synthetic source can be added with one catalog entry, one data file and separately written evaluator expectations. Every existing output hash must stay the same for a replay of an unchanged historical profile.
+New Studio and CLI drafts carry the reviewed proposal in [MapSpec 0.2](adr/043-reviewed-mapspec.md). Existing profiles retain their original format. Installed Python packages stop before accepting web work that requires the checkout and Chromium.
+
+**Acceptance** requires matching historical hashes, new-source coverage and recovery from old checkpoints. See [Phase 5 evidence](progress.md#phase-5-factory--2026-12-31-pacific).
 
 ## Phase 6 · First real map
 
@@ -294,7 +292,7 @@ The local AI experiment can proceed independently. The [launch checklist](launch
 - [ ] Choose the first public dataset and approve its license. This also opens Phase 6.
 - [ ] Decide whether to expand the bundled typeface set for optional study editions. The standard atlas already uses Liberation.
 - [ ] Say whether selected proof files may be published. Phase 3 will summarize them in the docs unless you approve publishing.
-- [ ] Decide which old job versions may stop accepting new jobs. This is needed for Phase 5.
+- Keep the four active job versions in service. Revisit retirement when a workflow has a replacement.
 - [ ] Choose a local or hosted model for Phase 7, and a spending limit if hosted. A hosted model receives the request text and map images. The first step of Phase 7 does not need this.
 
 ## What was checked

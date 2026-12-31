@@ -10,7 +10,7 @@ from zipfile import ZipFile
 from pyproj import Geod, Transformer
 from . import pdf as proof
 
-from ..contracts import ROOT
+from ..contracts import ROOT, require_web_workspace
 from . import paper
 
 
@@ -112,6 +112,7 @@ def web_features(path, oracle, tolerance):
 
 
 def browser(artifacts):
+    require_web_workspace()
     script = ROOT / "tests/acceptance/web.mjs"
     if not (artifacts / "index.html").is_file() or artifacts.is_symlink():
         return {"verdict": "fail", "scale": "unverified", "observation": "No safe web entry point"}
@@ -125,6 +126,8 @@ def browser(artifacts):
 
 def evaluate(spec: dict, artifacts: Path, root: Path) -> dict:
     """Evaluate a validated synthetic snapshot, never trust reported completion."""
+    if spec["medium"] == "web":
+        require_web_workspace()
     checks = []
 
     def probe(key, expected, evidence, observe=None, tolerance="exact"):

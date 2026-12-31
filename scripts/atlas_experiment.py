@@ -6,7 +6,7 @@ import tempfile
 from time import perf_counter
 
 from chart_chandler.contracts import ROOT, canonical, digest, save
-from chart_chandler.data.atlas import CATALOG, PROFILES, draft
+from chart_chandler.data.atlas import PROFILES, draft
 from chart_chandler.design.registry import EXPLORATION, briefs, explore, profiles, verify
 from chart_chandler.evaluate.registry import inspect_profile, inspect_pdf, blind_suite, verify_colors
 from chart_chandler.runner import Runner
@@ -18,6 +18,10 @@ if __package__:
 else:
     from atlas import run
     from atlas_review import collect
+
+
+# A historical comparison follows its registered briefs as the live catalog grows.
+COHORT = tuple(dict.fromkeys(brief["source"] for brief in briefs()))
 
 
 def plan(seed, *, version=EXPLORATION):
@@ -41,7 +45,7 @@ def plan(seed, *, version=EXPLORATION):
                 unique.add((slug, style))
             task[key] = proposal
         tasks.append(task)
-    if unique != {(s, p) for s in CATALOG for p in PROFILES}:
+    if unique != {(s, p) for s in COHORT for p in PROFILES}:
         raise ValueError("Render only a complete planned comparison")
     return dict(seed=seed, profiles=entries, preflight=checks, tasks=tasks)
 
@@ -67,7 +71,7 @@ def render(seed):
     # The same map can be inspected for several tasks. Produce each exact
     # source/style pair once per medium and repeat with an injected interruption.
     start = perf_counter()
-    run(root, CATALOG, PROFILES)
+    run(root, COHORT, PROFILES)
     save(root/"experiment.json", dict(plans_sha256=digest(proposals),
          elapsed_s=round(perf_counter()-start, 3), cost_usd=0, accepted=False))
     return root
@@ -95,7 +99,7 @@ def inspect(root):
     info, plans = read("experiment.json"), read("plans.json")
     verify_plans(plans, info["plans_sha256"])
     records = read("pairs.json")
-    if [(r["source"], r["profile"]) for r in records] != [(s, p) for s in CATALOG for p in PROFILES]:
+    if [(r["source"], r["profile"]) for r in records] != [(s, p) for s in COHORT for p in PROFILES]:
         raise ValueError("Expected all planned jobs in order")
     viewer = Path(tempfile.mkdtemp(dir=ROOT/"runs", prefix="treatments-"))
     jobs = Runner(root)
@@ -122,7 +126,7 @@ def inspect(root):
             final=final, timings=times, pages=evidence["pages"], repairs=evidence["repairs_per_job"],
             atlas_hash=evidence["atlas_sha256"], source_hash=evidence["source_sha256"],
             images=evidence["print_pixels_sha256"], web=evidence["web_sha256"]))
-    for slug in CATALOG:
+    for slug in COHORT:
         group = [row for row in series if row["source"] == slug]
         if (len({(r["atlas_hash"], r["source_hash"]) for r in group}) != 1
                 or len({tuple(r["images"]) for r in group}) != 3 or len({r["web"] for r in group}) != 3):

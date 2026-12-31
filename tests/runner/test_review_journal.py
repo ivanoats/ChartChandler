@@ -15,7 +15,7 @@ import unittest
 from unittest.mock import patch
 
 from chart_chandler.contracts import ROOT
-from chart_chandler.runner.review import Attempt, ReviewJournal
+from tests.runner.review_support import Attempt, ReviewJournal
 from tests.test_s9_contracts import bind, example
 
 
@@ -25,7 +25,7 @@ _CHILD = """
 import json, os, sqlite3, sys
 from pathlib import Path
 from chart_chandler.approval import Approvals
-from chart_chandler.runner.review import ReviewJournal
+from tests.runner.review_support import ReviewJournal
 from chart_chandler.s9 import Evidence
 from chart_chandler.store import DraftStore
 

@@ -2,6 +2,8 @@
 from html import escape
 import re
 
+from ..data.catalog import SCALES, SOURCES
+
 
 def _footprint(pages, target):
     """Preserve the actual projected aspect and positions, inverting only SVG's y axis."""
@@ -74,7 +76,7 @@ def _options(layouts):
 def _design(result):
     design, answers = result["design"], result["answers"]
     source = answers["geography"].get("source")
-    title = source.replace("-", " ").title() if source else "Custom extent"
+    title = SOURCES[source]["title"] if source else "Custom extent"
     needs = ", ".join(need.replace("_", " ") for need in answers["needs"])
     medium = {"print": "Print", "web": "Web", "both": "Print + web"}[design["medium"]]
     constraints = [
@@ -82,7 +84,7 @@ def _design(result):
         ("Priority", answers.get("priority", "detail").replace("_", " ").capitalize()),
         ("Layout request", answers.get("layout", "auto").capitalize()),
         ("Media request", answers.get("medium", "auto").capitalize()),
-        ("Scale limit", f'1:{answers.get("max_denominator", 50000):,}'),
+        ("Scale limit", f'1:{answers.get("max_denominator", SCALES[-1]):,}'),
         ("Min. ground width", f'{answers.get("min_width_m", 0):,} m'),
     ]
     chosen = [

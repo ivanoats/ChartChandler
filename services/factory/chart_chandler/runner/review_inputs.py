@@ -4,9 +4,9 @@ import json
 import re
 
 from .. import agent_records, pending
-from ..contracts import canonical, digest
+from ..contracts import canonical, digest, digest_bytes
 from ..data.atlas import is_planned
-from . import AGENT_VERSION, PLANNED, PLANNED_VERSION, Blocked, _can_spend, _checked, _correction, _digest
+from . import AGENT_VERSION, PLANNED, PLANNED_VERSION, Blocked, _can_spend, _checked, _correction
 
 
 def _trace(db, job, order, limits, charges, version=PLANNED_VERSION):
@@ -62,7 +62,7 @@ def _read(path, expected):
     if not _checked(path).is_file() or path.stat().st_nlink != 1:
         raise Blocked("unsupported review file")
     raw = path.read_bytes()
-    if _digest(raw) != expected:
+    if digest_bytes(raw) != expected:
         raise Blocked("review input digest mismatch")
     value = json.loads(raw)
     if raw != canonical(value):

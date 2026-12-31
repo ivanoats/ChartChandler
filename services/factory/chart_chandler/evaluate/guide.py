@@ -13,7 +13,7 @@ from pypdf import PdfReader
 from pyproj import CRS
 from shapely.geometry import LineString, Point
 
-from chart_chandler.contracts import ROOT, digest as canonical_hash, validate
+from ..contracts import ROOT, digest as canonical_hash, require_web_workspace, validate
 from chart_chandler.evaluate import digest, local, paper
 
 # Frozen against the original engineering grid, before inspecting any book.
@@ -301,6 +301,7 @@ def layout(art):
 
 
 def browser(art, revised=False):
+    require_web_workspace()
     script = ROOT / "tests/acceptance/guide.mjs"
     try:
         local(art, "index.html")
@@ -320,6 +321,8 @@ def browser(art, revised=False):
 
 def inspect_guide(spec: dict, directory: Path, source: Path) -> dict:
     """Return independent evidence, never an automatic release decision."""
+    if spec["medium"] == "web":
+        require_web_workspace()
     art = directory
     checks = []
 
