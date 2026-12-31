@@ -19,14 +19,13 @@ const needs = {
   orientation:"Orientation", water:"Waterways", woodland:"Woodland", monochrome:"Monochrome",
   paper:"Paper copy", interactive:"Interaction", large_type:"Large type", offline:"Offline use"
 };
-const directions = ["west", "south", "east", "north"];
 
 function answers(form:HTMLFormElement) {
   const data = new FormData(form);
   const source = data.get("source");
   return {
     audience:data.get("audience"), purpose:data.get("purpose"), needs:data.getAll("needs"),
-    geography:source === "bbox" ? {bbox:directions.map(name => Number(data.get(name)))} : {source},
+    geography:{source},
     page_budget:Number(data.get("page_budget")), priority:data.get("priority"),
     medium:data.get("medium"), layout:data.get("layout"),
     max_denominator:Number(data.get("max_denominator") || 50000), min_width_m:Number(data.get("min_width_m") || 0)
@@ -175,7 +174,6 @@ function Review({proposal, raw}:ProposalResponse) {
 }
 
 export default function Plan() {
-  const [custom, setCustom] = useState(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState(false);
   const [proposal, setProposal] = useState<ProposalResponse|null>(null);
@@ -238,21 +236,12 @@ export default function Plan() {
           </div>
         </fieldset>
         <label>Geography
-          <select name="source" defaultValue="" required onChange={e => setCustom(e.target.value === "bbox")}>
-            <option value="">Choose a route or area</option>
+          <select name="source" defaultValue="" required>
+            <option value="">Choose a synthetic route</option>
             <option value="copper-vale">Copper Vale · Synthetic route</option>
             <option value="juniper-wash">Juniper Wash · Synthetic route</option>
-            <option value="bbox">Custom bounds · WGS84</option>
           </select>
         </label>
-        {custom && <fieldset>
-          <legend>Bounds in decimal degrees</legend>
-          <p>Keep the area in one UTM zone and hemisphere. Bounds supply no map features.</p>
-          <div className={styles.grid}>
-            {directions.map(name => <label key={name}>{name[0].toUpperCase() + name.slice(1)}
-              <input name={name} type="number" step="any" required/></label>)}
-          </div>
-        </fieldset>}
         <div className={styles.grid}>
           <label>Page budget (1–6)
             <input name="page_budget" type="number" min="1" max="6" required/>

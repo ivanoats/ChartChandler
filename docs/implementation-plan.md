@@ -34,7 +34,7 @@ Keep safety and recovery fixes moving alongside A–C. Finish worker reliability
 | E4 · Provenance | Offline advisory record, approved 2026-12-31 | No live model access |
 | 2 · Portability | Font reproducibility, Linux tests, local CI-equivalent checks | Verify remaining gaps after PR #6 |
 | 3 · Documentation | Repository rules and link checks landed in [PR #7](https://github.com/ivanoats/ChartChandler/pull/7) | [One-command setup check](../README.md#quickstart) on clean Linux |
-| 4 · Studio | Helpful errors, isolation, live status and correct coordinates | Live status depends on 1 |
+| 4 · Studio | Helpful errors, isolation, live status and correct coordinates | [Studio browser checks](../scripts/studio-smoke.mjs) |
 | 5 · Simplification | Validated catalog and compatible job policies | 2 and a retirement decision |
 | 6 · First real map | One licensed, pinned dataset through both media | 5, owner review and explicit dataset approval |
 | 7 · Agents | Agents that draft the brief, design the map, review it and repair it, while code draws the geography and a person decides | E4 for the record, E1 and E3 for measurement, and approval of a model and budget before any real call |
@@ -124,20 +124,16 @@ The [quickstart](../README.md#quickstart) uses uv 0.12.5 or later to install Pyt
 
 ## Phase 4 · Studio and web map
 
-Studio works on the happy path but gives little help when something is wrong.
+| Item | Implemented behavior |
+| --- | --- |
+| 4.1 Preview errors | An unreachable API returns a plain 502. Missing artifacts retain 404. The planner keeps answers for retry. |
+| 4.2 Live status | The selected run follows the event stream through stages, retries and terminal reasons. Completed renders and reports refresh automatically. |
+| 4.3 Preview isolation | Both preview formats use script-only sandboxed frames and a restrictive response policy. |
+| 4.4 Available areas | Studio offers Copper Vale and Juniper Wash. The CLI retains planning-only custom rectangles. |
+| 4.5 Coordinates | The [web map](../apps/map-export/src/coordinates.ts) reads longitude first, displays latitude first and uses the correct hemisphere on either side of both axes. |
+| 4.6 API address | One server setting, `CHART_CHANDLER_API_URL`, accepts only a loopback HTTP origin. |
 
-| Item | Problem | Change |
-| --- | --- | --- |
-| 4.1 Preview errors (reproduced) | The preview returns a bare 500 when the factory API is not running | Catch the failed request and return 502 with a plain message |
-| 4.2 Live status (from code) | The page does not refresh, although the API already has an event stream | Subscribe to the stream and show each stage and failure reason |
-| 4.3 Preview isolation (from code) | The atlas preview frame is sandboxed and the standard one is not | Sandbox both and tighten the content security policy |
-| 4.4 Impossible requests (from code) | The planning form accepts custom map bounds that no source can satisfy | Offer only available areas until Phase 6 |
-| 4.5 Coordinates (from code) | [main.ts](../apps/map-export/src/main.ts) always writes “° N” and “° W”, which is wrong for the south and east | Choose the letter from the sign, with tests in all four quadrants |
-| 4.6 API address (from code) | The address is fixed at `127.0.0.1:8000` in several places | Read one setting, still limited to the local machine |
-
-Item 4.5 has no effect on today’s fictional maps, but it must be fixed before any real location is used.
-
-**Done when** browser tests in CI cover the planning form, an offline API, a failed job and a finished job.
+The [web checks](../scripts/check_portability.py) run the production Studio against a temporary registry in Chromium. They exercise planning, disconnected operation, recovery, a failed job and a finished job. See [Phase 4 evidence](progress.md#phase-4-studio--2026-12-31-pacific).
 
 ## Phase 5 · Simplify the factory
 

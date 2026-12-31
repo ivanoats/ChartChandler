@@ -45,6 +45,7 @@ def packages():
 
 
 def web():
+    run("node", "--test", "tests/renderers/web/coordinates.mjs", "tests/renderers/web/factory-url.mjs")
     output = run(PYTHON, "scripts/benchmark.py", "--example", "fictional-web", capture=True)
     # Keep the raw job records out of CI logs. The benchmark emits failed
     # verdicts on stderr. Its first stdout line identifies the new ledger.

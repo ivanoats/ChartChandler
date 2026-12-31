@@ -81,6 +81,10 @@ The API listens on loopback and has no authentication, so never expose it to a n
 | `GET /v1/jobs/{id}/events` | Replay events after a cursor |
 | `GET /v1/jobs/{id}/preview/{asset}` | Read listed files from a checkpoint |
 
+The [Studio server](../apps/studio/app/factory.ts) reads `CHART_CHANDLER_API_URL` and accepts only a loopback HTTP origin. The browser subscribes to the selected job through the [same-origin event route](../apps/studio/app/events/%5Bjob%5D/route.ts). The server forwards the event cursor and marks the end of each finite replay. Studio applies only complete batches and stops listening when the worker reaches a terminal state.
+
+Both web preview formats run in script-only sandboxed frames with an opaque origin. The [preview handler](../apps/studio/app/preview/document.ts) assembles the standard map’s checkpointed JS, CSS, worker, brief and features in memory. Atlas sheets already contain their assets. A response policy allows the document's script by hash and blocks network connections. The saved exports and their hashes stay unchanged.
+
 Approving, running, cancelling and reviewing a job are CLI commands. There is no publication command.
 
 ## Trust

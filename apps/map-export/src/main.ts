@@ -2,6 +2,7 @@ import {Map, NavigationControl, ScaleControl, setWorkerUrl} from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map.css";
+import {formatCoordinates} from "./coordinates";
 import type {ChartChandlerMapSpecV01} from "../../../spec/mapspec";
 
 // MapLibre 6 loads its worker from a separate file, so the offline package must carry it.
@@ -56,7 +57,7 @@ async function start() {
     const name = stop.id === "route-start" ? "Start" : "End";
     const item = document.createElement("li");
     const button = document.createElement("button");
-    button.textContent = name + "   ·   " + lat.toFixed(3) + "° N   " + Math.abs(lon).toFixed(3) + "° W";
+    button.textContent = name + "   ·   " + formatCoordinates(lon, lat);
     button.onclick = () => map.jumpTo({center:[lon, lat], zoom:16});
     item.append(button);
     byId("features").append(item);
