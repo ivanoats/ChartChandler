@@ -11,6 +11,11 @@ from chart_chandler.contracts import ROOT, save
 from chart_chandler.design.briefs import CASES, draft
 from chart_chandler.workflow import Factory
 
+if __package__:
+    from scripts.benchmark import CRASH_LEASE
+else:
+    from benchmark import CRASH_LEASE
+
 
 def run_one(root, item):
     job = item["job"]
@@ -19,7 +24,7 @@ def run_one(root, item):
                                timeout=180)
         if child.returncode != 42:
             raise RuntimeError(f"Missed render interruption for {job}")
-        time.sleep(1.1)
+        time.sleep(CRASH_LEASE + .1)
     factory = Factory(root)
     state = factory.work(job)
     events = factory.jobs.events(job)

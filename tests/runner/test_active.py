@@ -13,6 +13,7 @@ from chart_chandler.runner import Busy, Runner
 
 
 ROOT = Path(__file__).resolve().parents[2]
+LEASE = 3  # A shorter lease can lapse before the planned crash on a busy machine.
 VERSION = "factory-0.3.1-pending"
 STEPS = dict(source="SOURCING", design="DESIGNING", selection="SELECTING", render="RENDERING",
              candidate="RECORDING", evaluate="EVALUATING", evidence="REVIEW_PENDING")
@@ -70,7 +71,7 @@ def crash(root, job, stage, side):
         callbacks[stage] = partial
     else:
         Path.rename = interrupt
-    Runner(root, lease_seconds=0.3).run(job, callbacks, verify=approved,
+    Runner(root, lease_seconds=LEASE).run(job, callbacks, verify=approved,
                                        version=VERSION, verify_evidence=check)
 
 
@@ -91,10 +92,10 @@ class ActiveTests(unittest.TestCase):
         job = self.enqueue()
         result = subprocess.run([sys.executable, __file__, str(self.root), job, stage, side],
                                 env={**os.environ, "PYTHONPATH": str(ROOT / "services/factory")},
-                                timeout=15, capture_output=True, text=True)
+                                timeout=30, capture_output=True, text=True)
         self.assertEqual(result.returncode, 42, result.stderr)
         self.assertEqual(self.runner.status(job)["state"], STEPS[stage])
-        time.sleep(0.35)
+        time.sleep(LEASE + .05)
         return job
 
     def assert_pending(self, job, result, *, retried=None):

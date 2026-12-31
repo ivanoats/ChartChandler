@@ -1,8 +1,10 @@
 # S13 atlas reading rehearsal
 
+> Names that start with `runs/` refer to proofs on the maintainer's Mac. They are not in this repository.
+
 The original task roster and answer-key tests are private. The public checkout includes the evaluation code and generated statistical controls. The reproduction steps below require the original local research workspace.
 
-Open the [operator report](../runs/s13-pilot-jlxm8ovd/operator/index.html) to compare the twelve PDF candidates, inspect production evidence or open any task order. To see just the map questions, choose [01](../runs/s13-pilot-jlxm8ovd/decks/01/index.html), [02](../runs/s13-pilot-jlxm8ovd/decks/02/index.html), [03](../runs/s13-pilot-jlxm8ovd/decks/03/index.html) or [04](../runs/s13-pilot-jlxm8ovd/decks/04/index.html). These local files work offline. Use the arrow keys to change tasks and the sheet buttons to move through a series. Full size opens the original raster. Use the scale bar when viewing a resized sheet.
+Open `operator/index.html` in `runs/s13-pilot-jlxm8ovd` to compare the twelve PDF candidates, inspect production evidence or open any task order. To see just the map questions, open `decks/01/index.html`, or 02, 03 or 04. These local files work offline. Use the arrow keys to change tasks and the sheet buttons to move through a series. Full size opens the original raster. Use the scale bar when viewing a resized sheet.
 
 **No human study has started.** The previews accept no input beyond navigation. No responses are saved or sent. All answers, reading times and ratings in the calculation checks are generated. The factory times and repair counts come from real local jobs. [ADR-025](adr/025-pilot-harness.md) defines this boundary.
 
@@ -58,8 +60,8 @@ done
 
 Set `CHART_CHROMIUM` to a local Chromium executable if using a nondefault browser path. A fresh run gets new registry IDs, timings and hashes. The same seed fixes the presentation schedule in the pinned environment.
 
-The [plan](../runs/s13-pilot-jlxm8ovd/operator/plan.json) freezes source rights, versions, task and specification digests, limits, seeds and analysis settings before job registration. Keep the assignments, [candidate evidence](../runs/s13-pilot-jlxm8ovd/operator/evidence.json) and [controls](../runs/s13-pilot-jlxm8ovd/operator/software-controls.json) in the private operator directory. A failed final machine check, missing evidence or exceeded budget stops the run. Inspect `operator/halt.json` for a handled failure. Treat any directory without a verified manifest as incomplete. Preserve the failure and start a fresh run.
+The plan freezes source rights, versions, task and specification digests, limits, seeds and analysis settings before job registration. Keep the assignments, candidate evidence and controls in the private operator directory. A failed final machine check, missing evidence or exceeded budget stops the run. Inspect `operator/halt.json` for a handled failure. Treat any directory without a verified manifest as incomplete. Preserve the failure and start a fresh run.
 
-Verification checks the [inventory](../runs/s13-pilot-jlxm8ovd/manifest.json), reproduces the plan and calculations, checks the job bindings in a disposable registry copy and rebuilds the decks and operator report for byte comparison. It does not rerender the atlas or grant acceptance. The separate PDF audit above checks whether the map questions still work on the delivered sheets.
+Verification checks the inventory, reproduces the plan and calculations, checks the job bindings in a disposable registry copy and rebuilds the decks and operator report for byte comparison. It does not rerender the atlas or grant acceptance. The separate PDF audit above checks whether the map questions still work on the delivered sheets.
 
 The recorded run has 696 inventoried files. Its manifest SHA-256 is `6f06d530d25487e0aa040cf98b5a919adb30b5639670b821388cf4bafbf3b0b6`. Generated runs stay outside Git.

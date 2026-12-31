@@ -1,6 +1,8 @@
 # From proposal to independent checks
 
-Open the [local comparison](../runs/proposal-trials-dbt_rhd9/index.html) to compare each first and last sheet. Expand Print or Web for the original files, intermediate attempts and independent reports. Select a sheet for the full-resolution PNG.
+> Names that start with `runs/` refer to proofs on the maintainer's Mac. They are not in this repository.
+
+Open `index.html` in the local comparison (`runs/proposal-trials-dbt_rhd9`) to compare each first and last sheet. Expand Print or Web for the original files, intermediate attempts and independent reports. Select a sheet for the full-resolution PNG.
 
 | Synthetic input | Selected design | Observed correction in both media |
 |---|---|---|
@@ -37,7 +39,7 @@ After approval, `chart-chandler enqueue APPROVAL_ID` selects the proposal worker
 
 ## Reproduce the local comparison
 
-With the pinned Python environment, macOS atlas fonts and local Playwright Chromium, run `python scripts/proposal_trials.py`. It reads only the three repository examples above and creates a fresh test registry under runs. The trial checks approval linkage, candidate files, independent findings and exact frame parity across media. It interrupts a separate Copper Vale print process immediately after the first repair transaction and compares every product hash with the uninterrupted job. Run `node tests/renderers/web/proposal-trials.mjs TRIAL_DIRECTORY` against the newly printed folder. The [trial record](../runs/proposal-trials-dbt_rhd9/trials.json) preserves job IDs, attempt paths, evidence hashes and repair decisions.
+With the pinned Python environment and local Playwright Chromium, run `python scripts/proposal_trials.py`. It reads only the three repository examples above and creates a fresh test registry under runs. The trial checks approval linkage, candidate files, independent findings and exact frame parity across media. It interrupts a separate Copper Vale print process immediately after the first repair transaction and compares every product hash with the uninterrupted job. Run `node tests/renderers/web/proposal-trials.mjs TRIAL_DIRECTORY` against the newly printed folder. The trial record preserves job IDs, attempt paths, evidence hashes and repair decisions.
 
 The [architecture decision](adr/021-planned-repairs.md) explains the adapter and recovery rules.
 
