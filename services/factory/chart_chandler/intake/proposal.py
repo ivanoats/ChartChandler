@@ -20,6 +20,7 @@ _PROMPTS = {
     "paired_insets": "Enable paired insets with true or omit the field.",
     "crossing_insets": "Enable crossing insets with true or omit the field.",
     "stream_clearance": "Enable stream clearance with true or omit the field.",
+    "road_clearance": "Enable road clearance with true or omit the field.",
     "stream_review": "Enable stream review with true or omit the field.",
     "preparation": "Which geographic preparation method should we use, atlas or survey?",
     "lettering": "Which placement method should we use, classic or compositor?",
@@ -70,6 +71,8 @@ def _clarify(answers):
     if not questions and _medium(answers) != "print":
         if "imprint" in answers or answers["geography"].get("source") in (PILOT_CATALOG.keys() | PRACTICE_CATALOG.keys()):
             questions.append("Neutral imprints and pilot sources support print only. Can you use print?")
+    if answers.get("road_clearance") is True and answers.get("stream_clearance") is not True:
+        questions.append("Road clearance also requires stream clearance. Can you enable both?")
     if answers.get("stream_clearance") is True and (
             {"stream_review", "paired_insets", "crossing_insets", "lettering"}.intersection(answers)):
         questions.append("Stream clearance uses standard lettering without insets or separate stream review. "
@@ -216,6 +219,9 @@ def _design(answers, fit, layout):
     if answers.get("stream_clearance"):
         reasons.append("Keep label backgrounds clear of streams where possible. Use short leaders when direct "
                        "placement would obscure water or confuse nearby stops.")
+    if answers.get("road_clearance"):
+        reasons.append("Keep label backgrounds clear of roads. Prefer short leaders with few road or stream "
+                       "crossings. Check the printed sheets for any remaining conflicts.")
     if label == 14:
         reasons.append("Increase the reference label target from 11 to 14 pt. Recheck spacing and collisions at delivery size.")
     return dict(**layout, target_path=fit["target_path"], crs=fit["crs"], extent=fit["extent"], medium=medium,

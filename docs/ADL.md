@@ -171,3 +171,7 @@ The owner confirmed the software user approves the proposed models and one combi
 ## Stream clearance and feature identification · 2026-12-31
 
 [ADR-048](adr/048-stream-clearance.md) proposes an optional print placement constraint and a separate local comparison using printed stop names and sheet positions. The original trial protocol, placement defaults and stored job contracts remain available.
+
+## Road and stream clearance · 2026-12-31
+
+[ADR-049](adr/049-road-clearance.md) proposes a separate print option for keeping stop names off both networks. It preserves the previous stream-only drafts and calls for measuring leader length and crossings on the printed sheets.

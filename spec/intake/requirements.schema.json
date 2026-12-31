@@ -4,6 +4,7 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["purpose", "audience", "needs", "page_budget", "geography"],
+  "dependentRequired": {"road_clearance": ["stream_clearance"]},
   "properties": {
     "purpose": {"type":"string","minLength":1,"maxLength":600,"pattern":"\\S"},
     "audience": {"type":"string","minLength":1,"maxLength":600,"pattern":"\\S"},
@@ -24,6 +25,7 @@
     "page_budget": {"type":"integer","minimum":1,"maximum":6},
     "medium": {"enum":["auto","print","web","both"],"default":"auto"},
     "stream_clearance": {"const":true},
+    "road_clearance": {"const":true},
     "stream_review": {"const":true},
     "crossing_insets": {"const":true},
     "paired_insets": {"const":true},
