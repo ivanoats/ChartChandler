@@ -9,7 +9,7 @@ from unittest.mock import patch
 from PIL import Image
 
 from chart_chandler import pdf_fixtures
-from chart_chandler.contracts import canonical, digest
+from chart_chandler.contracts import canonical, digest, save
 from chart_chandler.evaluate import atlas, pdf, print_stages
 from chart_chandler.evaluate.pending import pending_report
 from tests.acceptance.test_planned_atlas import fixture, STAMP
@@ -69,6 +69,56 @@ class StageChecks(TestCase):
                        dict(pdftoppm_sha256=print_stages.BINARY)):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 print_stages.check_versions(REQUEST | stages, tools | change)
+
+    def check_rehashed_transparency(self, rasterizer):
+        # Generate a black-box specimen with standard PDF faces. Keep the RGB
+        # samples, resolution and recalculated manifest intact for each attack.
+        from chart_chandler.intake import propose
+        from chart_chandler.intake.bridge import drafts
+        from chart_chandler.workflow import stages
+
+        request = dict(REQUEST, geography={"source": "reed-fen"}, audience="Walkers",
+                       purpose="Find stops along the route.", layout="overview", page_budget=1,
+                       needs=["paper", "water"], edition="field", pipeline="press",
+                       inks="alternative", rasterizer=rasterizer)
+        spec, = drafts(propose(request))
+        root = Path(self.enterContext(TemporaryDirectory()))
+        callbacks = stages({"hash": "1"*64})
+        paths = {}
+        for stage in ("source", "design", "render"):
+            output = root/stage
+            output.mkdir()
+            callbacks[stage](spec, paths, output)
+            paths[stage] = output
+        art = paths["render"]
+        run = atlas.read(art, "run.json")
+        path = art/"page-01.png"
+        with Image.open(path) as page:
+            original = page.copy()
+        for change in ("original", "alpha", "transparency", "animated"):
+            with self.subTest(rasterizer=rasterizer, change=change):
+                if change == "alpha":
+                    hidden = original.copy()
+                    hidden.putalpha(0)
+                    hidden.save(path, dpi=(300, 300))
+                elif change == "transparency":
+                    original.save(path, dpi=(300, 300), transparency=original.getpixel((0, 0)))
+                elif change == "animated":
+                    original.save(path, dpi=(300, 300), save_all=True,
+                                  append_images=[Image.new("RGB", original.size, "white")])
+                with Image.open(path) as edited:
+                    self.assertTrue(edited.convert("RGB").tobytes() == original.tobytes())
+                run["sha256"][path.name] = atlas.digest(path)
+                save(art/"run.json", run)
+                report = atlas.inspect_atlas(spec, art, paths["source"])
+                checks = {c["id"]: c["verdict"] for c in report["checks"]}
+                self.assertEqual(checks["DEL-01"], "pass")
+                self.assertEqual(checks["PRT-02"], "pass" if change == "original" else "fail")
+
+    def test_rehashed_page_must_be_static_and_opaque(self):
+        self.check_rehashed_transparency("pdfium")
+        if print_stages.POPPLER.is_file():
+            self.check_rehashed_transparency("poppler")
 
     @skipUnless(print_stages.POPPLER.is_file(), "Requires local pdftoppm")
     def test_poppler_decoded_proof_rejects_changed_pixel_and_pdfium_substitution(self):

@@ -424,6 +424,11 @@ def print_sheets(art, spec, count):
                     else:
                         sheet["words"].append(span["bbox"])
             drawings = page.get_drawings()
+            # Leaders precede the dots in both writers. Discover attachment
+            # points before classifying strokes, independent of stroke width.
+            centres = [((x+u)/2, (y+v)/2) for mark in drawings if pipelines.stop_candidate(mark)
+                       and mark["fill_opacity"] and matches("ink", mark["fill"])
+                       for x, y, u, v in [mark["rect"]]]
             for i, d in enumerate(drawings):
                 r = d["rect"]
                 items = d["items"]
@@ -448,13 +453,17 @@ def print_sheets(art, spec, count):
                 if items[0][0] != "l":
                     continue
                 coords = [(p.x-left, p.y-top) for p in [items[0][1], *(item[2] for item in items)]]
-                if len(items) == 1 and d["stroke_opacity"] and abs(d["width"]-.75) < .01:
+                if len(items) == 1 and d["stroke_opacity"]:
                     backing = drawings[i-1]
-                    require(i and backing["items"] == items and abs(backing["width"]-2.25) < .01
-                            and matches("paper", backing["color"]) and matches("ink", d["color"])
-                            and all(m["stroke_opacity"] == 1 and not (m["dash"] or ([], 0))[0]
-                                    for m in (backing, d)), "Invalid label leader")
-                    sheet["leaders"].append(coords)
+                    paired = i and backing["items"] == items and abs(backing["width"]-2.25) < .01
+                    anchored = matches("ink", d["color"]) and any(
+                        math.dist(endpoint, centre) <= .1 for endpoint in items[0][1:] for centre in centres)
+                    if paired or anchored or abs(d["width"]-.75) < .01:
+                        require(paired and abs(d["width"]-.75) < .01
+                                and matches("paper", backing["color"]) and matches("ink", d["color"])
+                                and all(m["stroke_opacity"] == 1 and not (m["dash"] or ([], 0))[0]
+                                        for m in (backing, d)), "Invalid label leader")
+                        sheet["leaders"].append(coords)
                 if d["stroke_opacity"]:
                     for kind, stroke_width in kinds.items():
                         if abs(d["width"]-stroke_width) < .01 and matches(kind, d["color"]):
@@ -490,13 +499,18 @@ def rasters(art, settings, spec=None):
         for n, page in enumerate(doc, 1):
             path = local(art, f"page-{n:02}.png")
             paper.raster(path, settings)
-            with Image.open(path) as im:
+            with Image.open(path, formats=["PNG"]) as im:
+                # The factory exports a single opaque RGB page. Converting
+                # before comparison would discard alpha or a PNG tRNS key.
+                im.load()
+                require(im.mode == "RGB" and "transparency" not in im.info and im.n_frames == 1,
+                        f"Page {n} must be a single opaque RGB PNG")
                 if poppler:
                     from .print_stages import poppler_samples
                     expected = poppler_samples(page, settings["dpi"], im.size)
                 else:
                     expected = page.get_pixmap(dpi=settings["dpi"]).samples
-                require(im.convert("RGB").tobytes() == expected,
+                require(im.tobytes() == expected,
                         f"Page {n} PNG differs from the PDF")
     return "All page rasters match the PDF at approved DPI"
 

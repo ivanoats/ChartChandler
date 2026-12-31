@@ -9,7 +9,7 @@ A6 must implement measurable tests against artifacts and frozen independent grou
 | GEO-04 | Scale | independently measure map frame and CRS distances; verify claimed scale or clearly identify variable scale |
 | SRC-01 | Provenance | manifest links each used layer to approved dated source, license and checksum; verify actual files; unknown rights block |
 | PRT-01 | PDF boxes | derive trim and bleed boxes from approved spec; fixture oracle: 432×648 pt trim, 450×666 pt bleed, 9 pt each edge; verify actual boxes ±0.5 pt and trim placement |
-| PRT-02 | Raster | inspect decoded image width/height at least spec dimensions × DPI (fixture ≥1875×2775); verify intended physical size and DPI; don't trust filename |
+| PRT-02 | Raster | inspect decoded image width/height at least spec dimensions × DPI (fixture ≥1875×2775); verify intended physical size and DPI. For atlas sheets, require one opaque RGB frame without a transparency key and compare decoded samples with the PDF render |
 | PRT-03 | Layout | inspect text/essential symbols against trim-relative safe boxes; use spec-defined safe areas (fixture binding ≥0.75 in, others ≥0.375 in); confirm recto/verso |
 | WEB-01 | Web | independently load output, test required layers/legend, zoom, keyboard access, no missing data/console errors; compare feature data to reference |
 | LBL-01 | Route atlas stop labels | inspect PDF text and browser bounds at fit for frame clipping, symbol intersections, overlapping names and direct names no closer to their own stop than to a neighbour. Check leader endpoints against stop and name under GEO-02. Only an isolated measured placement failure permits [bounded repair](adr/011-bounded-repair.md) |
