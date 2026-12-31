@@ -228,3 +228,7 @@ Open the operator report (`runs/s13-pilot-jlxm8ovd`) or see the [reproduction gu
 The [local rehearsal](s13-pilot.md) now separates geographic preparation, placement and rasterization across two print writers. It covers four practice examples and twelve main questions in four orders. The independent check found five ambiguous direct labels in the first run. After revision, none of the 232 compositor names was closer to a different stop. The revised rehearsal used 56 attempts for 52 synthetic jobs. All remained blocked for review.
 
 The four orders and the standalone export passed keyboard and narrow-screen checks. The operator can compare 36 pairs of sheets from the separate Copper Vale fixtures. See [ADR-032](adr/032-independent-stages.md) for the remaining shared inputs and the limits of this evidence. No human data was collected.
+
+## E4 advisory provenance · 2026-12-31 Pacific
+
+The [proposal](adr/036-advisory-provenance.md) adds a separately pinned v0.4 record. Both Python and Ajv accepted the null and synthetic advisory examples and rejected the malformed one. Independent tests replayed frozen print and web bundles and rejected both companion variants even with replacement run pins. Changing one byte of any supplied material failed verification. No model condition ran. Adoption is pending.

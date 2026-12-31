@@ -82,6 +82,8 @@ Show per-brief pairwise summaries, the count of candidates with a close neighbor
 
 The [frozen run schema](../spec/v0.3/run-manifest.schema.json) requires a null model. Propose a separate ADR and versioned successor retaining the frozen validator for old evidence. A deterministic record keeps null. Require model identity, immutable revision, prompt or configuration digest and explicit advisory-only status when populated. Document the digest domain, reject incomplete or malformed advice and prevent it from becoming a QA authority. Exercise valid, malformed and null examples and replay old fixtures before adoption. No model calls or model conditions are authorized.
 
+[ADR-036](adr/036-advisory-provenance.md) and the [v0.4 examples](../tests/fixtures/provenance/valid.json) are ready for review. Adoption remains a separate decision.
+
 ## Phase 2 · Tests on Linux and in CI
 
 [PR #6](https://github.com/ivanoats/ChartChandler/pull/6) merged the bundled Liberation 2.1.5 faces, synthetic CI trials, strict skip reporting, Python checks and scheduled dependency auditing. [ADR-027](adr/027-bundled-typefaces.md) documents the compatibility boundary. Preserve earlier hashes for historical profiles.

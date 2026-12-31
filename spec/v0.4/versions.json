@@ -1,0 +1,13 @@
+{
+  "version": "0.4",
+  "canonicalization": "cc-python-json-v1",
+  "hash": "sha256",
+  "base_schema_sha256": "a6a0a28ac502bd902e5e49d30b63c018c440773cd65e84eda0b58f6c1bd3dc02",
+  "declarations_sha256": "f93a711b7f39478d44f4d97edd087c82cfd4fe31a131c1a8dbf73f36aebe8ddc",
+  "schemas": {
+    "run-manifest.schema.json": {
+      "version": "0.4",
+      "sha256": "860408461dc0513093487e666795f0f3411d80dc7cd84cab8d2f6974a7a1ef2d"
+    }
+  }
+}

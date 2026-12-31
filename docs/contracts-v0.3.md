@@ -45,6 +45,10 @@ The [validator](../services/factory/chart_chandler/s9.py) is read-only. It accep
 
 The version manifest names `cc-python-json-v1`. Use [canonical](../services/factory/chart_chandler/contracts.py) on the authoritative Python value. Sort object keys, use compact comma and colon separators, preserve Unicode without normalization, reject nonfinite numbers and encode as UTF-8. Hash exactly these bytes with SHA-256. A file writer's trailing newline is outside this structured digest. Numbers use the pinned Python serializer, so preserve the stored representation. For binary files and versioned schema files hash the exact bytes, including any terminal newline. The browser consumes hashes and has no authority to recreate them.
 
+### Advisory provenance under review
+
+[ADR-036](adr/036-advisory-provenance.md) describes a separately versioned E4 companion. The frozen validator continues to require a null model. Only the offline provenance helpers read the companion. Keep it outside the S9 inventory.
+
 ### Verify without changing the contracts
 
 Use the [locked workspace](../README.md#set-up-the-workspace) and its activated Python environment.

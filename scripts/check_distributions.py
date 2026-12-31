@@ -36,6 +36,8 @@ def build(folder, project, license_id):
             if license_id == "Apache-2.0":
                 assert license_text == (ROOT / "LICENSE").read_bytes()
                 assert "chart_chandler/resources/spec/mapspec.schema.json" in names
+                for version in ("v0.3", "v0.4"):
+                    assert f"chart_chandler/resources/spec/{version}/run-manifest.schema.json" in names
                 assert not any("fixtures/oracles/s13" in name for name in names)
                 schema = json.loads((ROOT / "spec/intake/requirements.schema.json").read_bytes())
                 sources = schema["properties"]["geography"]["oneOf"][0]["properties"]["source"]["enum"]

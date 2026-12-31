@@ -1,0 +1,88 @@
+{
+  "type": "run-manifest",
+  "version": "0.4",
+  "id": "run-manifest",
+  "created_at": "2026-01-01T00:00:01Z",
+  "approved_spec_hash": "ba43b4a91736aeb9d47d70233ba4ea936e4234d6fbc9f25f11363ff823c9cc0c",
+  "run_id": "trial",
+  "attempts": [
+    {
+      "attempt_id": "original",
+      "candidate_id": "candidate-manifest",
+      "qa_id": "qa-report",
+      "review_id": "review-decision"
+    }
+  ],
+  "tools": [
+    {
+      "id": "maplibre-gl",
+      "revision": "test-only"
+    }
+  ],
+  "model": {
+    "id": "synthetic/atlas-critic-v1",
+    "revision_sha256": "9b113ebe838d25d0aac3e1927569ad9bf73a409c18e367186d0d72700617d1ec",
+    "prompt_sha256": "1a169858bf7eedd0ab04ddc849b9e2f4e5ab80c42f13f2a2e60f89c82247980b",
+    "input_sha256": "ee2a0b1b55a94e78d3f83c78836ce22f9e96b4c3f867db2ce0ec688d18342aba",
+    "output_sha256": "799bfbed460dcd786de6d47f4e2b4623da97e4f4e362ebe2f0f9a6a466cb7f78",
+    "advisory_only": true
+  },
+  "cost_usd": 0,
+  "started_at": "2026-01-01T00:00:00Z",
+  "ended_at": "2026-01-01T00:00:01Z",
+  "status": "reviewed",
+  "upstream": [
+    {
+      "type": "approval",
+      "id": "915b5f571fed44f3ae12626da87032d4",
+      "version": "0.1",
+      "sha256": "c733c874d5175b962a7e1a08b7bd8b2a0443ea47d24a598b79d9af925ecbffc4"
+    },
+    {
+      "type": "candidate-manifest",
+      "id": "candidate-manifest",
+      "version": "0.3",
+      "sha256": "f7586d9bc3c4846a779c8c761f570b3ba3e67b6b85aa6452b004c74fff0bdda0"
+    },
+    {
+      "type": "qa-report",
+      "id": "qa-report",
+      "version": "0.3",
+      "sha256": "a338701790c586b1553dcd0b0b87a062132957d090da3831c279ff3ceecf1b4e"
+    },
+    {
+      "type": "review-decision",
+      "id": "review-decision",
+      "version": "0.3",
+      "sha256": "bf7cea8548a04529616ac819e7dd7e33dc8c91dc05ac1cf2158d0eb84c72df21"
+    }
+  ],
+  "stages": [
+    {
+      "stage": "source",
+      "sha256": "64546a6d18340347c93db97c65d48ec80b613601240254397315d4bf4b5eb8bc",
+      "idempotency_key": "8252303f437155451e9a6d1bdbd5d2b2207874d027753126dd337d5abda9d60e"
+    },
+    {
+      "stage": "design",
+      "sha256": "314ad504e71aaea4d3c008264e1b368f1ee371dd6220dc9d3ff2ae1e74f45841",
+      "idempotency_key": "2ee3feccf9caa9983115695afb873dfd1c677769ead74526d63e7ede916f428c"
+    },
+    {
+      "stage": "render",
+      "sha256": "f7586d9bc3c4846a779c8c761f570b3ba3e67b6b85aa6452b004c74fff0bdda0",
+      "idempotency_key": "539c4b3897fc2c5cf9c96388f798b186825813edb02271419b8560ba3c91fe4c"
+    },
+    {
+      "stage": "evaluate",
+      "sha256": "a338701790c586b1553dcd0b0b87a062132957d090da3831c279ff3ceecf1b4e",
+      "idempotency_key": "8c6b442d6d86c6dd0882bf1895e6d7c80b7f95396d6bf29e599ea919bbcd4c01"
+    },
+    {
+      "stage": "review",
+      "sha256": "bf7cea8548a04529616ac819e7dd7e33dc8c91dc05ac1cf2158d0eb84c72df21",
+      "idempotency_key": "2ab80a87032cbf5e48bba189bdf43beee78325e97e6f443ba0e017cfd88038b7"
+    }
+  ],
+  "base_run_sha256": "5e5e617f0d99faee2dc6bc587794b3fd3246aedf85384bc3ef930424f4faaea6"
+}
