@@ -13,7 +13,7 @@ from .data.guide import GUIDES
 from .design import plan
 from .design.atlas import standard_layout
 from .runner import AGENT_VERSION, PENDING_VERSION, PLANNED_VERSION, Runner, wait_process
-from .runner.policies import EVIDENCE, for_version
+from .runner.policies import EVIDENCE, SALISH_VERSION, for_version
 from . import agent_records, pending as benchmark
 from .store import DraftStore
 
@@ -218,6 +218,12 @@ class Factory:
     def work(self, job_id, team=None):
         """Run a job. Only a job approved for agents takes a team, and it cannot run without one."""
         version_id = self.jobs.version(job_id)
+        if version_id == SALISH_VERSION:
+            from . import salish
+            if team is not None:
+                raise ValueError("Public proofs cannot run agents")
+            return self.jobs.run(job_id, salish.stages(), version=version_id, verify=salish.verify,
+                                 verify_evidence=salish.verify_evidence)
         if version_id != RENDER_CONTRACT and version_id not in EVIDENCE:
             raise ValueError("Incompatible worker version. Preserve the job and obtain a fresh approval.")
         policy = for_version(version_id)

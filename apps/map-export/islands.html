@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">
+<title>San Juan Islands · Interisland ferry crossings</title>
+<style>
+@@FONTS@@
+:root{--ink:#173F48;--accent:#AD3B24;--paper:#faf8f0;--rule:#b5c2ba;
+  font:16px/1.45 Sans,Arial,sans-serif;color:var(--ink);background:var(--paper)}
+*{box-sizing:border-box}
+body,figure,h1,h2,p{margin:0}
+main{max-width:1390px;margin:auto;padding:clamp(14px,3vw,48px)}
+header,.toolbar,.controls,.key,.key span{display:flex;align-items:center}
+header,.toolbar{justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-top:3px solid var(--ink);padding:20px 0;align-items:end}
+.eyebrow,h2{font:normal .75rem/1.4 Strong,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.eyebrow{color:var(--accent)}
+h1{font:normal clamp(2.4rem,5.5vw,4.3rem)/1.04 Title,Georgia,serif;letter-spacing:-.04em;margin-top:5px}
+.subtitle{font:normal 1.13rem/1.4 Sans,Arial,sans-serif;padding-bottom:4px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(220px,21vw,280px);gap:clamp(24px,3vw,42px)}
+#map{display:block;width:100%;aspect-ratio:5/3;background:#D6E8EA;overflow:hidden;
+  outline:1px solid var(--rule);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+#map:active{cursor:grabbing}
+/* Keep the line at true scale when enlarging the key on small screens. */
+#map[data-compact] #map-key rect{width:223px;height:38px;y:-24px}
+#map[data-compact] #map-key text{font-size:23px}
+#map[data-compact] #map-key text:last-of-type{transform:translateX(44px)}
+#map[data-compact] #map-key path:last-of-type{transform:translateX(60px) scale(1,1.45)}
+/* Keep all four names next to their markers at phone fit. */
+#map[data-compact][data-zoom="1"] .island-name{display:none}
+#map[data-compact][data-zoom="1"] .terminal-label{font-size:29px;stroke-width:4px}
+#map[data-compact][data-zoom="1"] #name-friday-harbor{transform:translate(-28px,34px)}
+#map[data-compact][data-zoom="1"] #name-orcas{transform:translate(-10px,0)}
+#map[data-compact][data-zoom="1"] #name-shaw{transform:translate(-24px,17px)}
+#map[data-compact][data-zoom="1"] #name-lopez{transform:translate(2px,3px)}
+#map[data-compact] .scale-bar{stroke-width:3.5}
+#map .terminal,#map .terminal-label{cursor:pointer}
+#map:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.toolbar{padding:12px 0}
+.controls{gap:6px}
+button{cursor:pointer;color:inherit;background:transparent;border:1px solid var(--rule);
+  min-height:44px;min-width:44px;font:normal .95rem Strong,Arial,sans-serif;padding:0 14px}
+#zoom-in,#zoom-out{font:normal 1.4rem Sans,Arial,sans-serif;padding:0}
+button:hover,button[aria-pressed=true]{color:var(--paper);background:var(--ink)}
+.key{gap:18px;flex-wrap:wrap;font-size:.9rem}
+.key span{gap:8px}
+.key span:before,[data-stop]:before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor}
+.key .line:before{width:24px;height:3px;background:var(--accent);border-radius:0}
+#help,.scale{font-size:.85rem}
+#help{color:#425d61}
+.scale{padding-left:7px}
+aside{border-top:1px solid var(--ink);padding-top:16px}
+h2{margin-bottom:14px}
+#stops{display:grid}
+[data-stop]{border:0;border-top:1px solid var(--rule);display:flex;align-items:center;gap:12px;
+  padding:12px 10px;text-align:left;font-size:1rem}
+[data-stop]:before{width:7px;height:7px}
+[data-stop]:after{content:"↗";margin-left:auto;font:1em Arial,sans-serif}
+#detail{border-top:1px solid var(--rule);padding:14px 0;min-height:5.7em;color:var(--accent);font-size:.96rem}
+aside .context{margin:0 0 20px;font-size:.95rem}
+.warning{border-top:1px solid var(--ink);padding-top:14px;font-family:Strong,Arial,sans-serif;font-size:.94rem}
+footer{border-top:1px solid var(--rule);padding:14px 0;margin-top:24px;font-size:.82rem}
+@media(max-width:830px){
+  .layout{grid-template-columns:100%;gap:18px}
+  header{display:block;padding:13px 0}
+  .subtitle{font-size:1rem;margin-top:4px}
+  #stops{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}
+  [data-stop]{gap:6px;padding:10px 5px;font-size:.94rem}
+  #detail{min-height:0}
+  .toolbar{gap:9px}
+  .key{order:-1}
+  .controls{flex-wrap:wrap}
+  aside .context{margin-bottom:12px}
+  footer{margin-top:15px}
+}
+@media(max-width:355px){[data-stop]:after{display:none}.scale{padding-left:0}.controls{gap:4px}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <p class="eyebrow">Washington · 2025</p>
+      <h1>San Juan Islands</h1>
+    </div>
+    <p class="subtitle">Interisland ferry crossings</p>
+  </header>
+  <div class="layout">
+    <figure>
+      <svg xmlns="http://www.w3.org/2000/svg" id="map" data-zoom="1" viewBox="0 0 720 432" tabindex="0"
+           role="img" aria-labelledby="map-title" aria-describedby="help">
+        <title id="map-title">Ferry crossings among San Juan, Orcas, Shaw and Lopez islands</title>
+        @@MAP@@
+        <circle id="selection" visibility="hidden" r="8" fill="none" stroke="#173F48"
+                stroke-width="1.25" pointer-events="none"/>
+      </svg>
+      <figcaption>
+        <div class="toolbar">
+          <div class="controls" role="group" aria-label="Map view">
+            <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+            <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+            <button type="button" id="reset">Reset</button>
+            <span class="scale">Variable scale · <span id="level">1×</span></span>
+          </div>
+          <div class="key"><span>Terminal</span><span class="line">Ferry crossing</span></div>
+        </div>
+        <p id="help">Zoom with + or −. Drag or use the arrow keys to pan. Press Home for the full map.</p>
+      </figcaption>
+    </figure>
+    <aside aria-label="Explore the landings">
+      <h2>Island terminals</h2>
+      <div id="stops">@@BUTTONS@@</div>
+      <p id="detail" role="status">Choose a terminal to see its island and nearby crossings.</p>
+      <p class="context">Lines show approximate crossings between islands. Branches do not indicate stops or sailing order. Mainland and international crossings are omitted.</p>
+      <p class="warning">@@WARNING@@</p>
+    </aside>
+  </div>
+  <footer class="credit">
+    <p>@@CREDIT@@</p>
+    <p>@@TRADEMARK@@</p>
+  </footer>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const map = byId("map");
+const detail = byId("detail");
+const hint = detail.textContent;
+const terminals = Array.from(document.querySelectorAll("button[data-stop]"));
+const clamp = (value, limit) => Math.max(0, Math.min(value, limit));
+const view = map.viewBox.baseVal;
+const ring = byId("selection");
+const scaleKey = byId("map-key");
+scaleKey.before(ring);
+const anchor = scaleKey.getAttribute("transform");
+const distance = scaleKey.querySelector("text");
+
+function updateKey() {
+  // Keep the reference bar at a fixed screen length as its ground span changes.
+  const level = 720 / view.width;
+  const metres = 2000 / level;
+  byId("level").textContent = level + "×";
+  const offset = map.hasAttribute("data-compact") ? "translate(-70 -5)" : "";
+  scaleKey.setAttribute("transform", `translate(${view.x} ${view.y}) scale(${1/level}) ${offset} ${anchor}`);
+  distance.textContent = metres >= 1000 ? metres / 1000 + " km" : metres + " m";
+}
+function resize() {
+  map.toggleAttribute("data-compact", map.getBoundingClientRect().width < 520);
+  updateKey();
+}
+resize();
+new ResizeObserver(resize).observe(map);
+
+function move(x,y,width) {
+  const w = Math.max(90, Math.min(720, width));
+  const h = w * .6;
+  map.setAttribute("viewBox", [clamp(x,720-w),clamp(y,432-h),w,h].join(" "));
+  map.dataset.zoom = String(720 / w);
+  updateKey();
+}
+function zoom(factor) {
+  const width = Math.max(90, Math.min(720, view.width / factor));
+  move(view.x+(view.width-width)/2, view.y+(view.height-width*.6)/2, width);
+}
+function select(button) {
+  for (const stop of terminals) stop.setAttribute("aria-pressed", String(stop === button));
+  if (!button) {
+    ring.setAttribute("visibility", "hidden");
+    detail.textContent = hint;
+    move(0,0,720);
+    return;
+  }
+  ring.setAttribute("cx", button.dataset.x);
+  ring.setAttribute("cy", button.dataset.y);
+  ring.setAttribute("visibility", "visible");
+  detail.textContent = button.textContent.trim() + " · " + button.dataset.island;
+  const compact = map.hasAttribute("data-compact");
+  const width = compact ? 180 : 360;
+  // Leave space for the full Friday Harbor label west of its landing.
+  const offset = compact && button.dataset.stop === "friday-harbor" ? 30 : 0;
+  move(Number(button.dataset.x)-width/2-offset, Number(button.dataset.y)-width*.3, width);
+}
+for (const button of terminals) {
+  button.setAttribute("aria-pressed","false");
+  button.addEventListener("click", () => select(button));
+  const dot = byId("dot-" + button.dataset.stop);
+  if (dot) dot.addEventListener("click", () => select(button));
+}
+for (const label of map.querySelectorAll(".terminal-label")) {
+  const button = terminals.find(b => b.textContent.trim() === label.textContent.trim());
+  if (button) label.addEventListener("click", () => select(button));
+}
+byId("zoom-in").addEventListener("click", () => zoom(2));
+byId("zoom-out").addEventListener("click", () => zoom(.5));
+byId("reset").addEventListener("click", () => select(null));
+map.addEventListener("keydown", event => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  switch (event.key) {
+    case "+": case "=": zoom(2); break;
+    case "-": zoom(.5); break;
+    case "Home": select(null); break;
+    case "ArrowLeft": move(view.x-view.width/8,view.y,view.width); break;
+    case "ArrowRight": move(view.x+view.width/8,view.y,view.width); break;
+    case "ArrowUp": move(view.x,view.y-view.height/8,view.width); break;
+    case "ArrowDown": move(view.x,view.y+view.height/8,view.width); break;
+    default: return;
+  }
+  event.preventDefault();
+});
+
+let drag;
+map.addEventListener("pointerdown", event => {
+  if (event.button !== 0 || !event.isPrimary || view.width===720) return;
+  drag = {id:event.pointerId, x:event.clientX, y:event.clientY, left:view.x, top:view.y, width:view.width};
+});
+map.addEventListener("pointermove", event => {
+  if (!drag || drag.id !== event.pointerId) return;
+  const dx = event.clientX-drag.x, dy = event.clientY-drag.y;
+  if (Math.hypot(dx,dy) < 4 && !map.hasPointerCapture(drag.id)) return;
+  map.setPointerCapture(drag.id);
+  const ratio = drag.width / map.getBoundingClientRect().width;
+  move(drag.left - dx*ratio,drag.top - dy*ratio,drag.width);
+});
+for (const eventName of ["pointerup","pointercancel","pointerleave","lostpointercapture"]) {
+  map.addEventListener(eventName, event => {
+    if (drag && drag.id === event.pointerId) drag = null;
+  });
+}
+</script>
+</body>
+</html>

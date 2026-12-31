@@ -1,0 +1,76 @@
+{
+  "version": "san-juan-1",
+  "publisher": "U.S. Census Bureau",
+  "vintage": 2025,
+  "county_fips": "53055",
+  "retrieved": "2026-12-31",
+  "archives": [
+    {
+      "layer": "EDGES",
+      "url": "https://www2.census.gov/geo/tiger/TIGER2025/EDGES/tl_2025_53055_edges.zip",
+      "sha256": "515d152f549013c41da4896098a41381aecfa2021023fd68c5ce9ec7d1cf0fea",
+      "metadata": "tl_2025_53055_edges.shp.iso.xml",
+      "mtfcc": "L4165",
+      "records": 50,
+      "selected_tlids": [
+        152173354,
+        152173356,
+        152176070,
+        152176288,
+        152176340,
+        152176478,
+        152176479,
+        152177282,
+        152178578,
+        152178579,
+        152178580,
+        152178582,
+        152179119,
+        152179143,
+        152179146,
+        152179154,
+        152184209,
+        152184283,
+        152184284,
+        152184286,
+        152184287,
+        152184288,
+        152187213,
+        614781960,
+        614781961,
+        633031882,
+        633031883,
+        649588978,
+        649588979
+      ]
+    },
+    {
+      "layer": "AREAWATER",
+      "url": "https://www2.census.gov/geo/tiger/TIGER2025/AREAWATER/tl_2025_53055_areawater.zip",
+      "sha256": "324ca5ce27b295066aaf9b922b0eb597b1ddaf10b5d039fd2f2e32d29908a09a",
+      "metadata": "tl_2025_53055_areawater.shp.iso.xml",
+      "mtfcc": "H2051",
+      "records": 113
+    }
+  ],
+  "license": "U.S. public domain · 17 USC 105 · Census source acknowledgment required",
+  "credit": "Source · U.S. Census Bureau, 2025 TIGER/Line® · San Juan County, WA",
+  "trademark": "TIGER/Line® is a registered trademark of the U.S. Census Bureau.",
+  "warning": "For orientation only. Not for navigation or schedules.",
+  "rights": "https://www2.census.gov/geo/pdfs/maps-data/data/tiger/tgrshp2025/TGRSHP2025_TechDoc.pdf#page=12",
+  "source_crs": "EPSG:4269",
+  "projected_crs": "EPSG:26910",
+  "center_lon_lat": [
+    -122.946,
+    48.565
+  ],
+  "data_sha256": "7c786afea2b551a27b908e9c5a27a10a245c9c4b2b63b2010c6cac11bc2b328f",
+  "format": "RFC 7946 GeoJSON, longitude and latitude",
+  "processing": [
+    "Join L4165 edges at degree-two nodes. Keep complete branches inside the 19050 by 11430 m frame.",
+    "Use degree-one endpoints as orientation markers. Terminal names are editorial labels.",
+    "Subtract dissolved H2051 salt water from the frame with a 100 m margin. Inland water is omitted.",
+    "Return land to NAD83 and round to nine decimal places. Use EPSG:1188 for WGS 84 output."
+  ],
+  "limitations": "Statistical reference geometry only. Positions are approximate. No service or dock accuracy claim."
+}

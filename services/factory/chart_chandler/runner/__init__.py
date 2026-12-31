@@ -26,6 +26,7 @@ from .policies import (
     PENDING_VERSION as PENDING_VERSION,
     PLANNED as PLANNED,
     PLANNED_VERSION as PLANNED_VERSION,
+    SALISH_VERSION,
     STAGES as STAGES,
     Blocked,
     for_version,
@@ -302,7 +303,13 @@ class Runner:
         if spec.get("medium") == "web":
             workspace.require_web_workspace()
         limits = spec["limits"]
-        if (not isinstance(approval, dict) or spec.get("synthetic") is not True
+        initial = "APPROVED"
+        if version == SALISH_VERSION:
+            from .. import salish
+            if not salish.verify(spec, approval):
+                raise Blocked("unregistered public proof")
+            initial = "QUEUED"
+        elif (not isinstance(approval, dict) or spec.get("synthetic") is not True
                 or any(type(value) not in (int, float) or value != 0
                        for value in (limits.get("max_cost_usd"), approval.get("max_cost_usd")))):
             raise Blocked("only approved zero-cost synthetic runs")
@@ -319,9 +326,9 @@ class Runner:
         _sync_dir(self.runs)
         with self._transaction() as db:
             db.execute("""INSERT INTO jobs(id,state,spec_hash,approval_hash,version,deadline)
-                          VALUES(?,?,?,?,?,?)""", (job, "APPROVED", digest_bytes(spec_raw), digest_bytes(approval_raw),
+                          VALUES(?,?,?,?,?,?)""", (job, initial, digest_bytes(spec_raw), digest_bytes(approval_raw),
                                                   version, time.time() + min(1200, limits["max_runtime_seconds"])))
-            self._event(db, job, "APPROVED", "queued")
+            self._event(db, job, initial, "queued")
         return job
 
     def recent(self):
@@ -437,6 +444,11 @@ class Runner:
         and repair reads the recorded choice from inputs=. It never calls a model.
         Neither evidence pipeline may package a deliverable.
         """
+        if version == SALISH_VERSION:
+            from .. import salish
+            if (verify is not salish.verify or verify_evidence is not salish.verify_evidence
+                    or stages != salish.stages() or repair is not None):
+                raise Blocked("public proofs require the registered adapters")
         job, token = job_id, uuid4().hex
         installed = workspace.INSTALLED
         checked_hash = self._installed_spec_hash(job) if installed else None
@@ -709,7 +721,9 @@ class _Attempt:
     def _complete(self, accepted):
         with self.worker._transaction() as db:
             self.worker._owned(db, self.job, self.token)
-            if self.policy.recording or not accepted:
+            if self.version == SALISH_VERSION:
+                self.worker._event(db, self.job, "BLOCKED", "public proof awaits human review")
+            elif self.policy.recording or not accepted:
                 self.worker._event(db, self.job, "BLOCKED", "independent checks incomplete or failed")
             else:
                 self.worker._event(db, self.job, "ACCEPTED", "independent checks passed")

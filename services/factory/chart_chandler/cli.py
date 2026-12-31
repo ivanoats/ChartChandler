@@ -108,9 +108,28 @@ def main():
         if command == "package-benchmark":
             sub.add_argument("--review", required=True, type=Path)
             sub.add_argument("--confirm-owner-review", required=True, action="store_true")
+    public = commands.add_parser("salish-proof", help="Build the local San Juan print and offline web proofs")
+    public.add_argument("--output", type=Path, required=True)
+    decision = commands.add_parser("salish-decision", allow_abbrev=False,
+                                   help="Record a human review of the local San Juan pair")
+    decision.add_argument("directory", type=Path)
+    decision.add_argument("--sha256", required=True)
+    decision.add_argument("--reviewer", required=True)
+    decision.add_argument("--decision", choices=["approve", "revise", "reject"], required=True)
+    decision.add_argument("--notes", required=True)
+    decision.add_argument("--confirm-owner-review", action="store_true", required=True)
     args = parser.parse_args()
     cmd = args.command
     try:
+        if cmd == "salish-proof":
+            from .salish import build
+            print(json.dumps(build(args.output), indent=2))
+            return 0
+        if cmd == "salish-decision":
+            from .salish import record
+            record(args.directory, args.sha256, args.reviewer, args.decision, args.notes)
+            print("Recorded a local decision only. No release authorized.")
+            return 0
         if cmd in ("ai-plan", "ai-proof"):
             from .agents import plan
             from .agents.answers import Saved
