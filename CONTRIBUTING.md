@@ -8,7 +8,7 @@ After [workspace setup](README.md#set-up-the-workspace), install the lint tools 
 services/factory/.venv/bin/python scripts/check_portability.py
 ```
 
-Leave ports 3000 and 8000 free for the Studio smoke test. The public site test binds a temporary loopback port. For a targeted rerun, append one of the following step names. Each step stops on the first failed command and prints elapsed times.
+The Studio and public site tests use temporary loopback ports. For a targeted rerun, append one of the following step names. Each step stops on the first failed command and prints elapsed times.
 
 | Step | Checks |
 | --- | --- |
@@ -16,7 +16,7 @@ Leave ports 3000 and 8000 free for the Studio smoke test. The public site test b
 | `lint` | Ruff, relative Markdown targets and headings, and mypy |
 | `trials` | Synthetic print and web jobs, strict test discovery and browser checks |
 | `packages` | License separation and offline source and wheel builds |
-| `web` | Interrupted web rendering, recovery and the Studio preview |
+| `web` | Coordinates, API settings, web recovery, planning, offline errors, live run status and preview isolation |
 | `site` | Workshop diagrams and browser tests against the static export |
 
 Run `build` before testing the web apps. The [portability notes](docs/portability.md) explain which checks use local equipment. On both a local checkout and Linux CI, the public suite runs `scripts/run_tests.py --trials --strict`. Every skip requires the exact test ID, documented reason and an unavailable prerequisite. With the corresponding inputs enabled that test must run. Missing required atlas coverage, empty files and incomplete test runs fail the check. On an equipped Mac with every optional input configured, run `services/factory/.venv/bin/python scripts/run_tests.py --trials --require-all` to forbid any skips.

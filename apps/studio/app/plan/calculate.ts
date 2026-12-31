@@ -1,3 +1,4 @@
+import {factoryUrl} from "../factory";
 import Ajv2020 from "ajv/dist/2020";
 import schema from "../../../../spec/intake/proposal.schema.json";
 
@@ -26,7 +27,7 @@ export async function calculate(request: Request, operation: "proposals" | "prop
   const body = await request.arrayBuffer();
   if (body.byteLength !== Number(length)) return new Response(null, {status:400});
   try {
-    const response = await fetch("http://127.0.0.1:8000/v1/"+operation, {
+    const response = await fetch(factoryUrl(operation), {
       method:"POST", headers:{"Content-Type":"application/json"}, body,
       cache:"no-store", redirect:"error", signal:AbortSignal.timeout(5000)
     });

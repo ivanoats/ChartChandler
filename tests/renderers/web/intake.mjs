@@ -5,7 +5,7 @@ import {pathToFileURL} from "node:url";
 import assert from "node:assert/strict";
 import Ajv from "ajv/dist/2020.js";
 
-const base = "http://127.0.0.1:3219";
+const base = process.env.CHART_STUDIO_TEST_URL ?? "http://127.0.0.1:3219";
 const output = await mkdtemp("runs/intake-screen-");
 const json = async path => JSON.parse(await readFile(path,"utf8"));
 const ajv = new Ajv({strict:true});
@@ -91,23 +91,17 @@ try {
   assert.equal(blocked.questions.length,2);
   await fit("blocked");
   await page.setViewportSize({width:320,height:740});
-  const district = await json("examples/intake/district.json");
-  await control("source").selectOption("bbox");
-  for(const [i,key] of ["west","south","east","north"].entries())
-    await control(key).fill(String(district.geography.bbox[i]));
+  assert.deepEqual(await control("source").locator("option").evaluateAll(options =>
+    options.map(o => o.value).filter(Boolean)), ["copper-vale","juniper-wash"]);
+  await control("source").selectOption("copper-vale");
   await control("max_denominator").fill("");
-  for(const key of ["purpose","audience","page_budget"]) await control(key).fill(String(district[key]));
-  await control("priority").selectOption(district.priority);
-  for(const need of example.needs)
-    await page.locator('input[value="'+need+'"]').setChecked(district.needs.includes(need));
-  const custom = await submit("proposed");
-  assert.equal(custom.design.crs,"EPSG:32733");
-  assert.equal(custom.design.source_sha256,null);
-  assert.equal(custom.design.page_count,1);
+  await control("page_budget").fill("3");
+  const second = await submit("proposed");
+  assert.equal(second.answers.geography.source,"copper-vale");
+  assert.ok(second.design.source_sha256);
   await review.getByRole("button",{name:"Prepare MapSpecs"}).click();
-  assert.match(await review.getByRole("alert").innerText(), /pinned atlas source/);
-  assert.equal(await review.getByRole("button",{name:/Download .* MapSpec/}).count(),0);
-  await fit("district");
+  await review.getByRole("button",{name:"Download web MapSpec"}).waitFor();
+  await fit("copper-vale");
   if (process.argv[2]) {
     for (const width of [320,1260]) {
       await page.setViewportSize({width,height:900});

@@ -31,7 +31,7 @@ node tests/renderers/web/atlas-review.mjs runs/atlas-review-oe0ojarg/index.html
 
 Limit the first command with `--source copper-vale --style atlas-survey-v1` for a four-job smoke test. The default tests both valleys and all three palettes. Run the review command after the workers finish. It refuses ledgers with active journals. It creates a separate directory and ZIP. The ZIP includes the original, intermediate and final print and web views, editable data, per-attempt evaluations, paired evidence and a file manifest. Keep the original run directory for a full ledger audit.
 
-To inspect the actual Studio with isolated copies, build it and use the existing smoke harness. It starts temporary local servers on loopback ports 8000 and 3000, then stops them.
+To inspect the actual Studio with isolated copies, build it and use the existing smoke harness. It starts local servers on temporary loopback ports, then stops them.
 
 ```sh
 pnpm build

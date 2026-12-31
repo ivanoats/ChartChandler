@@ -1,3 +1,6 @@
+import {redirect} from "next/navigation";
+import {factoryOrigin, factoryUrl} from "./factory";
+import JobProgress from "./JobProgress";
 import type {ChartChandlerMapSpecV01} from "../../../spec/mapspec";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +13,7 @@ type Query = {run?:string; sheet?:string; prior?:string};
 
 async function registry<T>(path:string):Promise<T | null> {
   try {
-    const response = await fetch("http://127.0.0.1:8000/v1/" + path, {
+    const response = await fetch(factoryUrl(path), {
       cache:"no-store", redirect:"error", signal:AbortSignal.timeout(3000)
     });
     if (response.ok) return await response.json();
@@ -94,16 +97,32 @@ export default async function Studio({searchParams}:{searchParams:Promise<Query>
   const [drafts, jobs, query] = await Promise.all([
     registry<Draft[]>("drafts"), registry<Job[]>("recent"), searchParams
   ]);
-  const selected = jobs?.find(job => job.id === query.run) ?? jobs?.[0];
+  const available = Array.isArray(jobs) && Array.isArray(drafts);
+  // Bind the route before subscribing. A newer job must not steal this run
+  // when an event refreshes the server-rendered report and previews.
+  if (available && jobs.length && !query.run) {
+    const params = new URLSearchParams({run:jobs[0].id});
+    if (query.sheet) params.set("sheet", query.sheet);
+    if (query.prior) params.set("prior", query.prior);
+    redirect("/?" + params);
+  }
+  const selected = available ? jobs.find(job => job.id === query.run) : undefined;
   const brief = (job:Job) => drafts?.find(d => d.spec_sha256 === job.spec_sha256)?.spec;
   const spec = selected && brief(selected);
   const report = selected?.completed.includes("evaluate")
     ? await registry<{checks:Check[]}>(`jobs/${selected.id}/preview/evaluation.json`) : null;
-  const available = Array.isArray(jobs) && Array.isArray(drafts);
+  let notice;
+  if (!available) {
+    try {
+      notice = `Start the local factory API at ${factoryOrigin()} and reload the registry.`;
+    } catch {
+      notice = "Check CHART_CHANDLER_API_URL. The local factory API needs a loopback HTTP address.";
+    }
+  }
   return <main>
     <header><h1>Chart Chandler</h1><span>Local studio &nbsp; / &nbsp; {available ? "Connected" : "Offline"}</span></header>
     <a className="start-plan" href="/plan">Plan a map from reader requirements →</a>
-    {!available ? <p role="alert">Start the local Python API on port 8000 to load the registry.</p> :
+    {!available ? <p role="alert">{notice}</p> :
     <div className="workspace">
       <aside><h2>Recent runs</h2>
         {!jobs.length && <p>No runs yet.</p>}
@@ -119,18 +138,25 @@ export default async function Studio({searchParams}:{searchParams:Promise<Query>
         </details>)}
       </aside>
       {selected && spec ? <article>
-        <small>{spec.medium} &nbsp; / &nbsp; {selected.state.toLowerCase()} &nbsp; / &nbsp; {spec.geography.crs}</small>
+        <small>{spec.medium} &nbsp; / &nbsp; {spec.geography.crs}</small>
         <h2>{spec.title}</h2><p>{spec.purpose}</p>
+        <JobProgress key={selected.id} job={selected}/>
         {spec.style.profile_id.startsWith("atlas-")
           ? <AtlasReview job={selected} spec={spec} query={query}/>
           : selected.completed.includes("render") && (spec.medium === "print"
           ? <img src={`/preview/${selected.id}/map.png`} alt={`Print proof of ${spec.title}`}/>
-          : <iframe title={`Interactive preview of ${spec.title}`} src={`/preview/${selected.id}/index.html`}/>)}
+          : <iframe title={`Interactive preview of ${spec.title}`} src={`/preview/${selected.id}/index.html`} sandbox="allow-scripts"/>)}
         <h3>Independent checks</h3>
-        {!report ? <p>Evaluation unavailable. Review the job events in the CLI.</p> :
+        {!report ? <p>{selected.completed.includes("evaluate")
+          ? "The evaluation could not be loaded. Check the local factory API and reload."
+          : "No evaluation was recorded for this run."}</p> :
           report.checks.map(c => <div className="check" key={c.id}>
             <strong>{c.id}</strong><span className={c.verdict}>{c.verdict}</span><span>{c.observation}</span>
           </div>)}
+      </article> : query.run || selected ? <article>
+        <h2>Run unavailable</h2>
+        {selected ? <JobProgress key={selected.id} job={selected}/> : null}
+        <p>Choose a recent run with a registered brief.</p>
       </article> : <article>
         <small>Getting started</small><h2>Begin with a brief</h2>
         <p>Describe what the reader needs to do, then review the proposed medium, geography and sources.</p>
@@ -141,6 +167,6 @@ export default async function Studio({searchParams}:{searchParams:Promise<Query>
         <p>Approval and execution are available only in the local CLI.</p>
       </article>}
     </div>}
-    <footer>Read-only registry · Refresh for updates · Local candidates are for testing only.</footer>
+    <footer>Read-only registry · Live updates for the selected run · Local candidates are for testing only.</footer>
   </main>;
 }

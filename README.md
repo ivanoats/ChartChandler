@@ -144,7 +144,9 @@ uv run --project services/factory --frozen uvicorn chart_chandler.api:local_app 
 pnpm dev
 ```
 
-Open [the studio](http://127.0.0.1:3000). No HTTP route grants approval or runs the worker.
+Open [Studio](http://127.0.0.1:3000) and select a recent run. **Run history** shows stages, retries and the reason a run stopped. The selected run updates automatically. A completed render can still be blocked pending independent checks or human review. No HTTP route grants approval or runs the worker.
+
+Studio connects to `http://127.0.0.1:8000` by default. If the API uses another port, match it when starting Studio, for example `CHART_CHANDLER_API_URL=http://127.0.0.1:8050 pnpm dev`. Use a loopback HTTP origin only (`127.0.0.1`, `localhost` or `[::1]`). If the registry is offline, start the API and reload Studio. On the planning page you can retry with the same answers.
 
 ## Repeat the local benchmark
 
@@ -166,7 +168,7 @@ node scripts/proof-smoke.mjs "$PROOFS"
 uv run --project services/factory --group gis-check --frozen python scripts/check-gis.py "$PROOFS"
 ```
 
-The studio smoke test needs free loopback ports 8000 and 3000 and stops both processes. Without the benchmark paths or native flag, the associated integration tests skip. The full suite runs the Ajv corpus, so install the JavaScript dependencies first.
+The Studio smoke test uses temporary loopback ports and stops both processes. Without the benchmark paths or native flag, the associated integration tests skip. The full suite runs the Ajv corpus, so install the JavaScript dependencies first.
 
 ## Owner decision
 

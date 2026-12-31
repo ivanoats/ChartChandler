@@ -2,7 +2,7 @@
 
 > Names that start with `runs/` refer to proofs on the maintainer's Mac. They are not in this repository.
 
-Start with a reader task and an audience in your own words. Select the needs that should affect the design, enter a maximum page count and choose a synthetic trail or a custom WGS84 rectangle. Chart Chandler compares the layouts, shows how the area fits and explains the recommendation. No brief ID or renderer selection is required.
+Start with a reader task and an audience in your own words. Select the needs that should affect the design, enter a maximum page count and choose a synthetic trail. The CLI also accepts a WGS84 rectangle for planning only. Chart Chandler compares the layouts, shows how the area fits and explains the recommendation. No brief ID or renderer selection is required.
 
 ## Try the three examples
 
@@ -23,7 +23,7 @@ uv run --project services/factory --frozen uvicorn chart_chandler.api:local_app 
 pnpm dev
 ```
 
-Open [Plan a map](http://127.0.0.1:3000/plan). Set the task, audience, needs, geography and budget. Expand **Media, layout and scale limits** to add hard constraints. Choose **Propose design**. Save the answers and proposal JSON before changing a field. Edits clear the recommendation and cancel outstanding requests. The planner retains no session or history.
+Open [Plan a map](http://127.0.0.1:3000/plan). Set the task, audience, needs, geography and budget. Studio offers Copper Vale and Juniper Wash because both have pinned map data. The [Studio setup instructions](../README.md#development-and-review) cover the local API address. Expand **Media, layout and scale limits** to add hard constraints. Choose **Propose design**. Save the answers and proposal JSON before changing a field. Edits clear the recommendation and cancel outstanding requests. The planner retains no session or history.
 
 ## From the command line
 
