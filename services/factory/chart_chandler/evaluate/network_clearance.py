@@ -26,11 +26,11 @@ def _parallel(leader, network):
     return strips
 
 
-def group_lines(sheet, version, size, ink, names):
+def group_lines(sheet, version, size, ink):
     """Reconstruct a word break only inside one double-height printed background.
 
     Preserve distinct neighbouring names, including failed overlapping layouts.
-    The source check still requires the exact set of resulting stop names.
+    registered_stops checks the joined words against the names for this sheet.
     """
     step, pad = 1.15 * size, .05 * size
     height = 16 * size / 11 - 2 + step
@@ -57,13 +57,14 @@ def group_lines(sheet, version, size, ink, names):
             used.add(i)
         first, last = (labels[i] for i in indexes)
         name = first["name"] + " " + last["name"]
-        require(name in names, f"Unexpected two-line stop name {name}")
+        require(len(name.split()) == 2, "Expected two words in wrapped stop name")
         a, b = first["box"], last["box"]
         require(abs(last["baseline"]-first["baseline"]-step) < .05 and abs((a[0]+a[2]-b[0]-b[2])/2) < .05,
                 "Changed stop line spacing or alignment")
         require(a[3] < b[1] and abs(min(a[0], b[0])-x-pad) < .05 and abs(u-max(a[2], b[2])-pad) < .05,
                 "Overlapping lines or wrong label background width")
-        merged[indexes[0]] = dict(name=name, size=size, color=ink, lines=2,
+        merged[indexes[0]] = dict(name=name, size=first["size"], color=first["color"], lines=2,
+                                  rows=(first, last),
                                   box=(min(a[0], b[0]), a[1], max(a[2], b[2]), b[3]))
     sheet["labels"] = [merged.get(i, row) for i, row in enumerate(labels) if i not in used or i in merged]
 
@@ -92,6 +93,27 @@ def _stacked(a, b):
     left, top, right, bottom = b["box"]
     return (min(u, right) - max(x, left) >= .5 * min(u-x, right-left)
             and max(top-v, y-bottom) < .75 * min(a["size"], b["size"]))
+
+
+def _association_issues(sheet, anchors, linked):
+    """V2 can retain old positions on exhaustion. Check the PDF regardless of how the search ended."""
+    labels = sheet["labels"]
+    page = sheet["page"]
+    for label in labels:
+        name = label["name"]
+        if name in linked:
+            continue
+        # Test the complete name and each visible row at its printed position.
+        for row in (label, *label.get("rows", ())):
+            x, y, u, v = row["box"]
+            center = ((x+u)/2, (y+v)/2)
+            own = math.dist(center, anchors[name])
+            if any(math.dist(center, xy) <= own for other, xy in anchors.items() if other != name):
+                yield f"Page {page}: {name} text center favors another stop or ties"
+                break
+    for a, b in combinations(labels, 2):
+        if _stacked(a, b):
+            yield f"Page {page}: {a['name']} / {b['name']} stacked too closely"
 
 
 def associations(sheet, control):
@@ -217,6 +239,8 @@ def inspect(sheet, control, anchors):
             issues.append(f"Page {page}: {name} needs a leader")
     if any(a.intersects(b) for a, b in combinations(linked.values(), 2)):
         issues.append(f"Page {page}: leaders cross")
+    if sheet.get("road_clearance") == "2":
+        issues.extend(_association_issues(sheet, anchors, linked))
     m = measure(sheet, control)
     unit = "leader" if m["leaders"] == 1 else "leaders"
     return (f"Page {page} has {m['leaders']} {unit}, {m['leader_total_pt']:.1f} pt total, "

@@ -3,6 +3,7 @@ from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 
 from reportlab.pdfgen.canvas import Canvas
 from shapely import LineString, Point, box
@@ -148,7 +149,7 @@ class NetworkClearance(TestCase):
 
         def group(rows, masks, version="2"):
             s = dict(labels=rows, backings=masks)
-            network.group_lines(s, version, 11, 23, {"West Shelf"})
+            network.group_lines(s, version, 11, 23)
             return s["labels"]
 
         # A geometric match must not depend on PDF content-stream order.
@@ -157,7 +158,12 @@ class NetworkClearance(TestCase):
         self.assertEqual(len(group([first, last], [(18, 16, 52, 30), (20, 31, 50, 45)])), 2)
         with self.assertRaisesRegex(ValueError, "earlier placement"):
             group([first, last], [rect], "1")
-        for changed in (dict(name="Bend"), dict(baseline=41), dict(box=(23, 30.325, 49, 42.325)),
+        self.assertEqual(label["rows"], (first, last))
+        # The independent per-sheet inventory determines which names are valid.
+        wrong = group([first, dict(last, name="Bend")], [rect])
+        with self.assertRaisesRegex(ValueError, "missing or unexpected name"):
+            atlas.registered_stops(dict(page=1, labels=wrong), {"stop": ("West Shelf", (5, 30))})
+        for changed in (dict(name="Two Words"), dict(baseline=41), dict(box=(23, 30.325, 49, 42.325)),
                         dict(color=24), dict(size=10), dict(font="LiberationSans-Regular")):
             with self.subTest(changed=changed), self.assertRaises(ValueError):
                 group([first, dict(last, **changed)], [rect])
@@ -177,6 +183,51 @@ class NetworkClearance(TestCase):
             options = {"repair": repair} if repair and key == "render" else {}
             callbacks[key](spec, paths, path, **options)
         return spec, paths["render"], paths["source"]
+
+    def test_v2_rejects_competing_centers_and_stacks_independently(self):
+        sheet = dict(page=1, labels=[dict(name="A", box=(20, 14, 70, 26), size=11),
+                                     dict(name="B", box=(34, 50, 60, 62), size=11)],
+                     layers={}, backings=[(18, 13, 72, 27), (32, 49, 62, 63)], leaders=[])
+        anchors = {"A": (10, 20), "B": (46, 40)}
+        control = dict(objects={})
+        # A's left edge is nearest its own dot but the center is nearer B.
+        self.assertFalse(list(atlas._attachments(sheet, anchors)))
+        self.assertFalse(network.inspect(dict(sheet, road_clearance="1"), control, anchors)[1])
+        sheet["road_clearance"] = "2"
+        _, issues = network.inspect(sheet, control, anchors)
+        self.assertEqual(len(issues), 1)
+        self.assertIn("A text center", issues[0])
+        linked = dict(sheet, leaders=[[(10, 20), (18, 20)]])
+        self.assertFalse(network.inspect(linked, control, anchors)[1])
+
+        # Two unrelated full names read like rows of one label even with
+        # distinct, correctly registered dots and no overlap.
+        sheet["labels"][1]["box"] = (20, 32, 70, 44)
+        sheet["backings"][1] = (18, 31, 72, 45)
+        anchors["B"] = (80, 38)
+        self.assertFalse(network.inspect(dict(sheet, road_clearance="1"), control, anchors)[1])
+        _, issues = network.inspect(sheet, control, anchors)
+        self.assertEqual(len(issues), 1)
+        self.assertIn("A / B stacked", issues[0])
+
+    def test_exhausted_search_still_requires_v2_association_on_paper(self):
+        task = agent_screen.protocol(True)[0]["maps"]["brook"]
+        with patch("chart_chandler.renderers.print.network.VISIT_LIMIT", 1):
+            spec, art, source = self.render(dict(task, road_clearance=True))
+        manifest = atlas.read(art, "run.json")
+        self.assertEqual(manifest["versions"]["stream_clearance_fallback"],
+                         "1:preferred:limited:retained,2:preferred:limited:retained")
+        report = atlas.inspect_atlas(spec, art, source)
+        rows = {row["id"]: row for row in report["checks"]}
+        for key in ("DEL-01", "PRT-02", "PRT-03", "GEO-02"):
+            self.assertEqual(rows[key]["verdict"], "pass", rows[key])
+        self.assertEqual(rows["LBL-01"]["verdict"], "fail")
+        self.assertIn("Fern Steps text center", rows["LBL-01"]["observation"])
+        self.assertIn("Fern Steps / Scree Fan stacked", rows["LBL-01"]["observation"])
+        manifest["versions"].pop("road_clearance")
+        save(art/"run.json", manifest)
+        with self.assertRaisesRegex(ValueError, "road clearance version"):
+            atlas.print_sheets(art, spec, 2)
 
     def test_retained_no_fit_still_checks_every_stop_on_paper(self):
         task = dict(
@@ -210,6 +261,8 @@ class NetworkClearance(TestCase):
         spec, = drafts(propose(dict(task, road_clearance=True)), version="0.2")
         palette = spec["style"]["palette"]
         art = Path(self.enterContext(TemporaryDirectory()))
+
+        save(art/"run.json", dict(versions=dict(road_clearance="2")))
 
         def probe(changed=None, alpha=1, mask=False):
             canvas = Canvas(str(art/"atlas.pdf"), pagesize=(450, 666))

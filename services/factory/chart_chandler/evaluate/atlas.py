@@ -417,6 +417,9 @@ def print_sheets(art, spec, count):
         from .planned import binding
         request = binding(spec)
         answers = request["answers"]
+    if answers.get("road_clearance"):
+        road_version = read(art, "run.json").get("versions", {}).get("road_clearance")
+        require(road_version in ("1", "2"), "Missing or different road clearance version")
     edition, composition = answers.get("edition"), answers.get("composition")
     width, height = dimensions(spec)
     position = placement(composition, width, height)
@@ -535,12 +538,10 @@ def print_sheets(art, spec, count):
                     for kind in ("woodland", "water"):
                         if matches(kind, d["fill"]):
                             sheet["layers"].setdefault(kind, []).append(coords+[coords[0]])
-            if answers.get("road_clearance") and sheet["labels"]:
+            if answers.get("road_clearance"):
                 from .network_clearance import group_lines
-                version = read(art, "run.json")["versions"]["road_clearance"]
-                original = read(ROOT / "fixtures", Path(spec["sources"][0]["uri"]).name)
-                names = {f["properties"]["name"] for f in original["features"] if f["properties"]["kind"] == "stop"}
-                group_lines(sheet, version, request["label_pt"], int(colors["ink"][1:], 16), names)
+                sheet["road_clearance"] = road_version
+                group_lines(sheet, road_version, request["label_pt"], int(colors["ink"][1:], 16))
             sheets.append(sheet)
     return sheets
 
