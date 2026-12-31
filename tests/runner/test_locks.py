@@ -11,7 +11,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from chart_chandler.contracts import ROOT
-from chart_chandler.runner import Busy, STAGES, Runner
+from chart_chandler.runner import Busy, STAGES, Runner, _Claim
 
 APPROVAL = {"max_cost_usd": 0, "test_double": True}
 
@@ -58,6 +58,46 @@ class DatabaseLocks(TestCase):
         result = self.work(worker, job, lambda: self.lock(6))
         self.assertEqual(result["state"], "PACKAGED")
         self.assertEqual(result["repairs"], {})
+
+    def test_reader_delays_initial_claim_commit(self):
+        worker = Runner(self.root, lease_seconds=6)
+        job = worker.enqueue(self.spec, APPROVAL)
+        # A shared reader lets the claim calculate its expiry and write, but
+        # holds COMMIT until less than a full heartbeat interval remains.
+        self.lock(4.5, "BEGIN")
+        result = self.work(worker, job, lambda: time.sleep(3))
+        self.assertEqual(result["state"], "PACKAGED")
+        self.assertEqual(result["repairs"], {})
+
+    def test_reader_delays_renewal_commit(self):
+        worker = Runner(self.root, lease_seconds=6)
+        job = worker.enqueue(self.spec, APPROVAL)
+        with worker._transaction() as db:
+            db.execute("UPDATE jobs SET lease='owner', expires=1006 WHERE id=?", (job,))
+        claim = _Claim(worker, job, "owner", 1006, 1100)
+        reader = self.lock(10, "BEGIN")
+        waits = []
+
+        # Use real SQLite contention and advance the clock only at the two
+        # waits. The renewal starts at 1002 but commits late at 1005.
+        def wait(seconds):
+            waits.append(seconds)
+            if len(waits) == 1:
+                clock.return_value += seconds
+            elif len(waits) == 2:
+                self.assertEqual(claim.expires, 1006)
+                clock.return_value = 1005
+                self.release.set()
+                reader.result()
+            else:
+                return True
+            return False
+
+        with patch("chart_chandler.runner.time.time", return_value=1000) as clock, patch.object(claim.stop, "wait", wait):
+            worker._pulse(claim)
+        self.assertEqual(claim.expires, 1008)
+        self.assertEqual(waits[0], 2)
+        self.assertEqual(waits[2], 0)  # The next heartbeat is already due.
 
     def test_heartbeat_retries_and_keeps_the_lease(self):
         worker = Runner(self.root, lease_seconds=12)

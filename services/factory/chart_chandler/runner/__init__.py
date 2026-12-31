@@ -383,7 +383,13 @@ class Runner:
     def _pulse(self, claim):
         context = _ACTIVE.set(claim)
         try:
-            while not claim.stop.wait(self.lease / 3):
+            interval = self.lease / 3
+            while True:
+                # Expiry was calculated before COMMIT. A shared reader can
+                # consume the first interval of the claim or any renewal.
+                remaining = claim.expires - time.time()
+                if claim.stop.wait(max(0, min(interval, remaining - 2 * interval))):
+                    return
                 with self._transaction() as db:
                     self._owned(db, claim.job, claim.token)
                     expires = time.time() + self.lease
