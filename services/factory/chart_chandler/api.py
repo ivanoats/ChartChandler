@@ -43,7 +43,7 @@ def create_app(schema_path: Path, db_path: Path) -> FastAPI:
             return JSONResponse(status_code=403, content={"detail": "Local host only"})
         if request.method not in {"GET", "HEAD", "OPTIONS"} and ("origin" in request.headers or "sec-fetch-site" in request.headers):
             return JSONResponse(status_code=403, content={"detail": "Browser writes require a future same-origin proxy"})
-        if request.method == "POST" and request.scope["path"] in {"/v1/drafts", "/v1/proposals", "/v1/proposal-drafts"}:
+        if request.method == "POST" and request.scope["path"] in {"/v1/drafts", "/v1/briefs", "/v1/proposals", "/v1/proposal-drafts"}:
             if request.headers.get("content-type","").split(";")[0] != "application/json":
                 return JSONResponse(status_code=415, content={"detail":"Expected JSON"})
             # Reject chunked or oversized writes before buffering the body.
@@ -66,6 +66,20 @@ def create_app(schema_path: Path, db_path: Path) -> FastAPI:
     @app.get("/health")
     def health():
         return {"status": "ok", "execution_enabled": False}
+
+    @app.post("/v1/briefs")
+    def brief(request: Request):
+        from .agents.brief import draft
+        payload = request.state.answers
+        if not isinstance(payload, dict) or set(payload) != {"brief"}:
+            raise HTTPException(422, "Supply only a brief.")
+        try:
+            result = draft(payload["brief"], db_path.parent / "brief-answers")
+        except ValueError as exc:
+            raise HTTPException(422, "Check the brief (up to 8 KiB) and its saved answer.") from exc
+        except OSError as exc:
+            raise HTTPException(503, "Local brief storage unavailable.") from exc
+        return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
     @app.post("/v1/proposals")
     def proposal(request: Request):
