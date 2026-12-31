@@ -100,7 +100,44 @@ try {
       await button(stop, dialog.locator(".stoplist")).click();
       assert.equal(await dialog.locator("h3").innerText(), stop);
       assert((await dialog.locator(".target").count()) >= 3);
+      // A resized window or rotated phone keeps the stop and the zoom.
+      const zoomed = () =>
+        dialog.evaluate((d) => {
+          const map = d.querySelector(".detail-map").getBoundingClientRect();
+          const paper = d.querySelector(".paper").getBoundingClientRect();
+          return paper.width / Math.max(map.width, (map.height * 1200) / 820);
+        });
+      const { height } = p.viewportSize();
+      const zoomBefore = await zoomed();
+      await p.setViewportSize(
+        phone
+          ? { width: height, height: width }
+          : { width: width - 90, height },
+      );
+      await p.waitForFunction(
+        (w) => innerWidth === w,
+        phone ? height : width - 90,
+      );
+      await p.waitForTimeout(150);
+      assert.equal(await dialog.locator("h3").innerText(), stop);
+      assert(Math.abs((await zoomed()) - zoomBefore) < 0.02);
+      await p.setViewportSize({ width, height });
+      await p.waitForTimeout(150);
+      // Names stay readable at every zoom.
+      const nameSizes = () =>
+        dialog.locator(".pinname").evaluateAll((names) =>
+          names.map((t) => {
+            const m = t.getScreenCTM();
+            return (
+              parseFloat(getComputedStyle(t).fontSize) * Math.hypot(m.a, m.b)
+            );
+          }),
+        );
+      const readable = (sizes) =>
+        sizes.length >= 3 && sizes.every((n) => n > 12 && n < 20);
+      assert(readable(await nameSizes()));
       await button("Reset map", dialog).click();
+      assert(readable(await nameSizes()), name + " labels at " + width);
       assert(await button("Zoom out", dialog).isDisabled());
       await button("Close map", dialog).click();
     }
