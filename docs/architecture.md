@@ -36,6 +36,7 @@ The factory selects a [policy](../services/factory/chart_chandler/runner/policie
 | `factory-0.3.1-pending` | Fixed benchmark specs and the six registered reading tasks, under a test approval only | source, design, selection, render, candidate, evaluate, evidence |
 | `factory-0.3.1-planned` | Drafts made from a proposal | The same seven. The last four repeat with a numbered suffix for each attempt |
 | `factory-0.3.1-agents` | Eligible planned print jobs with separate agent authorization | The planned stages plus critique and choice in each attempt |
+| `factory-0.3.1-visual` | [Opt-in synthetic print jobs](adr/046-visual-repair.md) under a zero-dollar visual grant | Replay sheet critique after machine checks, permit targeted label repair and select the best checked candidate |
 | `factory-0.3.1-salish-proof` | Two fixed [San Juan proofs](adr/044-san-juan-proof.md) with source permission only | source, design, render, evaluate |
 
 The ordinary and San Juan workers write run and evaluation records. San Juan uses a separate proof request and stays outside the draft approval flow. The other policies also write the [v0.3 records](contracts-v0.3.md) linking each decision, candidate and finding. The planned and agent policies retain complete attempts for [owner review](human-review.md). Agent jobs replay [saved answers](adr/042-agent-jobs.md).

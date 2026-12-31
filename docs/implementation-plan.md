@@ -39,7 +39,7 @@ Keep safety and recovery fixes moving alongside A–C. Finish worker reliability
 | 6 · First real map | One licensed, pinned dataset through both media | 5, owner review and explicit dataset approval |
 | 7 · Agents | Agents that draft the brief, design the map, review it and repair it, while code draws the geography and a person decides | E4 for the record, E1 and E3 for measurement, and approval of a model and budget before any real call |
 
-Use feature branches from current main, separate commits and pull requests for review. Keep proof files, private rosters and local records out of Git. No deployments, recruitment, human responses or publication of evidence. Before any real call the software user approves the proposed model and run budget. Offer clearly labeled Fibonacci presets from 3 through 144. CI and automated tests use replay only. Never rewrite historical evidence. Record each changed result with its baseline, reason, tests and limitations. Run the factory suite, type checks, builds and relevant acceptance tests under [CONTRIBUTING](../CONTRIBUTING.md). Treat unavailable coverage explicitly.
+Use feature branches from current main, separate commits and pull requests for review. Keep proof files, private rosters and local records out of Git. No deployments, recruitment, human responses or publication of evidence. Before any real call the software user approves the proposed model and run budget. Offer clearly labeled Fibonacci presets from 3 through 144 USD per map job. CI and automated tests use replay only. Never rewrite historical evidence. Record each changed result with its baseline, reason, tests and limitations. Run the factory suite, type checks, builds and relevant acceptance tests under [CONTRIBUTING](../CONTRIBUTING.md). Treat unavailable coverage explicitly.
 
 ## Phase 1 · Worker reliability
 
@@ -165,7 +165,7 @@ A software factory is a set of agents that coordinate to build software. ChartCh
 
 Code keeps drawing the geography. An agent chooses how the map looks and what to fix, never where something is or what it is called.
 
-This is a plan only. It authorizes no model calls in normal jobs, spending or new dependencies.
+The [replay workflow](visual-jobs.md) implements a bounded first pass under [ADR-046](adr/046-visual-repair.md). The user approves the proposed models and a combined USD cap per map job. Only a $0 replay can run. Intake and design use local rules, critique and repair use saved answers. The [public screening protocol](../fixtures/oracles/agent-trials.md) defines controls before any live trial. Free-form design, repairs beyond labels and leaders, measured model benefit, withheld cases and human comparisons remain open.
 
 ```mermaid
 flowchart TD
@@ -173,7 +173,8 @@ flowchart TD
   B --> C{You confirm the requirements}
   C --> D[Design agent]
   D --> P{You approve the exact draft}
-  P --> R[Code draws the map]
+  P --> U{You approve models and USD per map job}
+  U --> R[Code draws the map]
   R --> E[Independent checks, code]
   E -->|pass| V[Review agent]
   E -->|repairable fault| F[Repair agent]
@@ -195,13 +196,13 @@ flowchart TD
 | Independent checks | Whether the map is correct. A failure is final for that version | Be overruled by an agent |
 | Review agent | What looks wrong or hard to read, and whether to send the map back | Pass a failed check or approve a map |
 | Repair agent | Which allowed change to try next | Go beyond the approved limits |
-| You | The requirements, the draft and whether the map is good | |
+| Software user | The requirements, exact draft, proposed models, total USD per map job and final map decision | |
 
 ### 7.1 Set the boundary first
 
 Write a decision record that extends [ADR-003](adr/003-orchestration.md), then build the shared part. It must also change two earlier decisions. [ADR-011](adr/011-bounded-repair.md) limits repairs to label placement under a fixed policy, and [ADR-015](adr/015-quality-authorities.md) makes model critique advisory. Here a review can also start a repair, but independent checks keep their veto and approval stays with a person.
 
-- Done for detached proofs in [ADR-041](adr/041-saved-answers.md): answers saved before use, restarts that reuse them, and import tests. [ADR-042](adr/042-agent-jobs.md) connects the worker: a separate kind of job records a review and a repair choice as stages, on saved answers only. A finding cannot start a repair until 7.4, and no job calls a model.
+- Done for detached proofs in [ADR-041](adr/041-saved-answers.md): answers saved before use, restarts that reuse them, and import tests. [ADR-042](adr/042-agent-jobs.md) connects the worker: a separate kind of job records a review and a repair choice as stages, on saved answers only. That worker keeps measured triggers only. The visual policy adds the 7.4 finding trigger. No job calls a live model.
 - Put the agents in a new `agents` package. The runner calls them through one interface. The renderers and evaluator must not import it, and a test enforces that. With no model configured, the factory behaves exactly as it does now.
 - Use one small provider-neutral call: instructions, input and a JSON Schema go in, validated JSON comes out. Reject anything that fails the schema. The existing worker coordinates the agents as recorded stages, so no separate agent framework is needed.
 - Give the agents no tools, file access, approval token or ledger access. Treat request text and map labels as data, never as instructions.

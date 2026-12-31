@@ -8,6 +8,7 @@ Last checked 2026-12-31. Update this page when a capability or gate changes, and
 |---|---|---|
 | Verify the installed proposal CLI with two Juniper Wash budgets | macOS, Linux | [Quickstart](../README.md#quickstart) |
 | Follow a selected job through retries, failure or completion and inspect isolated previews | macOS, Linux | [Studio](../README.md#development-and-review) |
+| Draft requirements from a paragraph, compare registered print options and replay a sheet repair | Studio intake and local CLI | [Visual jobs](visual-jobs.md) |
 | Propose a layout and scale from a reader brief | macOS, Linux | [Intake](intake.md) |
 | Register an ordinary synthetic route and check independent expectations | macOS, Linux | [Source catalog](atlas.md#register-a-synthetic-route) |
 | Route atlas in print and on the web, with label repair | macOS, Linux | [Atlas](atlas.md) |
@@ -31,6 +32,7 @@ The [San Juan proof](salish-sources.md) draws four ferry terminals and their int
 
 ## Not built
 
+- Live inference or paid execution in a factory job. Positive USD budgets are planning records only.
 - Arbitrary uploads, other public datasets or live sources.
 - Native print rendering on Linux.
 - Hosting, user accounts or publication from the factory.

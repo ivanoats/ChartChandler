@@ -15,7 +15,7 @@ The owner authorizes paid model access on 2026-12-31 as a product requirement, w
 - At least one paid subscription to a frontier model may be used. More than one may be used when a run compares hosted models, including putting Claude against Codex.
 - A local harness such as Ollama may be used instead of or beside a hosted model.
 - ChartChandler proposes the model and budget for the run. The software user must explicitly approve both before the first real call, including local inference. A changed model or higher spending cap needs fresh approval. A configured provider, suggested value or agent decision never grants permission.
-- Show the unit and scope alongside the proposed cap. Offer Fibonacci presets such as 3, 5, 8, 13, 21, 34, 55, 89 and 144. Keep zero available for replay. The suggestions confer no spending authority and leave existing zero-cost workers unchanged.
+- Show the combined cap in USD per map job across all agents and retries. Offer Fibonacci presets such as 3, 5, 8, 13, 21, 34, 55, 89 and 144. Keep zero available for replay. The suggestions confer no spending authority and leave existing zero-cost workers unchanged.
 - CI and automated tests use saved answers and make no model calls.
 - Models may only process synthetic inputs. The [San Juan proof](044-san-juan-proof.md) remains isolated from model use. No client data, no online data sources, and never send data off-device automatically.
 
