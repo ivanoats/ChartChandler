@@ -1,4 +1,6 @@
 # Architecture decision log
+Commit ids in this log and in older records refer to private history from before the public release.
+
 Date: 2026-12-27. Accepted means implementation direction for local prototype, not verified production readiness. Conditional choices have measurable spike gates.
 
 | ID | Decision | Status | Revisit |

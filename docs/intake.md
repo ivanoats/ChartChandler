@@ -1,14 +1,16 @@
 # Plan a map without a registered brief
 
+> Names that start with `runs/` refer to proofs on the maintainer's Mac. They are not in this repository.
+
 Start with a reader task and an audience in your own words. Select the needs that should affect the design, enter a maximum page count and choose a synthetic trail or a custom WGS84 rectangle. Chart Chandler compares the layouts, shows how the area fits and explains the recommendation. No brief ID or renderer selection is required.
 
 ## Try the three examples
 
 | Input | Offline review | What to notice |
 |---|---|---|
-| [Sketch workshop](../examples/intake/workshop.json) | [Two sheets](../runs/planning-proofs/workshop.html) | A shared paper and tablet edition calls for Ink, 14 pt reference labels and a 1:30,000 series. The shaded band shows the join. |
-| [Fictional district](../examples/intake/district.json) | [One overview](../runs/planning-proofs/district.html) | With up to three pages available, prioritizing fewer sheets picks one web reference frame at 1:40,000. Switching to detail picks three at 1:20,000. The outline represents requested bounds. |
-| [Conflicting limits](../examples/intake/conflict.json) | [Two ways to revise](../runs/planning-proofs/conflict.html) | Juniper Wash cannot fit one sheet at 1:20,000. Keep the scale and allow three pages, or keep one page and allow 1:40,000. No compromise is applied automatically. |
+| [Sketch workshop](../examples/intake/workshop.json) | Two sheets (`runs/planning-proofs`) | A shared paper and tablet edition calls for Ink, 14 pt reference labels and a 1:30,000 series. The shaded band shows the join. |
+| [Fictional district](../examples/intake/district.json) | One overview | With up to three pages available, prioritizing fewer sheets picks one web reference frame at 1:40,000. Switching to detail picks three at 1:20,000. The outline represents requested bounds. |
+| [Conflicting limits](../examples/intake/conflict.json) | Two ways to revise | Juniper Wash cannot fit one sheet at 1:20,000. Keep the scale and allow three pages, or keep one page and allow 1:40,000. No compromise is applied automatically. |
 
 The reviews open directly from disk on the original machine. Generated outputs are ignored by Git. Use synthetic requirements only.
 

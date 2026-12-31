@@ -1,6 +1,8 @@
 # Six reading tasks through the v0.3 worker
 
-Open the [field proofs](../runs/reading-room-qt9gby8_/index.html) or extract the [portable archive](../runs/reading-room-qt9gby8_.zip) and open index.html. Choose a valley and a task. The print PDF and interactive map open on the selected sheet. Expand the design and checks below the map for the candidate manifest, intent, source, style, plan and independent QA for each run.
+> Names that start with `runs/` refer to proofs on the maintainer's Mac. They are not in this repository.
+
+The field proofs are in `runs/reading-room-qt9gby8_`, with a portable ZIP beside them. Open index.html. Choose a valley and a task. The print PDF and interactive map open on the selected sheet. Expand the design and checks below the map for the candidate manifest, intent, source, style, plan and independent QA for each run.
 
 ## What to compare
 
@@ -19,7 +21,7 @@ These are proposed page budgets and synthetic reading tasks. New runs use Report
 
 ## Evidence and limits
 
-Each of six tasks ran as separate print and web jobs, once uninterrupted and once with a forced process exit after the render rename. All 24 reached the review gate. Independent inspection checked 11 print frames and the same frames at 390 and 1280 CSS pixels. It compared projected features against pinned WGS84 sources, checked labels, margins, map scales and PDF raster parity, and exercised web controls. A6 verified that repeated products were byte-identical within each medium. The shared atlas plan matched across media. Each job keeps its own identifiers, timestamps and original findings. The [comparison](../runs/reading-room-qt9gby8_/comparison.json) preserves their bindings.
+Each of six tasks ran as separate print and web jobs, once uninterrupted and once with a forced process exit after the render rename. All 24 reached the review gate. Independent inspection checked 11 print frames and the same frames at 390 and 1280 CSS pixels. It compared projected features against pinned WGS84 sources, checked labels, margins, map scales and PDF raster parity, and exercised web controls. A6 verified that repeated products were byte-identical within each medium. The shared atlas plan matched across media. Each job keeps its own identifiers, timestamps and original findings. The comparison preserves their bindings.
 
 All 33 viewer checks at 320, 390 and 1360 CSS pixels passed. Labels in a fitted landscape overview are small on narrow phones. Selecting a stop zooms to 2.7× on mobile. The new layout search avoids roads and the trail and penalizes obscured streams. Some short stream segments pass under label backgrounds. Inspect these areas before judging reader performance. The contour-like lines have no measured interval. All geography is fictional.
 

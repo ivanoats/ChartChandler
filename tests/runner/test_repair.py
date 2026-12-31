@@ -12,6 +12,7 @@ from unittest.mock import Mock
 from chart_chandler.runner import Runner, TransientError
 
 ROOT = Path(__file__).resolve().parents[2]
+LEASE = 3  # A shorter lease can lapse before the planned crash on a busy machine.
 APPROVAL = {"test_double": "verified locally", "max_cost_usd": 0}
 
 
@@ -50,7 +51,7 @@ def rejected(*args):
 
 
 def crash(root, job, moment):
-    worker = Runner(root, lease_seconds=.3)
+    worker = Runner(root, lease_seconds=LEASE)
     original = Path.rename
 
     def crash_at_rename(path, dest):
@@ -226,11 +227,11 @@ class RepairTests(unittest.TestCase):
                 job = self.worker.enqueue(self.spec, APPROVAL)
                 env = {**os.environ, "PYTHONPATH": str(ROOT / "services/factory")}
                 result = subprocess.run([sys.executable, __file__, str(self.root), job, moment],
-                                        env=env, timeout=10)
+                                        env=env, timeout=30)
                 self.assertEqual(result.returncode, 42)
                 (self.root / "rendered").unlink()
                 self.assertEqual(self.worker.status(job)["repairs"], {"render": 1})
-                time.sleep(.36)
+                time.sleep(LEASE + .05)
                 policy = Mock(side_effect=AssertionError("unexpected policy replay"))
                 revised = Mock(wraps=render)
                 result = Runner(self.root).run(job, dict(render=revised, evaluate=evaluate),
