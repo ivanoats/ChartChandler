@@ -39,17 +39,31 @@ def trials():
 
 
 def packages():
+    if "UV_CACHE_DIR" not in os.environ:
+        os.environ["UV_CACHE_DIR"] = subprocess.check_output(["uv", "cache", "dir"], text=True).strip()
     run(PYTHON, "scripts/check_distributions.py")
 
 
 def web():
     output = run(PYTHON, "scripts/benchmark.py", "--example", "fictional-web", capture=True)
-    run("node", "scripts/studio-smoke.mjs", output.splitlines()[0])
+    # Keep the raw job records out of CI logs. The benchmark emits failed
+    # verdicts on stderr. Its first stdout line identifies the new ledger.
+    directory = Path(output.partition("\n")[0].strip())
+    if directory.parent != ROOT / "runs" or not (directory / "results.json").is_file():
+        sys.exit("Web benchmark did not report a completed run directory")
+    print("Clean and recovered web jobs verified. Human review remains pending.", flush=True)
+    run("node", "scripts/studio-smoke.mjs", str(directory))
+
+
+class SiteHandler(SimpleHTTPRequestHandler):
+    def log_request(self, code="-", size="-"):
+        if isinstance(code, int) and code >= 400:
+            super().log_request(code, size)
 
 
 def site():
     run(PYTHON, "apps/site/scripts/footprints.py", "--check")
-    handler = partial(SimpleHTTPRequestHandler, directory=str(ROOT / "apps/site/out"))
+    handler = partial(SiteHandler, directory=str(ROOT / "apps/site/out"))
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -71,12 +85,12 @@ def main():
         parser.error("Install the factory environment first with uv sync --locked --project services/factory --group lint")
     os.environ["PATH"] = str(Path(PYTHON).parent) + os.pathsep + os.environ["PATH"]
     os.environ["NEXT_TELEMETRY_DISABLED"] = "1"
-    if "UV_CACHE_DIR" not in os.environ:
-        os.environ["UV_CACHE_DIR"] = subprocess.check_output(["uv", "cache", "dir"], text=True).strip()
     try:
         for step in ([args.step] if args.step else STEPS):
             print(f"\nRunning {step}", flush=True)
             STEPS[step]()
+    except FileNotFoundError as exc:
+        sys.exit(f"{step} requires {exc.filename}. Check the workspace setup and PATH.")
     except subprocess.CalledProcessError as exc:
         sys.exit(f"{step} failed with exit code {exc.returncode}")
 

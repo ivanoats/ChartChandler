@@ -9,17 +9,19 @@ The [standard atlas](adr/027-bundled-typefaces.md) uses three [Liberation 2.1.5 
 - A PDF embeds only the glyphs it uses. Rebuild each subset from the pinned file and the character map in the PDF. Compare the embedded font bytes and check the face used for stop names. A deliberately swapped font stream must fail even if its name stays the same.
 - Decode the font embedded in each web page and check the CSS for stop labels. Check both media against their candidate manifests and recorded font set.
 
-This establishes the source of the typefaces. It makes no claim that every PDF, screenshot or operating system draws identical pixels. Existing profiles retain their historical rules.
+Both the PDF producer and the subset reconstruction use ReportLab. The independent file pins and swapped-stream check detect substitution. A shared subsetting defect could escape detection. It makes no claim that every PDF, screenshot or operating system draws identical pixels. Existing profiles retain their historical rules.
 
 ## Independent print stages
 
-The [public dispatch tests](../tests/renderers/print/test_stage_dispatch.py) run Press and ReportLab on Reed Fen with Survey preparation, Compositor lettering and PDFium. They project eight stop coordinates from the original geographic features and inspect the PNG at those locations. They also check the names in the PDF. Only the portable ReportLab test supplies bundled fonts in place of the local Field faces. The real edition test still requires its original files.
+The [public dispatch tests](../tests/renderers/print/test_stage_dispatch.py) run Press and ReportLab on Reed Fen with Survey preparation, Compositor lettering and PDFium. They project eight stop coordinates from the original geographic features and inspect the PNG at those locations. The frame offsets and sheet size are fixed Folio test controls. A layout change requires reviewing those controls. Nine samples per marker check the diamond’s centre, arms and outside corners. This is a placement and shape check at selected points. It cannot certify the complete outline. Only the portable ReportLab test supplies bundled fonts in place of the local Field faces. The real edition test still requires its original files.
 
 Explicit Poppler requests require the pinned local macOS binary. Both painters must reject a missing binary before producing a file. The standard atlas needs neither Poppler nor the proprietary edition faces. See [ADR-032](adr/032-independent-stages.md).
 
 ## What stays local
 
-The [strict runner](../scripts/run_tests.py) lists the exact optional cases. It checks the reason and prerequisite for each reported skip. A new test in the same file has no automatic exemption.
+GitHub runs these checks on Linux. The macOS checks run locally. CI has no coverage of the pinned Mac binary, proprietary edition faces or QGIS. Windows is outside the supported setup.
+
+The [strict runner](../scripts/run_tests.py) lists the exact optional cases. It checks the reason and prerequisite for each reported skip. A new test in the same file has no automatic exemption. The runner requires every listed test and the atlas delivery test to be present. It compares the discovered and executed counts in every test module. On an equipped Mac, use `--require-all` with the public trials and all optional inputs to fail on even one skip.
 
 - The [QGIS checks](../tests/renderers/print/README.md) require the separate renderer. The [benchmark instructions](../README.md) cover both media. The checkpoint tests additionally need clean and recovered `--pending` benchmark pairs in `CHART_PENDING_PRINT_RUNS` and `CHART_PENDING_WEB_RUNS`.
 - Masked tasks and practice examples require local rosters. The optional replay checks use a completed study, a revised attachment proof and a matched gallery. Keep their paths, logs and answers out of CI. See the [pilot guide](s13-pilot.md).

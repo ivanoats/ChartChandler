@@ -67,12 +67,17 @@ class DispatchTests(TestCase):
             for engine in ("press", "reportlab"):
                 spec, = drafts(propose(dict(REQUEST, pipeline=engine)))
                 plan = plan_for(spec, json.loads(read("reed-fen", ROOT)))
-                with self.subTest(engine=engine), TemporaryDirectory() as tmp:
-                    output = Path(tmp)
-                    with (patch.object(poppler, "_BINARY", output/"absent"),
-                          self.assertRaisesRegex(ValueError, "pinned pdftoppm")):
-                        atlas.render_atlas(spec, plan, output)
-                    self.assertEqual(list(output.iterdir()), [])
+                for installed in (False, True):
+                    with self.subTest(engine=engine, installed=installed), TemporaryDirectory() as tmp:
+                        binary = Path(tmp) / "pdftoppm"
+                        if installed:
+                            binary.write_bytes(b"wrong binary")
+                        output = Path(tmp) / "output"
+                        output.mkdir()
+                        with (patch.object(poppler, "_BINARY", binary),
+                              self.assertRaisesRegex(ValueError, "pinned pdftoppm")):
+                            atlas.render_atlas(spec, plan, output)
+                        self.assertEqual(list(output.iterdir()), [])
 
     def test_classic_repair_attaches_direct_names_to_the_intended_stop(self):
         # These crowded overviews can clear all collisions while placing
@@ -135,11 +140,16 @@ class DispatchTests(TestCase):
                 layout.assert_called_once()
                 raster.assert_called_once_with((output / "atlas.pdf").read_bytes(), 0, 300)
 
-                # Derive the marker centres from original lon/lat and the Folio
-                # recto frame, independently of Survey's projected coordinates.
+                # Measure the Folio recto frame from the top left of the bleed
+                # sheet, independently of both painters and Survey. The left
+                # inset includes 9 pt of bleed and 54 pt of binding clearance.
+                # ADR-030 sets the top inset below the running head to 56 pt.
+                left_pt, top_pt = 63, 56
+                dpi = 300
+                pixels_per_pt = dpi / 72
                 page, = plan["pages"]
-                left, _, _, top = page["extent"]
-                pixels_per_metre = 300 / (.0254 * page["scale"])
+                west, _, _, north = page["extent"]
+                pixels_per_metre = dpi / (.0254 * page["scale"])
                 ink = ImageColor.getrgb(spec["style"]["palette"]["ink"])
                 pdf, = PdfReader(output / "atlas.pdf").pages
                 names = pdf.extract_text().splitlines()
@@ -147,12 +157,17 @@ class DispatchTests(TestCase):
                     self.assertEqual(image.size, (2775, 2250))
                     for stop in stops:
                         x, y = control.transform(*stop["geometry"]["coordinates"])
-                        col = int(63 * 300 / 72 + (x-left) * pixels_per_metre)
-                        row = int(56 * 300 / 72 + (top-y) * pixels_per_metre)
-                        self.assertEqual(image.getpixel((col, row)), ink, stop["id"])
+                        col = int(left_pt * pixels_per_pt + (x-west) * pixels_per_metre)
+                        row = int(top_pt * pixels_per_pt + (north-y) * pixels_per_metre)
+                        # The 4 pt Field diamond covers the axes at 2.5 pt from
+                        # centre and leaves the four corners outside its fill.
+                        step = round(2.5 * pixels_per_pt)
+                        for dx, dy in product((-step, 0, step), repeat=2):
+                            painted = image.getpixel((col+dx, row+dy)) == ink
+                            self.assertEqual(painted, dx == 0 or dy == 0, (stop["id"], dx, dy))
                         self.assertIn(stop["properties"]["name"], names)
 
-    @skipUnless(poppler._BINARY.exists() and (atlas.FONT_DIR / "Trebuchet MS Bold.ttf").is_file(),
+    @skipUnless(poppler._BINARY.is_file() and (atlas.FONT_DIR / "Trebuchet MS Bold.ttf").is_file(),
                 "Optional local Poppler build and Field typeface")
     def test_independent_stages_repeat_without_original_implementations(self):
         with (patch.object(original, "project", side_effect=AssertionError),

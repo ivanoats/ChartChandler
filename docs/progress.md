@@ -227,9 +227,9 @@ Open the operator report (`runs/s13-pilot-jlxm8ovd`) or see the [reproduction gu
 
 ## Phase 2 portability · 2026-12-31 Pacific
 
-The [public checks](portability.md) use one local and CI command. At the `8ca985c` baseline whole test classes could skip. The new runner checks test IDs, reasons and prerequisites and fails when a child exits without results.
+The [public checks](portability.md) use one local and CI command. At the `8ca985c` baseline whole test classes could skip. The new runner checks test IDs, reasons and prerequisites. It rejects missing listed tests and partially executed suites. An equipped Mac can require all tests to run.
 
-On a fresh macOS arm64 worktree, A6 checked 24 clean and recovered atlas jobs, 66 embedded font subsets on 22 print pages and the embedded label font on 12 web maps. Swapping the bold PDF stream for regular failed as intended. Both print painters placed the eight synthetic controls at their projected positions. A4 exercised the original local edition faces, Poppler and QGIS 4.4.1 separately. No renderer, adapter, source font or historical hash changed.
+On a fresh macOS arm64 worktree, A6 checked 24 clean and recovered atlas jobs, 66 embedded font subsets on 22 print pages and the embedded label font on 12 web maps. Swapping the bold PDF stream for regular failed as intended. Both print painters placed the eight synthetic controls at their projected positions. A4 exercised the original local edition faces, Poppler and QGIS 4.4.1 separately. A historical Copper Vale gallery failed the current nearest-stop check. A fresh 16-job gallery passed all 36 comparisons across 24 sheets. No renderer, adapter, source font or historical hash changed.
 
 Ruff 0.17.8 and mypy 2.5.0 passed. The unfiltered audit of 74 Python packages (uv.lock SHA-256 prefix `f816170f32e0`) reported [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) in Pillow 13.0.0 with no fixed release listed. No project Python file imports ImageMath. The scheduled audit's existing exception remains limited to that advisory. Recheck it when updating Pillow. The pnpm audit (lock prefix `911ecfaf17a9`) reported no findings. These results are dated.
 
