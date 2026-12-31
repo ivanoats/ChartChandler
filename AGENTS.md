@@ -5,7 +5,7 @@ Read [PRODUCT.md](PRODUCT.md), the [architecture](docs/architecture.md), the [cu
 ## Rules
 
 - Work on a feature branch and open a pull request. The maintainer reviews and merges it. Never push to `main`, rewrite its history or merge your own change.
-- Use synthetic data only. Do not add client data, paid services or online data sources, and do not publish a package or map. The one exception is the [Copper Vale comparison script](docs/ai-cartographer.md#repeat-copper-vale-with-codex-and-claude-code), which a person may run with their own Codex and Claude subscriptions. It never runs in CI.
+- Use synthetic data only. Do not add client data or online data sources, and do not publish a package or map. Paid model access is permitted as a product requirement, authorized by the owner on 2026-12-31: a paid subscription to at least one frontier model, an optional local harness such as Ollama, and comparative runs that put one hosted model against another. Never send data off-device automatically, never call a paid service from CI or automated tests, and obtain an approved model and budget before any real call. The [Copper Vale comparison script](docs/ai-cartographer.md#repeat-copper-vale-with-codex-and-claude-code) remains the person-run example.
 - Pushing to `main` publishes the public website through Netlify. Treat changes under `apps/site/` as public.
 - Never supply a human approval, visual judgment or review decision from code or an agent. Test approvals stay in throwaway registries.
 - Keep generated proofs, job ledgers, credentials, caches and the private S13 material out of commits, issues and CI logs.
