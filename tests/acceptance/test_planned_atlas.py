@@ -43,9 +43,10 @@ class PlannedControls(unittest.TestCase):
         for legacy, current in zip(old, revised, strict=True):
             with self.subTest(medium=current["medium"]):
                 request = planned.binding(current)
-                self.assertEqual(digest(request), "71e76fb997d868e092922f3bbc79f338057850e4953b25b9eb8e3a88363c4089")
+                self.assertEqual(request["proposal_sha256"], digest(proposal))
                 self.assertEqual(request, planned.binding(legacy))
-                self.assertEqual(current["restrictions"], legacy["restrictions"][:-1])
+                self.assertEqual(current, legacy | dict(version="0.2", reviewed_proposal=request,
+                                                        restrictions=legacy["restrictions"][:-1]))
                 self.assertNotEqual(digest(current), digest(legacy))
                 for forged in (
                     legacy | dict(reviewed_proposal=request),
@@ -94,8 +95,14 @@ class PlannedControls(unittest.TestCase):
                      hatchInk=[("rgb(85, 85, 85)", .35)] * len(cuts))
         colors = spec["style"]["palette"]
         planned.treatment(sheet, control, colors)
+        # An extra fraction of a pixel in height leaves the width limiting.
+        taller = [[((x - pad) / scale, y / scale + .005) for x, y in line] for line in cuts]
+        planned.treatment(sheet | dict(frame=(0, 0, 342, 468.01), viewportLinear=(1, 0, 0, 1),
+                                       hatches=taller), control, colors)
         for patch in (
             dict(viewportLinear=(1, 0, 0, 1)),
+            dict(viewportLinear=(1, 0, 0, scale)),  # preserveAspectRatio="none"
+            dict(hatches=[[(x + .04, y) for x, y in line] for line in cuts]),  # Same length, displaced.
             dict(frame=(0, 0, 342, 467)),
             dict(hatches=cuts[1:]),
             dict(hatches=[cuts[1], *cuts[1:]]),

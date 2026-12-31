@@ -1,6 +1,7 @@
 """Compare the raw production catalog to the independent A6 controls, including the actual fixture bytes."""
 from hashlib import sha256
 import json
+import math
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -94,14 +95,34 @@ class AtlasCatalog(TestCase):
 
     def test_legacy_mapspec_digests_match_before_migration(self):
         # Frozen digest of 26 sorted MapSpec hashes captured at 2cdf4a6.
-        # Exercise producers as black boxes, never as providers of expectations.
         from chart_chandler.data.atlas import draft
+        from chart_chandler.design import atlas as projection, feasibility
         from chart_chandler.design.briefs import draft as trial
         from chart_chandler.intake import propose
         from chart_chandler.intake.bridge import drafts
 
         workshop = json.loads((ROOT / "examples/intake/workshop.json").read_bytes())
-        specimens = drafts(propose(workshop), version="0.1")
+        # PROJ can differ in the last bits across platforms. Check the live
+        # projection first, then replay the exact pre-migration coordinates for
+        # the two workshop drafts whose proposal hash includes every vertex.
+        baseline = json.loads((ROOT / "fixtures/oracles/juniper-wash-2cdf4a6.json").read_bytes())
+        route = baseline["route"]
+        stops = {key: route[i] for key, i in baseline["stop_indices"].items()}
+        crs, extent, actual, actual_stops = feasibility._targets(workshop["geography"], projection.project)
+        self.assertEqual((crs, extent), (baseline["crs"], baseline["extent"]))
+        self.assertEqual(actual_stops.keys(), stops.keys())
+        for a, b in zip(actual, route, strict=True):
+            self.assertLessEqual(math.dist(a, b), 1e-6)
+        for key, point in stops.items():
+            self.assertLessEqual(math.dist(actual_stops[key], point), 1e-6)
+
+        with patch.object(feasibility, "_targets", return_value=(crs, extent, route, stops)):
+            proposal = propose(workshop)
+            specimens = drafts(proposal, version="0.1")
+            revised = drafts(proposal, version="0.2")
+        for spec in specimens + revised:
+            self.assertEqual(digest(planned.binding(spec)),
+                             "71e76fb997d868e092922f3bbc79f338057850e4953b25b9eb8e3a88363c4089")
         for medium in ("print", "web"):
             for slug in ("copper-vale", "juniper-wash"):
                 for profile in ("atlas-survey-v1", "atlas-ink-v1", "atlas-heath-v1"):

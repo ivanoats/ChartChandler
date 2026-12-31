@@ -176,7 +176,9 @@ def treatment(sheet, control, palette):
         # CSS rounds viewport height to fractional pixels. SVG fits uniformly
         # against the shorter axis. Even a 0.009 pt difference can accumulate
         # over hundreds of cuts. Correct total length only after confirming the
-        # root transform independently; keep the original pointwise test below.
+        # root transform independently. Hausdorff distance measures the largest
+        # displacement, so it does not accumulate. Keep the displayed positions
+        # to catch shifts even when the total length is unchanged.
         fit = min(1, sheet["frame"][3] / h)
         require(math.dist(sheet["frame"], control["frame"]) <= .05
                 and math.dist(sheet["viewportLinear"], (fit, 0, 0, fit)) <= 1e-6,

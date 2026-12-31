@@ -4,6 +4,8 @@ Run the [local checks](../CONTRIBUTING.md) in a clean checkout with the locked P
 
 ## What must match
 
+The workshop proposal includes projected coordinates at full precision. The last digits can vary by platform. [Historical replay](../tests/acceptance/test_atlas_catalog.py) uses the [projected Juniper Wash route](../fixtures/oracles/juniper-wash-2cdf4a6.json) from `2cdf4a6` for exact byte checks. This test fixture comes from the project's synthetic route and uses the same license. The live projection is checked separately. Both MapSpec formats must bind the exact local proposal. Preserve the original job and toolchain for replay. If a proposal no longer matches, review a fresh draft before authorizing new work.
+
 The [standard atlas](adr/027-bundled-typefaces.md) uses three [Liberation 2.1.5 files](../assets/fonts/README.md). The [independent test](../tests/acceptance/test_atlas_portability.py) checks those files against its own digests and examines the results of clean and interrupted jobs on six synthetic briefs in both media.
 
 - A PDF embeds only the glyphs it uses. Rebuild each subset from the pinned file and the character map in the PDF. Compare the embedded font bytes and check the face used for stop names. A deliberately swapped font stream must fail even if its name stays the same.
