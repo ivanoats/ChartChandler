@@ -37,7 +37,7 @@ jobs:
       - name: Install locked dependencies
         run: |
           uv python install
-          uv sync --locked --project services/factory
+          uv sync --locked --project services/factory --group lint
           echo "$GITHUB_WORKSPACE/services/factory/.venv/bin" >> "$GITHUB_PATH"
           pnpm install --frozen-lockfile --ignore-scripts
       - name: Check contracts and build all three apps
@@ -46,15 +46,19 @@ jobs:
           node scripts/atlas-types.mjs
           pnpm typecheck
           pnpm build
-      - name: Test the factory and standalone renderer interface
+      - name: Lint and check types
         run: |
-          python -m unittest discover -s tests -v
-          python -m unittest discover -s adapters/qgis/tests -v
+          ruff check .
+          (cd services/factory && mypy)
+      - name: Install Chromium
+        # The runner image already has Chrome and its system libraries, so skip the slow apt step.
+        run: pnpm exec playwright install --only-shell chromium
+      - name: Create synthetic worker runs and test everything except QGIS and S13
+        run: python scripts/run_tests.py --trials --strict
       - name: Check separate licenses, source archives and installed wheels
-        run: python scripts/check_distributions.py --portable
+        run: python scripts/check_distributions.py
       - name: Exercise offline map recovery and the Studio preview
         run: |
-          pnpm exec playwright install --with-deps --only-shell chromium
           python scripts/benchmark.py --example fictional-web | tee "$RUNNER_TEMP/web.log"
           node scripts/studio-smoke.mjs "$(head -n 1 "$RUNNER_TEMP/web.log")"
         shell: bash

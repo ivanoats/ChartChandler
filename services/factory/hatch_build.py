@@ -12,6 +12,10 @@ class Resources(BuildHookInterface):
         repo = Path(self.root).resolve().parents[1]
         paths = [
             "LICENSE",
+            "assets/fonts/liberation/LICENSE",
+            "assets/fonts/liberation/LiberationSans-Bold.ttf",
+            "assets/fonts/liberation/LiberationSans-Regular.ttf",
+            "assets/fonts/liberation/LiberationSerif-Regular.ttf",
             "fixtures/copper-vale.geojson",
             "fixtures/fictional.geojson",
             "fixtures/juniper-wash.geojson",

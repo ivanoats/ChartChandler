@@ -23,6 +23,11 @@ dev = [
     "httpx>=0.27,<1",
     "httpx2>=2.18.2",
 ]
+lint = [
+    "mypy==2.5.0",
+    "pip-audit>=2.9",
+    "ruff==0.17.8",
+]
 gis-check = [
     "geopandas>=1.2.1",
     "pyogrio>=0.13.0",
@@ -30,6 +35,12 @@ gis-check = [
 [build-system]
 requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
+[tool.mypy]
+# Start with the parts that decide what may run. Widen this list as modules gain types.
+files = ["chart_chandler/contracts.py", "chart_chandler/approval.py", "chart_chandler/runner"]
+follow_imports = "silent"
+ignore_missing_imports = true
+
 [tool.hatch.build]
 exclude = ["/chart_chandler/pdf_fixtures.py"]
 

@@ -11,7 +11,8 @@ from shapely.geometry import MultiLineString, box
 from chart_chandler.contracts import ROOT
 from chart_chandler.data.atlas import read
 from chart_chandler.design.briefs import CASES, draft, plan_for
-from chart_chandler.renderers.atlas import Font, FONT_DIR, Plate, render_atlas
+from chart_chandler.renderers.atlas import Plate, render_atlas
+from chart_chandler.renderers.typefaces import typeface
 
 
 def prepare(name):
@@ -19,10 +20,9 @@ def prepare(name):
     return spec, plan_for(spec, json.loads(read(CASES[name]["source"], ROOT)))
 
 
-@unittest.skipUnless((FONT_DIR/"Arial Bold.ttf").is_file(), "macOS atlas typefaces")
 class BriefLayoutTests(unittest.TestCase):
     def test_every_name_fits_and_clears_trail_roads_and_stops(self):
-        font = Font(fontfile=str(FONT_DIR/"Arial Bold.ttf"))
+        font = typeface("Strong")
         for name in CASES:
             _, atlas = prepare(name)
             for index, page in enumerate(atlas["pages"], 1):

@@ -11,7 +11,8 @@ from shapely.geometry import box, MultiLineString
 from chart_chandler.contracts import ROOT
 from chart_chandler.data.atlas import draft, read
 from chart_chandler.design.atlas import layout
-from chart_chandler.renderers.atlas import Font, FONT_DIR, Plate, render_atlas
+from chart_chandler.renderers.atlas import Plate, render_atlas
+from chart_chandler.renderers.typefaces import typeface
 
 
 def example(slug, medium):
@@ -19,10 +20,9 @@ def example(slug, medium):
     return spec, layout(json.loads(read(slug, ROOT)), spec["geography"]["extent"])
 
 
-@unittest.skipUnless((FONT_DIR/"Arial Bold.ttf").is_file(), "macOS atlas typefaces")
 class AtlasTests(unittest.TestCase):
     def test_repair_retains_geometry_and_every_label(self):
-        font = Font(fontfile=str(FONT_DIR/"Arial Bold.ttf"))
+        font = typeface("Strong")
         for slug, strategy in (("copper-vale", "leaders"), ("juniper-wash", "alternates")):
             _, atlas = example(slug, "print")
             original = deepcopy(atlas)
@@ -40,7 +40,7 @@ class AtlasTests(unittest.TestCase):
             self.assertEqual(original, atlas)
 
     def test_keeps_trail_and_road_crossings_visible(self):
-        font = Font(fontfile=str(FONT_DIR/"Arial Bold.ttf"))
+        font = typeface("Strong")
         for slug, strategy in (("copper-vale", "leaders"), ("juniper-wash", "alternates")):
             _, atlas = example(slug, "print")
             for page in atlas["pages"]:

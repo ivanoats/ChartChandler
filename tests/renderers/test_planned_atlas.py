@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
-from unittest import TestCase, skipUnless
+from unittest import TestCase
 from xml.etree import ElementTree
 
 from chart_chandler.evaluate import pdf
@@ -16,7 +16,8 @@ from chart_chandler.contracts import ROOT
 from chart_chandler.data.atlas import draft, read
 from chart_chandler.design.atlas import project
 from chart_chandler.design.feasibility import enumerate_layouts
-from chart_chandler.renderers.atlas import Font, FONT_DIR, Plate, render_atlas
+from chart_chandler.renderers.atlas import Plate, render_atlas
+from chart_chandler.renderers.typefaces import typeface
 
 
 def workshop(slug="juniper-wash", scale=30000):
@@ -34,7 +35,6 @@ def svg_pages(html):
         yield ElementTree.fromstring("<svg>" + page["svg"] + "</svg>")
 
 
-@skipUnless((FONT_DIR / "Arial Bold.ttf").is_file(), "macOS atlas typefaces")
 class PlannedAtlasTests(TestCase):
     def test_large_names_and_clipped_hatches_in_both_media(self):
         atlas = workshop()
@@ -71,7 +71,7 @@ class PlannedAtlasTests(TestCase):
         self.assertEqual(atlas, original)
 
     def test_repair_changes_placement_without_shrinking_or_dropping_names(self):
-        font = Font(fontfile=str(FONT_DIR / "Arial Bold.ttf"))
+        font = typeface("Strong")
         for slug, scale, repair in (("juniper-wash", 30000, "alternates"),
                                     ("copper-vale", 20000, "leaders")):
             atlas = workshop(slug, scale)

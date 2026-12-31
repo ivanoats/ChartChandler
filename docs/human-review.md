@@ -60,12 +60,12 @@ Run `chart-chandler prepare-review JOB_ID --output NEW_DIRECTORY --repeat-job OT
 
 ## Reproduce the interruption tests
 
-Use the pinned environment, local atlas fonts and Playwright Chromium. Run `python scripts/review_trials.py` and set `CHART_REVIEW_TRIAL_RUNS` to the new directory it prints. The script creates a separate synthetic registry and forces a process exit during each medium's render commit. It writes only unsigned packets. The tests copy this registry to temporary directories before simulating decisions.
+Use the pinned environment and Playwright Chromium. Run `python scripts/review_trials.py` and set `CHART_REVIEW_TRIAL_RUNS` to the new directory it prints. The script creates a separate synthetic registry and forces a process exit during each medium's render commit. It writes only unsigned packets. The tests copy this registry to temporary directories before simulating decisions.
 
 ```sh
 node tests/renderers/web/human-review.mjs "$CHART_REVIEW_TRIAL_RUNS/print"
 node tests/renderers/web/human-review.mjs "$CHART_REVIEW_TRIAL_RUNS/web"
-CHART_CHANDLER_NATIVE=1 python -m unittest tests.runner.test_human_review tests.runner.test_review_inputs tests.acceptance.test_human
+python -m unittest tests.runner.test_human_review tests.runner.test_review_inputs tests.acceptance.test_human
 ```
 
 [ADR-022](adr/022-candidate-review.md) covers evidence, local trust and durability. The original benchmark review, study authorization and publication gates are unchanged.

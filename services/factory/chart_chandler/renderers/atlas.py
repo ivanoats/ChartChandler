@@ -1,4 +1,5 @@
 """Shared route atlas plate in typographic points, drawn as vector PDF or offline SVG."""
+from base64 import b64encode
 from dataclasses import dataclass
 from html import escape
 from math import ceil
@@ -9,12 +10,12 @@ import shapely
 from shapely.geometry import LineString, Polygon, box
 
 from ..contracts import ROOT
-from .print.vector import Font, Sheets, pdf_versions
+from .print.vector import Sheets, pdf_versions
+from .typefaces import FONT_SET, font_bytes, typeface
 
 PORTRAIT = (342, 468)
 LANDSCAPE = (540, 342)
 LABEL_SIZE = 11
-FONT_DIR = Path("/System/Library/Fonts/Supplemental")
 TEMPLATE = ROOT / "apps/map-export/atlas.html"
 ORDER = ("woodland", "contour", "water", "stream", "road", "route")
 STROKES = {"contour": .4, "stream": 1.1, "road": 1.5, "route": 2.5}
@@ -405,8 +406,7 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
         if repair not in ({"placement": "alternates"}, {"placement": "leaders"}):
             raise ValueError("Unsupported atlas repair")
         placement = repair["placement"]
-    fonts = {key: Font(fontfile=str(FONT_DIR / f"{name}.ttf"))
-             for key, name in (("Title", "Georgia"), ("Sans", "Arial"), ("Strong", "Arial Bold"))}
+    fonts = {role: typeface(role) for role in ("Title", "Sans", "Strong")}
     palette, title = spec["style"]["palette"], spec["title"]
     if hatch:
         palette = {**palette, "woodland-hatch": palette["stream"]}
@@ -437,6 +437,7 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
         fields = dict(WIDTH=w, HEIGHT=h, CX=w//2, CY=h//2,
                       FAMILY="Route overview" if overview else "Route atlas",
                       STOPS="Stops along the route" if overview else "Stops on this sheet",
+                      LABEL_FONT=b64encode(font_bytes("Strong")).decode(),
                       OVERVIEW=styles, COLORS=colors, PAGES=data,
                       ZOOM="(innerWidth<=740?2.7:2)" if overview else "2")
         for key, value in fields.items():
@@ -444,4 +445,4 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
         (output/"index.html").write_text(html.replace("__TITLE__", escape(title)))
     else:
         raise ValueError("Unsupported atlas medium")
-    return {"atlas": "2" if family else "1", **pdf_versions(), "shapely": shapely.__version__}
+    return {"atlas": "2" if family else "1", "fonts": FONT_SET, **pdf_versions(), "shapely": shapely.__version__}

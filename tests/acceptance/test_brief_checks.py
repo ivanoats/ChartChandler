@@ -1,7 +1,6 @@
 """Independent controls for the synthetic trial profiles, physical sheets and job evidence."""
 from contextlib import closing
 from copy import deepcopy
-import json
 import os
 from pathlib import Path
 import shutil

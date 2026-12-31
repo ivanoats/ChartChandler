@@ -1,0 +1,25 @@
+version: 2
+# Renderer versions are part of the evidence for a map, so read the test results
+# before merging an update to reportlab, pypdfium2, shapely or pyproj.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: uv
+    directory: /services/factory
+    schedule:
+      interval: weekly
+    groups:
+      python:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      web:
+        update-types: [minor, patch]

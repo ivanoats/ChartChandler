@@ -2,9 +2,10 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">
 <title>__TITLE__ · Chart Chandler</title>
 <style>
+@font-face{font-family:"Chart Label";font-weight:700;src:url(data:font/ttf;base64,__LABEL_FONT__) format("truetype")}
 :root{__COLORS__;font-family:"Avenir Next",system-ui,sans-serif;font-variant-numeric:tabular-nums;background:var(--paper);color:var(--ink)}
 *{box-sizing:border-box}
 body,h1,h2,p,ol{margin:0}
@@ -16,7 +17,7 @@ figure{margin:0;grid-area:1/2/4;width:min(100%,max(450px,calc((100svh - 185px) *
 #map{display:block;width:100%;aspect-ratio:__WIDTH__/__HEIGHT__;box-shadow:0 0 0 1px var(--ink);overflow:hidden;cursor:grab;background:var(--land);touch-action:none;user-select:none;-webkit-user-select:none}
 #map:active{cursor:grabbing}
 #map polyline{stroke-linejoin:round}
-.stop-label{fill:var(--ink);font:bold 11px Arial,sans-serif;stroke:var(--paper);stroke-width:3px;paint-order:stroke fill;stroke-linejoin:round}
+.stop-label{fill:var(--ink);font:bold 11px "Chart Label",Arial,sans-serif;stroke:var(--paper);stroke-width:3px;paint-order:stroke fill;stroke-linejoin:round}
 .stop-label,.stop-symbol{cursor:pointer}
 .active{stroke:var(--route);stroke-width:2.5px}
 .tools,.group,figcaption,.scale,#legend span{display:flex;align-items:center}

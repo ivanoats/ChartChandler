@@ -244,10 +244,10 @@ def _check_design(spec, approval, documents, inventory, root, references):
     _require(approval["spec_sha256"] == digest(spec) and approval["source_sha256"] == digest(pinned),
              "Stale approval linkage")
     if has_atlas_records(spec):
-        from .atlas_records import fields
+        from .atlas_records import fields, label_font
         _require("review-decision" not in inventory, "The atlas profile ends at independent QA")
         _graph(spec, approval, documents, inventory, atlas=True)
-        for kind, expected in fields(spec, pinned, raw).items():
+        for kind, expected in fields(spec, pinned, raw, label_font=label_font(documents["style-profile"])).items():
             _require(digest({k: documents[kind][k] for k in expected}) == digest(expected),
                      f"Changed atlas selection in {kind}")
         _files(references, documents["reference-catalog"]["assets"])
