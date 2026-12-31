@@ -106,7 +106,9 @@ def render(report, root):
 <h1>Rules compared with {escape(report['model']['name'])}</h1>
 <p>{report['paired']} of {len(entries)} pairs had two selected maps. {identical} pairs had identical PDFs.
 Across {counts.get('sheets_reviewed', 0)} sheet reviews, the critic matched {hits} measured issues.
-It abstained on {counts.get('sheets_abstained', 0)} sheets.</p>
+It abstained on {counts.get('sheets_abstained', 0)} sheets. Reviews include discarded attempts.
+We compare unresolved issues only when both jobs selected a map from the same draft.
+Jobs without a selection remain in the coverage totals.</p>
 <p>The evaluator flags overlapping names and any label covering a stretch of stream longer than its type size.
 We count a finding only when the sheet and feature ID match. Model comments are unverified.
 Average recorded time was {seconds("rules")} with rules and {seconds(agent_screen.LOCAL)} with capture and replay.

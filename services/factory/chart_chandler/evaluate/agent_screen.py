@@ -110,6 +110,10 @@ def _coverage(rows):
 
 
 def _pair(control, local_job):
+    require(control["condition"] == "rules" and local_job["condition"] == LOCAL,
+            "Expected a rules control followed by a local review and repair job")
+    require(control["case"] == local_job["case"] and control["repeat"] == local_job["repeat"],
+            "Paired jobs must have the same case and repeat")
     result = dict(case=control["case"], repeat=control["repeat"], rules=control["outcome"],
                   local=local_job["outcome"], delta_unresolved_faults=None)
     if all(r.get("evidence", {}).get("selected_attempt") is not None for r in (control, local_job)):

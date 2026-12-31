@@ -14,6 +14,7 @@ from ..data.atlas import read
 from ..evaluate import agent_screen, agent_trials
 from ..intake import propose
 from ..intake.bridge import drafts
+from ..runner import _sync_dir
 from ..workflow import Factory
 from . import budget
 from .answers import Replay
@@ -29,6 +30,7 @@ def _write(path, value):
         stream.flush()
         os.fsync(stream.fileno())
     os.replace(temp, path)
+    _sync_dir(path.parent)
 
 
 def _read(path):
@@ -80,16 +82,68 @@ def _confirm(root, expected, reviewer):
     return proposal, specs
 
 
-def _enqueue(factory, spec, reviewer, model):
-    entry = factory.store.create(spec)
-    approval = factory.authority.approve(entry["id"], digest(spec), reviewer)
-    if model is None:
+def _registry(factory):
+    with factory.store.connect() as db:
+        drafts = {row[0] for row in db.execute("SELECT id FROM drafts")}
+        approvals = {row[0] for row in db.execute("SELECT id FROM approvals")}
+    return drafts, approvals
+
+
+def _enqueue(root, factory, schedule, slot, spec, reviewer, extra):
+    # The ledger is dedicated and the caller holds the trial lock. Save the
+    # pre-slot state before the first independent transaction.
+    path = root / f"enqueue-{schedule['slots'].index(slot):02}.json"
+    drafts, approvals = _registry(factory)
+    binding = dict(schedule_sha256=digest(schedule), slot=slot, spec_sha256=digest(spec), reviewer=reviewer)
+    if path.exists() or path.is_symlink():
+        intent = _read(path)
+        old_drafts, old_approvals = set(intent.pop("drafts")), set(intent.pop("approvals"))
+        if intent != binding or not old_drafts <= drafts or not old_approvals <= approvals:
+            raise ValueError("Enqueue intent or registry changed")
+        drafts -= old_drafts
+        approvals -= old_approvals
+    else:
+        if extra:
+            raise ValueError("Trial jobs and schedule disagree")
+        _write(path, dict(binding, drafts=sorted(drafts), approvals=sorted(approvals)))
+        drafts, approvals = set(), set()
+
+    local = slot["condition"] == agent_screen.LOCAL
+    expected = 2 if local else 1
+    if (len(drafts) > 1 or len(approvals) > expected
+            or (approvals and not drafts) or (extra and len(approvals) != expected)):
+        raise ValueError("Ambiguous interrupted enqueue")
+    entry = factory.store.get(drafts.pop()) if drafts else factory.store.create(spec)
+    if entry["spec_sha256"] != digest(spec) or canonical(entry["spec"]) != canonical(spec):
+        raise ValueError("Different draft for interrupted enqueue")
+    records = [factory.authority.load(i) for i in approvals]
+    base = [r for r in records if "agents" not in r]
+    if records and len(base) != 1:
+        raise ValueError("Expected one draft approval")
+    approval = base[0] if base else factory.authority.approve(entry["id"], digest(spec), reviewer)
+    if (approval["draft_id"] != entry["id"] or approval["reviewer"] != reviewer
+            or not factory.authority.verify(spec, approval)):
+        raise ValueError("Different approval for interrupted enqueue")
+    if local:
+        # This replay grant records the terms of the single trial confirmation.
+        name = schedule["model"]["name"]
+        proposal = budget.propose(factory, approval["id"], name, name, 0)
+        grants = [r for r in records if "agents" in r]
+        grant = grants[0] if grants else budget.confirm(factory, proposal, proposal["sha256"], reviewer)["grant"]
+        if (grant["approval"] != approval or grant["reviewer"] != reviewer
+                or grant.get("budget_sha256") != proposal["sha256"] or not factory.authority.verify_agents(spec, grant)):
+            raise ValueError("Different grant for interrupted enqueue")
+        approval = grant
+    if not extra:
         return factory.enqueue(approval["id"])
-    # This grant is only for replay. The local recorder has a separate trial receipt.
-    name = model["name"]
-    proposal = budget.propose(factory, approval["id"], name, name, 0)
-    grant = budget.confirm(factory, proposal, proposal["sha256"], reviewer)["grant"]
-    return factory.enqueue(grant["id"])
+    job, row = next(iter(extra.items()))
+    folder = factory.jobs.runs / job
+    if (row["state"] != "APPROVED" or row["version"] != agent_screen.WORKERS[slot["condition"]]
+            or row["spec_hash"] != digest(spec) or row["approval_hash"] != digest(approval)
+            or folder.is_symlink() or digest(_read(folder / "spec.json")) != digest(spec)
+            or digest(_read(folder / "approval.json")) != digest(approval)):
+        raise ValueError("Unexpected job for interrupted enqueue")
+    return job
 
 
 def _execute(root, factory, slot, proposal, reviewer, activity):
@@ -115,8 +169,14 @@ def _execute(root, factory, slot, proposal, reviewer, activity):
             key = digest(proposal)
 
             def check():
+                _refuse_ci()
                 consent = _read(root / "consent.json")
-                if (digest(_read(root / "proposal.json")) != key or consent["proposal_sha256"] != key
+                with factory.jobs.snapshot() as db:
+                    row = db.execute("SELECT approval_hash, spec_hash, version FROM jobs WHERE id=?", (job,)).fetchone()
+                if (not row or row["version"] != agent_screen.WORKERS[agent_screen.LOCAL]
+                        or row["spec_hash"] != digest(spec) or row["approval_hash"] != digest(grant)
+                        or digest(_read(folder / "approval.json")) != digest(grant)
+                        or digest(_read(root / "proposal.json")) != key or consent["proposal_sha256"] != key
                         or consent["reviewer"] != reviewer or consent["model"] != model
                         or consent["cap_usd_per_job"] != 0 or grant["reviewer"] != reviewer
                         or not factory.authority.verify_agents(spec, grant)):
@@ -142,7 +202,13 @@ def _execute(root, factory, slot, proposal, reviewer, activity):
     print(slot["case"], slot["repeat"], slot["condition"], job, activity[job], flush=True)
 
 
+def _refuse_ci():
+    if "CI" in os.environ or "GITHUB_ACTIONS" in os.environ:
+        raise ValueError("Local trial execution is disabled in CI")
+
+
 def run(root, expected, reviewer, *, confirm=False, limit=None):
+    _refuse_ci()
     if confirm is not True or root.is_symlink():
         raise ValueError("Explicit local trial confirmation required")
     with (root / ".lock").open("a") as lock:
@@ -152,7 +218,7 @@ def run(root, expected, reviewer, *, confirm=False, limit=None):
         schedule = agent_screen.plan(proposal["model"], proposal["repeats"])
         if path.exists():
             stored = _read(path)
-            if dict(stored, slots=[dict(s, job=None) for s in stored["slots"]]) != schedule:
+            if canonical(dict(stored, slots=[dict(s, job=None) for s in stored["slots"]])) != canonical(schedule):
                 raise ValueError("Trial schedule changed")
             schedule = stored
         else:
@@ -163,8 +229,12 @@ def run(root, expected, reviewer, *, confirm=False, limit=None):
         activity = _read(root / "activity.json") if (root / "activity.json").exists() else {}
         ids = [s["job"] for s in schedule["slots"] if s["job"] is not None]
         with factory.jobs.snapshot() as db:
-            if len(set(ids)) != len(ids) or set(ids) != {r[0] for r in db.execute("SELECT id FROM jobs")}:
-                raise ValueError("Trial jobs and schedule disagree")
+            jobs = {r["id"]: r for r in db.execute("SELECT * FROM jobs ORDER BY rowid")}
+        # Slots are assigned serially. Only the last transaction can be ahead of the schedule.
+        extra = {key: row for key, row in jobs.items() if key not in ids}
+        if (ids != list(jobs)[:len(ids)] or ids != [s["job"] for s in schedule["slots"][:len(ids)]]
+                or len(extra) > 1 or not activity.keys() <= set(ids) or len(jobs) > len(schedule["slots"])):
+            raise ValueError("Trial jobs and schedule disagree")
         for slot in schedule["slots"]:
             if activity.get(slot["job"], {}).get("status") in ("finished", "capture-failed", "worker-failed"):
                 continue
@@ -173,8 +243,8 @@ def run(root, expected, reviewer, *, confirm=False, limit=None):
                     break
                 limit -= 1
             if slot["job"] is None:
-                model = proposal["model"] if slot["condition"] == agent_screen.LOCAL else None
-                slot["job"] = _enqueue(factory, specs[slot["case"]], reviewer, model)
+                slot["job"] = _enqueue(root, factory, schedule, slot, specs[slot["case"]], reviewer, extra)
+                extra.clear()
                 _write(path, schedule)
             _execute(root, factory, slot, proposal, reviewer, activity)
         return activity

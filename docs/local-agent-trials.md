@@ -23,7 +23,7 @@ python -m chart_chandler.agents.local_trials run runs/juniper-screen \
   --sha256 PROPOSAL_SHA256 --reviewer 'YOUR NAME' --confirm-local-trials
 ```
 
-Use `--limit 2` to stop after the first pair. Repeat the same approved command without the limit to continue. The caller records consent separately from the zero-cost replay grant. The command records a call reservation before inference and reuses saved answers on recovery. A reserved call that lacks a saved answer fails closed. Finished or failed slots remain in the record. Preserve the entire directory after an interruption. A disagreement between the schedule and ledger requires investigation. Never clear a reservation to force another call.
+Use `--limit 2` to stop after the first pair. Repeat the same approved command without the limit to continue. That confirmation covers the control drafts and the local jobs’ draft and replay approvals. Only the trial receipt permits local inference. The command refuses to run in CI. It records the named reviewer without authenticating them. After an interruption, the command can recover an unstarted job from its enqueue record. It reserves each call before inference and reuses a saved answer or an intact matching response. A reservation with no valid response stops that slot. Finished or failed slots remain in the record. Preserve the entire directory after an interruption. A disagreement between the schedule and ledger requires investigation. Never clear a reservation to force another call.
 
 ## Score without model access
 
@@ -42,6 +42,6 @@ python -m chart_chandler.evaluate.agent_screen --runs ledger \
   --proposal proposal.json --activity activity.json schedule.json > report.json
 ```
 
-A negative `delta_unresolved_faults` means fewer measured problems in the selected local candidate. Check the selected PDF hashes to distinguish changed maps from different commentary on identical maps. The automatic checks count overlapping names. An additional probe flags a stream centerline hidden by a label for more than one type size. It is a proxy for lost detail. A matching sheet and feature alone earns a localization hit. No score establishes the quality of the prose, reader success or readiness for public use.
+Only pairs with two selected candidates from the same input contribute to the comparison. An abstention still counts even on a discarded attempt. A negative `delta_unresolved_faults` means fewer measured problems in the selected local candidate. Check the selected PDF hashes to distinguish changed maps from different commentary on identical maps. The automatic checks count overlapping names. An additional probe flags a stream centerline hidden by a label for more than one type size. It is a proxy for lost detail. A matching sheet and feature alone earns a localization hit. No score establishes the quality of the prose, reader success or readiness for public use.
 
 The printed time includes capture, independent checks and fresh replay for the local arm. Repeats of the same two tasks are not independent geographies. Keep the ledger, answers, images and judgments private. See [ADR-047](adr/047-local-agent-trials.md) for the consent, transport and recovery boundaries.

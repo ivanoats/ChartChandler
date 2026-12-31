@@ -5,10 +5,12 @@ import json
 import os
 from pathlib import Path
 import re
+from uuid import uuid4
 
 from PIL import Image
 
 from ..contracts import canonical, digest, digest_bytes, ContractValidator
+from ..runner import _sync_dir, _write
 from .models import Ollama
 
 
@@ -80,6 +82,45 @@ def _decode(request, wire, answer):
     return dict(result, verdict="concern", severity=level, feature=key)
 
 
+def _publish(path, raw):
+    """Durably publish a complete record without replacing a previous reservation or reply."""
+    temp = path.with_name("." + uuid4().hex)
+    try:
+        _write(temp, raw)
+        os.link(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+    _sync_dir(path.parent)
+
+
+def _response(receipt, identity, answer):
+    record = dict(transport_sha256=digest(receipt), identity=identity, answer=answer)
+    return canonical(dict(record, response_sha256=digest(record)))
+
+
+def _recover(call, response, receipt):
+    """The receipt binds the response to the exact question, model and rendered preview."""
+    issue = "missing or changed .call reservation"
+    try:
+        if call.is_symlink() or not call.is_file() or call.read_bytes() != canonical(receipt):
+            raise ValueError(issue)
+        issue = "missing or unsafe .response file"
+        if response.is_symlink() or not response.is_file():
+            raise ValueError(issue)
+        issue = "corrupt or mismatched .response file"
+        raw = response.read_bytes()
+        reply = json.loads(raw)
+        identity, answer = reply["identity"], reply["answer"]
+        if (not isinstance(identity, dict) or raw != _response(receipt, identity, answer)
+                or identity.get("name") != receipt["name"] or identity.get("provider") != receipt["provider"]
+                or identity.get("revision") != receipt["runtime_sha256"]):
+            raise ValueError(issue)
+        return identity, answer
+    except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
+        raise ValueError(f"Reserved call {call.stem} has a {issue}. Preserve the trial directory "
+                         "and inspect the records. No inference was repeated.") from exc
+
+
 class LocalVision:
     provider = "ollama"
     cost_usd = 0
@@ -104,22 +145,27 @@ class LocalVision:
         wire = _wire(request, self.names)
         preview = _preview(png)
         self.check()
-        # Reserve before dispatch. An interrupted, unsaved reply must never be asked again.
         key = digest(request)
-        if len(list(self.folder.glob("*.call"))) >= self.limit:
-            raise ValueError("Per-map inference limit reached")
         receipt = dict(request_sha256=key, role=request["role"], wire=wire, runtime_sha256=runtime,
-                       revision=pin, image_sha256=request["image_sha256"],
+                       name=self.name, provider=self.provider, revision=pin, image_sha256=request["image_sha256"],
                        preview_sha256=digest_bytes(preview) if preview else None)
-        with (self.folder / (key + ".call")).open("xb") as stream:
-            stream.write(canonical(receipt))
-            stream.flush()
-            os.fsync(stream.fileno())
-        identity, answer = self.runtime.answer(wire, preview, deadline)
-        if (identity["revision"] != runtime or identity["name"] != self.name
-                or identity["provider"] != self.provider or revision(self.name) != (pin, runtime)):
-            raise ValueError("Local model changed during inference")
-        with (self.folder / (key + ".response")).open("xb") as stream:
-            stream.write(canonical(dict(identity=identity, answer=answer)))
-        return (dict(identity, revision=pin, runtime_sha256=runtime, transport_sha256=digest(receipt)),
-                _decode(request, wire, answer))
+        call, response = self.folder / (key + ".call"), self.folder / (key + ".response")
+        # Completion of a reserved call consumes no further slot, even at the cap.
+        if not os.path.lexists(call) and not os.path.lexists(response):
+            if len(list(self.folder.glob("*.call"))) >= self.limit:
+                raise ValueError("Per-map inference limit reached")
+            _publish(call, canonical(receipt))
+            identity, answer = self.runtime.answer(wire, preview, deadline)
+            if (identity["revision"] != runtime or identity["name"] != self.name
+                    or identity["provider"] != self.provider or revision(self.name) != (pin, runtime)):
+                raise ValueError("Local model changed during inference")
+            _publish(response, _response(receipt, identity, answer))
+        identity, answer = _recover(call, response, receipt)
+        try:
+            decoded = _decode(request, wire, answer)
+            if not ContractValidator(request["schema"]).is_valid(decoded):
+                raise ValueError("Invalid decoded local answer")
+        except ValueError as exc:
+            raise ValueError(f"Reserved call {key} has an invalid answer. Preserve the trial directory "
+                             "and inspect the response. No inference will be repeated.") from exc
+        return dict(identity, revision=pin, runtime_sha256=runtime, transport_sha256=digest(receipt)), decoded

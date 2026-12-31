@@ -73,6 +73,14 @@ class LocalScreen(unittest.TestCase):
         self.assertEqual((measured["attempted"], measured["measured"], measured["selected"]), (3, 1, 1))
         self.assertEqual(measured["measured_counts"]["automatic_hits"], 3)
 
+    def test_pairing_requires_matching_tasks_repeats_and_conditions_before_comparing(self):
+        control, local = [slot | dict(outcome="queued") for slot in self.slots[:2]]
+        for left, right in ((local, control), (control, control), (local, local),
+                            (control, local | dict(case="walk")), (control, local | dict(repeat=2))):
+            with self.subTest(left=left, right=right), self.assertRaises(ValueError):
+                screen._pair(left, right)
+        self.assertEqual(screen._pair(control, local)["status"], "missing-candidate")
+
     def test_abstentions_leave_missed_faults_in_paired_outcomes(self):
         job = self.enqueue(1)
         ledger = screen._ledger(self.runs, {job})
@@ -89,7 +97,7 @@ class LocalScreen(unittest.TestCase):
             self.assertEqual(result["outcome"], "abstained")
             self.assertEqual(screen._coverage([result])["measured_counts"]["missed_faults"], 3)
             control = deepcopy(result)
-            control["outcome"] = "evaluated"
+            control.update(condition="rules", job="0" * 32, outcome="evaluated")
             control["evidence"]["counts"]["unresolved_faults"] = 2
             self.assertEqual(screen._pair(control, result)["delta_unresolved_faults"], 1)
             control["spec_sha256"] = "b" * 64

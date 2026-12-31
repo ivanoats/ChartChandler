@@ -1,6 +1,7 @@
 """The opt-in command under fake model metadata and a transport double. No inference."""
 from io import BytesIO
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -18,8 +19,80 @@ MODEL = dict(provider="ollama", name="fixture:4b", revision=PIN)
 
 class LocalTrials(TestCase):
     def setUp(self):
+        self.enterContext(patch.dict(os.environ))
+        for marker in ("CI", "GITHUB_ACTIONS"):
+            os.environ.pop(marker, None)
         self.root = Path(self.enterContext(TemporaryDirectory()))
         self.enterContext(patch("chart_chandler.agents.models._local", side_effect=AssertionError("network call")))
+
+    @patch.object(trial, "revision", return_value=(PIN, RUNTIME))
+    def test_ci_cannot_record_consent_or_start_a_trial(self, unused):
+        directory = self.root / "trial"
+        pin = trial.prepare(directory, MODEL["name"], 1)["sha256"]
+        for marker in ("CI", "GITHUB_ACTIONS"):
+            with patch.dict(os.environ, {marker: "true"}), self.assertRaisesRegex(ValueError, "disabled in CI"):
+                trial.run(directory, pin, "TEST DOUBLE", confirm=True)
+        self.assertFalse((directory / "consent.json").exists())
+        self.assertFalse((directory / "ledger").exists())
+
+    @patch.object(trial, "revision", return_value=(PIN, RUNTIME))
+    @patch.object(trial, "_execute")
+    def test_interrupt_after_each_enqueue_transaction(self, execute, unused):
+        from chart_chandler.approval import Approvals
+        from chart_chandler.store import DraftStore
+
+        for cls, method in [(DraftStore, "create"), (Approvals, "approve"),
+                            (Approvals, "approve_agents"), (trial.Factory, "enqueue")]:
+            with self.subTest(method=method):
+                directory = self.root / method
+                pin = trial.prepare(directory, MODEL["name"], 1)["sha256"]
+                def run():
+                    trial.run(directory, pin, "TEST DOUBLE", confirm=True, limit=1)
+
+                # Record the completed control so each failure targets the visual arm.
+                run()
+                job = trial._read(directory / "schedule.json")["slots"][0]["job"]
+                save(directory / "activity.json", {job: dict(status="finished")})
+                original = getattr(cls, method)
+
+                def interrupt(*args, **kwargs):
+                    original(*args, **kwargs)
+                    raise KeyboardInterrupt()
+
+                with patch.object(cls, method, interrupt), self.assertRaises(KeyboardInterrupt):
+                    run()
+                run()
+                factory = trial.Factory(directory / "ledger")
+                self.assertEqual([len(ids) for ids in trial._registry(factory)], [2, 3])
+                slots = trial._read(directory / "schedule.json")["slots"]
+                self.assertEqual({s["job"] for s in slots[:2]}, {r["id"] for r in factory.jobs.recent()})
+                self.assertEqual(len(factory.jobs.recent()), 2)
+                self.assertEqual(execute.call_args.args[2], slots[1])
+
+    @patch.object(trial, "revision", return_value=(PIN, RUNTIME))
+    @patch.object(trial, "_execute")
+    def test_recovery_rejects_different_job_or_missing_intent(self, execute, unused):
+        directory = self.root / "trial"
+        pin = trial.prepare(directory, MODEL["name"], 1)["sha256"]
+        original = trial.Factory.enqueue
+
+        def interrupt(*args, **kwargs):
+            original(*args, **kwargs)
+            raise KeyboardInterrupt()
+
+        def run():
+            trial.run(directory, pin, "TEST DOUBLE", confirm=True, limit=1)
+
+        with patch.object(trial.Factory, "enqueue", interrupt), self.assertRaises(KeyboardInterrupt):
+            run()
+        job = trial.Factory(directory / "ledger").jobs.recent()[0]["id"]
+        save(directory / "ledger" / job / "approval.json", {})
+        with self.assertRaisesRegex(ValueError, "Unexpected job"):
+            run()
+        (directory / "enqueue-00.json").unlink()
+        with self.assertRaisesRegex(ValueError, "schedule disagree"):
+            run()
+        execute.assert_not_called()
 
     def test_nested_runtime_requires_same_weights_and_config(self):
         manifest = self.root / "manifests/registry.ollama.ai/library/fixture/4b"
@@ -101,8 +174,7 @@ class LocalTrials(TestCase):
             self.assertEqual(vision._decode(request, wire, dict(finding="abstain"))["feature"], None)
             with self.assertRaises(ValueError):
                 vision._decode(request, wire, dict(finding="serious:wrong"))
-            with self.assertRaises(FileExistsError):
-                model.answer(request, png, 50)
+            self.assertEqual(model.answer(request, png, 50), (identity, result))
             self.assertEqual(call.call_count, 1)
             with self.assertRaises(ValueError):
                 model.answer(request, b"changed PNG", 50)
@@ -124,6 +196,12 @@ class LocalTrials(TestCase):
             with self.assertRaises(ValueError):
                 trial.run(directory, pin, "different", confirm=True)
             schedule = trial._read(directory / "schedule.json")
+            a, b = schedule["slots"][:2]
+            a["job"], b["job"] = b["job"], a["job"]
+            save(directory / "schedule.json", schedule)
+            with self.assertRaisesRegex(ValueError, "schedule disagree"):
+                trial.run(directory, pin, "TEST DOUBLE", confirm=True)
+            a["job"], b["job"] = b["job"], a["job"]
             schedule["slots"][1]["job"] = None
             save(directory / "schedule.json", schedule)
             with self.assertRaises(ValueError):
