@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import {existsSync} from "node:fs";
+import {existsSync,readFileSync} from "node:fs";
 import {fileURLToPath,pathToFileURL} from "node:url";
-import {resolve} from "node:path";
+import {resolve,dirname} from "node:path";
 import {chromium} from "playwright";
 
+const data=JSON.parse(readFileSync(resolve(dirname(process.argv[2]),"results.json"),"utf8"));
 const browser=await chromium.launch({executablePath:process.env.CHART_CHROMIUM});
 try{
   const p=await browser.newPage({viewport:{width:1380,height:870}});
@@ -28,6 +29,17 @@ try{
       await p.selectOption("#place",source);
       for(const task of ["crossings","woodland","reproduction"]){
         await p.selectOption("#task",task);
+        const plan=data.plans.tasks.map(t=>t.comparison).find(t=>t.brief.source===source&&t.brief.task===task);
+        const historical=plan.version==="atlas-exploration-1";
+        const shown=await p.locator("figcaption strong").allTextContents();
+        const expected=plan.candidates.map(c=>
+          (historical?"":"ΔE00 "+c.delta_e00.toFixed(2)+" · ")+"ΔE76 "+c.delta_e76.toFixed(2));
+        assert.deepEqual(shown.sort(),expected.sort());
+        const selected=data.plans.profiles.find(r=>r.profile_id===plan.selected);
+        assert.equal(await p.locator("figure.chosen h2").innerText(),selected.title);
+        if(task!=="reproduction")assert.equal(await p.locator("#measure").innerText(),
+          historical?"Ranked by CIE76 (ΔE76)":"Ranked by CIEDE2000 (ΔE00)");
+        if(!historical)assert.match(await p.locator("#evidence").textContent(),/D65.*kL = 1, kC = 1, kH = 1/);
         const initial=await p.locator("#sheet").inputValue();
         const focused=(await p.locator("#purpose").innerText()).startsWith("Sheet ");
         if(focused)assert((await p.locator("#purpose").innerText()).startsWith("Sheet "+(+initial+1)+" task"));

@@ -52,6 +52,8 @@ The isolated [S9 contract inventory](../spec/v0.3/versions.json) was frozen in `
 
 [ADR-017](adr/017-synthetic-comparisons.md) records the scope of the [S10–S12 trials, pending export and S14 replay](experiments.md). Single-plan execution remains the default. Independent inspection, comparison and replay do not grant acceptance.
 
+[ADR-034](adr/034-palette-measurement.md) ranks new atlas comparisons by CIEDE2000. The evaluator checks both color metrics and replays earlier plans on their original CIE76 scale.
+
 ## Active synthetic worker · 2026-12-29
 
 [ADR-018](adr/018-pending-worker.md) extends [ADR-017](adr/017-synthetic-comparisons.md) with opt-in checkpoints through independent QA on the two Meridian Reach fixtures. [Recovery and review checks](worker-v0.3.md) cover the active path. The default worker, operator approval and legacy review protocol keep their existing roles.

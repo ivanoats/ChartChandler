@@ -53,7 +53,7 @@ class RegistryTests(TestCase):
         self.assertEqual(set(ink), {"unaltered", "protan", "deutan", "tritan"})
         self.assertTrue(all(item["water_woodland_gray_deltaL"] > 9 for item in ink.values()))
         self.assertLess(heath["unaltered"]["water_woodland_gray_deltaL"], 1)
-        self.assertLess(heath["deutan"]["route_stream_deltaE"], heath["unaltered"]["route_stream_deltaE"])
+        self.assertLess(heath["deutan"]["route_stream_delta_e76"], heath["unaltered"]["route_stream_delta_e76"])
 
     def test_north_bluff_backing_masks_the_actual_trail(self):
         # Rebuild just the Copper Vale sheet 2 trail and the observed label backing.

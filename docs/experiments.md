@@ -8,13 +8,25 @@ The native Meridian Reach proof (`runs/candidate-7ff472060e`) exercises QGIS and
 
 ## What changed when the task changed
 
-A3 registered three profiles for two synthetic routes. The factory planned three single-sheet tasks and three whole-series tasks at 1:20,000. Each choice applies across the entire route. The table shows the CIE76 distance between the relevant swatches under D65, calculated before rendering. Larger distances mean more separation for that pair.
+A3 registered three profiles for two synthetic routes. The factory planned three single-sheet tasks and three whole-series tasks at 1:20,000. Each choice applies across the entire route. The table compares the original CIE76 distances with the new CIEDE2000 measurements on those same reference swatches. Each cell gives **historical ΔE76 / current ΔE00**. Larger values within a metric indicate greater separation for that pair.
 
 | Task | Field survey | Heath | Ink | Recommendation on both routes |
 |---|---:|---:|---:|---|
-| Follow trail across streams | 91.11 | 48.60 | 31.08 | Field survey |
-| Distinguish woods from open land | 10.41 | 16.04 | 8.02 | Heath |
-| Reproduce in monochrome | Excluded | Excluded | Eligible | Ink |
+| Follow trail across streams | 91.11 / 51.34 | 48.60 / 32.72 | 31.08 / 21.65 | Field survey |
+| Distinguish woods from open land | 10.41 / 10.00 | 16.04 / 15.00 | 8.02 / 4.78 | Heath |
+| Reproduce in monochrome | Excluded | Excluded | 93.23 / 90.45 | Ink |
+
+Both measures give the same recommendations for all six briefs. Field survey has the largest trail–stream difference and Heath the largest woodland–land difference. Only Ink meets the monochrome requirement. The monochrome row compares stop text and paper.
+
+### How the planner makes the choice
+
+Version 2 converts sRGB to CIELAB under D65. It ranks the alternatives by unrounded ΔE00 with kL = kC = kH = 1, keeps the baseline in every shortlist and favors it on an exact tie. The seed changes display order only. A series already in use keeps its profile. The planner records both scores and rounds only the displayed numbers. The independent evaluator checks each shortlist and selection, and reports both distances for the unaltered palette and three color vision simulations.
+
+CIEDE2000 weights lightness, chroma and hue differently across the color space. The [water and woodland check](../tests/acceptance/test_color.py) shows why that matters. Heath narrowly leads Field survey by CIE76 (21.55 versus 21.40). Field survey leads by CIEDE2000 (16.31 versus 16.09). This pair is a diagnostic. None of the six tasks ranks profiles by water and woodland separation. A [synthetic comparison](../tests/design/test_color.py) exercises a change in the shortlist and the selected profile. Both implementations are checked against the [Sharma, Wu and Dalal reference examples](https://hajim.rochester.edu/ece/sites/gsharma/ciede2000/).
+
+Replay of `atlas-exploration-1` uses the original rounded ΔE76 values and original preflight fields. New `atlas-exploration-2` plans record the method under `colorimetry`. These two scales are different. Any existing CIE76 thresholds remain in CIE76 units. No ΔE00 cutoff applies. The separate trail–land and water–woodland lightness checks still use L*.
+
+### Historical trial results
 
 Exploration changed two of six baseline choices. In grayscale the water and woodland lightnesses in Heath differ by just 0.49 L* units, compared with 9.25 in Ink. The viewer flags this tradeoff. The results include the selection reasons and preflight checks. These are planning measurements. Reader accuracy, aesthetic preference and additional layouts or scales remain untested.
 
