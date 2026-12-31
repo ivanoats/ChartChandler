@@ -282,6 +282,32 @@ class Plate:
             water = shapely.union_all([Polygon(p) for k, p in self.paths if k == "water"])
         self.labels = layout(self.stops, route, roads, font, placement, self.frame, streams, water, size)
 
+    def reposition(self, feature, action):
+        """Move one label, leaving every other name and all geography in place.
+
+        If no compatible candidate exists, preserve the drawing. An identical
+        sheet cannot resolve a finding in the worker's comparison.
+        """
+        stop = next((s for s in self.stops if s["id"] == feature), None)
+        if not stop or action not in ("alternates", "leaders"):
+            raise ValueError("Unsupported label target or placement")
+        old = self.labels[feature]
+        route = shapely.MultiLineString([p for k, p in self.paths if k == "route"])
+        roads = shapely.MultiLineString([p for k, p in self.paths if k == "road"])
+        streams = shapely.MultiLineString([p for k, p in self.paths if k == "stream"])
+        candidates = _candidates(stop, old.width, self.stops, route, action, self.frame, old.size, extended=True)
+
+        def penalty(label):
+            mask = box(*label.bounds)
+            return (roads.distance(mask) < 2, streams.intersection(mask).length,
+                    LineString(label.leader).length if label.leader else 0)
+
+        options = (label for label in candidates
+                   if bool(label.leader) == (action == "leaders") and label.attached(stop, self.stops)
+                   and hypot(label.x - old.x, label.y - old.y) >= 4
+                   and all(not label.conflicts(other) for k, other in self.labels.items() if k != feature))
+        self.labels[feature] = min(options, key=penalty, default=old)
+
     def _prepare(self, features, page, hatch):
         self.frame = tuple(page.get("frame_pt", PORTRAIT))
         self.scale = page["scale"]
@@ -644,6 +670,24 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
         placement = "preferred"
     answers = atlas.get("proposal", {}).get("answers", {})
     insets = {}
+    targets = []
+    if repair is not None and "targets" in repair:
+        targets = repair["targets"]
+        if (set(repair) != {"placement", "base", "targets"} or spec["medium"] != "print"
+                or "proposal" not in atlas or not spec["synthetic"] or not isinstance(targets, list)
+                or not 1 <= len(targets) <= 2 or repair["base"] not in ("preferred", "alternates", "leaders")):
+            raise ValueError("Unsupported targeted repair")
+        used = {repair["base"]}
+        for target in targets:
+            if (not isinstance(target, dict) or set(target) != {"sheet", "feature", "action"}
+                    or type(target["sheet"]) is not int or not 1 <= target["sheet"] <= len(atlas["pages"])
+                    or target["action"] not in ("leaders", "alternates") or target["action"] in used):
+                raise ValueError("Unsupported or repeated label repair")
+            used.add(target["action"])
+        if repair["placement"] != targets[-1]["action"]:
+            raise ValueError("Target differs from the proposed placement")
+        placement = repair["base"]
+        repair = None
     if repair is not None and "insets" in repair:
         if (not answers.get("crossing_insets") or repair.get("placement") != "crossing_clearance"
                 or not isinstance(repair["insets"], dict) or not repair["insets"]
@@ -711,6 +755,8 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
     plates = [Plate(atlas["features"], page, fonts["Strong"], placement, size=size, hatch=hatch,
                     preparation=answers.get("preparation", "atlas"), lettering=answers.get("lettering", "classic"))
               for page in atlas["pages"]]
+    for target in targets:
+        plates[target["sheet"] - 1].reposition(target["feature"], target["action"])
     if pipeline == "press":
         from importlib.metadata import version
         press.render(output, title, plates, palette, edition, answers["composition"], answers["symbols"],

@@ -197,6 +197,8 @@ try {
     await page.getByRole("heading",{name:/2 sheets .*1:30,000/}).waitFor();
     execFileSync(process.execPath,["tests/renderers/web/intake.mjs"],
       {env:{...process.env,CHART_STUDIO_TEST_URL:host},stdio:"inherit"});
+    execFileSync(process.execPath,["tests/renderers/web/brief.mjs"],
+      {env:{...process.env,CHART_STUDIO_TEST_URL:host},stdio:"inherit"});
     await page.goto(host);
     await page.getByRole("heading",{name:"Meridian Reach"}).waitFor({timeout:5000});
     await page.locator(".check").first().waitFor({timeout:5000});

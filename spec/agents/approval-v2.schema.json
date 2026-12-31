@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "agent-approval-v2",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": "agents-2"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "approval": {
+      "type": "object"
+    },
+    "agents": {
+      "type": "object",
+      "properties": {
+        "critic": {
+          "type": "object",
+          "properties": {
+            "model": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "model"
+          ],
+          "additionalProperties": false
+        },
+        "repair": {
+          "type": "object",
+          "properties": {
+            "model": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "\\S"
+            },
+            "moves": {
+              "const": [
+                "alternates",
+                "leaders"
+              ]
+            }
+          },
+          "required": [
+            "model",
+            "moves"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "critic",
+        "repair"
+      ],
+      "additionalProperties": false
+    },
+    "max_cost_usd": {
+      "const": 0
+    },
+    "reviewer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "approved_at": {
+      "type": "string",
+      "minLength": 1,
+      "format": "date-time"
+    },
+    "design_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "budget_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "required": [
+    "version",
+    "id",
+    "approval",
+    "agents",
+    "max_cost_usd",
+    "reviewer",
+    "approved_at",
+    "design_sha256",
+    "budget_sha256"
+  ],
+  "additionalProperties": false
+}

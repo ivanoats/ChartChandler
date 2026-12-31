@@ -1,0 +1,316 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "agent-run-manifest-v2",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": "agents-2"
+    },
+    "spec_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "approval_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "run_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "qa_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2
+    },
+    "placement": {
+      "enum": [
+        "preferred",
+        "alternates",
+        "leaders"
+      ]
+    },
+    "turns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "enum": [
+              "critic",
+              "repair"
+            ]
+          },
+          "sheet": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "model": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "\\S"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "\\S"
+              },
+              "revision": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "\\S"
+              }
+            },
+            "required": [
+              "provider",
+              "name",
+              "revision"
+            ],
+            "additionalProperties": false
+          },
+          "prompt_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "input_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "image_sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "request_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "answer_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "cost_usd": {
+            "const": 0
+          }
+        },
+        "required": [
+          "role",
+          "sheet",
+          "model",
+          "prompt_sha256",
+          "input_sha256",
+          "image_sha256",
+          "request_sha256",
+          "answer_sha256",
+          "cost_usd"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "sheet": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "verdict": {
+            "enum": [
+              "concern",
+              "clear",
+              "abstain"
+            ]
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "pattern": "\\S"
+          },
+          "observation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "pattern": "\\S"
+          },
+          "uncertainty": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "pattern": "\\S"
+          },
+          "feature": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "dimension": {
+            "enum": [
+              "visual_hierarchy",
+              "figure_ground",
+              "legibility_and_label_placement",
+              "selection_and_generalization",
+              "symbols_and_legend",
+              "typography_composition_marginalia",
+              "terrain_contrast",
+              "edge_matching",
+              "accessibility_and_audience_fit"
+            ]
+          },
+          "severity": {
+            "enum": [
+              "none",
+              "minor",
+              "serious"
+            ]
+          },
+          "remedy": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "sheet",
+          "verdict",
+          "location",
+          "observation",
+          "uncertainty",
+          "feature",
+          "dimension",
+          "severity",
+          "remedy"
+        ],
+        "additionalProperties": false,
+        "if": {
+          "properties": {
+            "verdict": {
+              "const": "concern"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "feature": {
+              "type": "string"
+            },
+            "severity": {
+              "enum": [
+                "serious",
+                "minor"
+              ]
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "feature": {
+              "const": null
+            },
+            "severity": {
+              "const": "none"
+            }
+          }
+        }
+      }
+    },
+    "outcome": {
+      "enum": [
+        "checks_blocked",
+        "needs_human_review",
+        "repair_limit",
+        "stopped",
+        "repair"
+      ]
+    },
+    "decision": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "enum": [
+                "alternates",
+                "leaders",
+                "stop"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 600,
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "action",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "max_cost_usd": {
+      "const": 0
+    },
+    "cost_usd": {
+      "const": 0
+    },
+    "design_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "trigger": {
+      "enum": [
+        "independent",
+        "visual",
+        null
+      ]
+    }
+  },
+  "required": [
+    "version",
+    "spec_sha256",
+    "approval_sha256",
+    "run_sha256",
+    "qa_sha256",
+    "attempt",
+    "placement",
+    "turns",
+    "findings",
+    "outcome",
+    "decision",
+    "max_cost_usd",
+    "cost_usd",
+    "design_sha256",
+    "trigger"
+  ],
+  "additionalProperties": false
+}

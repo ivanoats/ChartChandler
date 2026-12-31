@@ -3,6 +3,7 @@ import json
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from .agent_records import terms
 from .contracts import ROOT, canonical, digest, validate
 from .data import snapshot
 from .store import DraftStore
@@ -11,6 +12,18 @@ from .store import DraftStore
 # Keep approval v0.1 bytes immutable. An older grant has no compatible toolchain binding.
 RENDER_CONTRACT = "factory-0.3.1"
 AGENT_CONTRACT = "factory-0.3.1-agents"
+VISUAL_CONTRACT = "factory-0.3.1-visual"
+
+
+def _visual_terms(approval, spec, critic, repair, design):
+    if design is not None:
+        if not isinstance(design, dict) or design.get("version") != "design-1" or not isinstance(design.get("options"), list):
+            raise ValueError("Expected a print design offer")
+        if not any(isinstance(item, dict) and item.get("spec_sha256") == approval["spec_sha256"]
+                   and canonical(item.get("spec")) == canonical(spec) for item in design["options"]):
+            raise ValueError("The chosen draft is outside this design offer")
+    pin = digest(design) if design is not None else None
+    return dict(design_sha256=pin, budget_sha256=digest(terms(approval, spec, critic, repair, 0, pin)))
 
 
 class Approvals:
@@ -21,6 +34,9 @@ class Approvals:
             db.execute("CREATE TABLE IF NOT EXISTS approvals (id TEXT PRIMARY KEY, record BLOB NOT NULL)")
             db.execute("""CREATE TABLE IF NOT EXISTS approval_contracts (
                 approval_id TEXT PRIMARY KEY REFERENCES approvals(id), contract TEXT NOT NULL)""")
+
+            db.execute("""CREATE TABLE IF NOT EXISTS visual_designs (
+                grant_id TEXT PRIMARY KEY REFERENCES approvals(id), offer BLOB NOT NULL)""")
 
     def approve(self, draft_id, expected_hash, identity):
         draft = self.store.get(draft_id)
@@ -42,17 +58,28 @@ class Approvals:
             db.execute("INSERT INTO approval_contracts VALUES (?,?)", (record["id"], RENDER_CONTRACT))
         return record
 
-    def approve_agents(self, record, identity, *, critic, repair):
+    def approve_agents(self, record, identity, *, critic, repair, visual=False, design=None, budget_sha256=None):
         """Wrap an approval of the draft with the agents, their models and the spending limit."""
         if not identity.strip():
             raise ValueError("Reviewer required")
-        grant = validate("agents/approval", dict(
-            id=uuid4().hex, version="agents-1", approval=validate("approval", record),
+        if not visual and (design is not None or budget_sha256 is not None):
+            raise ValueError("Only visual grants can bind a design")
+        extra = {}
+        if visual:
+            spec = self.store.get(record["draft_id"])["spec"]
+            extra = _visual_terms(record, spec, critic, repair, design)
+            if budget_sha256 is not None and budget_sha256 != extra["budget_sha256"]:
+                raise ValueError("The confirmed budget differs from the grant")
+        contract = VISUAL_CONTRACT if visual else AGENT_CONTRACT
+        grant = validate("agents/approval-v2" if visual else "agents/approval", dict(
+            id=uuid4().hex, version="agents-2" if visual else "agents-1", approval=validate("approval", record), **extra,
             agents=dict(critic=dict(model=critic), repair=dict(model=repair, moves=["alternates", "leaders"])),
             max_cost_usd=0, reviewer=identity, approved_at=datetime.now(timezone.utc).isoformat()))
         with self.store.connect() as db:
             db.execute("INSERT INTO approvals VALUES (?,?)", (grant["id"], canonical(grant)))
-            db.execute("INSERT INTO approval_contracts VALUES (?,?)", (grant["id"], AGENT_CONTRACT))
+            db.execute("INSERT INTO approval_contracts VALUES (?,?)", (grant["id"], contract))
+            if design is not None:
+                db.execute("INSERT INTO visual_designs VALUES (?,?)", (grant["id"], canonical(design)))
         return grant
 
     def load(self, identifier):
@@ -71,8 +98,19 @@ class Approvals:
     def verify_agents(self, spec, grant):
         """Check both permissions. Withdrawing the draft's approval also stops the agents."""
         try:
-            validate("agents/approval", grant)
-            return self._stored(grant, AGENT_CONTRACT) and self.verify(spec, grant["approval"])
+            visual = grant["version"] == "agents-2"
+            validate("agents/approval-v2" if visual else "agents/approval", grant)
+            contract = VISUAL_CONTRACT if visual else AGENT_CONTRACT
+            if not self._stored(grant, contract) or not self.verify(spec, grant["approval"]):
+                return False
+            if visual:
+                with self.store.connect() as db:
+                    row = db.execute("SELECT offer FROM visual_designs WHERE grant_id=?", (grant["id"],)).fetchone()
+                agents = grant["agents"]
+                pins = _visual_terms(grant["approval"], spec, agents["critic"]["model"], agents["repair"]["model"],
+                                     json.loads(row[0]) if row else None)
+                return all(grant[k] == value for k, value in pins.items())
+            return True
         except (ValueError, TypeError, KeyError):
             return False
 

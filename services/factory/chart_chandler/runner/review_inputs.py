@@ -6,7 +6,7 @@ import re
 from .. import agent_records, pending
 from ..contracts import canonical, digest, digest_bytes
 from ..data.atlas import is_planned
-from . import AGENT_VERSION, PLANNED, PLANNED_VERSION, Blocked, _can_spend, _checked, _correction
+from . import AGENT_VERSION, VISUAL_VERSION, PLANNED, PLANNED_VERSION, Blocked, _can_spend, _checked, _correction
 
 
 def _trace(db, job, order, limits, charges, version=PLANNED_VERSION):
@@ -73,10 +73,12 @@ def _read(path, expected):
 def _authority(factory, base, row):
     spec = _read(base / "spec.json", row["spec_hash"])
     approval = _read(base / "approval.json", row["approval_hash"])
-    agents = row["version"] == AGENT_VERSION
+    agents = row["version"] in (AGENT_VERSION, VISUAL_VERSION)
     verify = factory.authority.verify_agents if agents else factory.authority.verify
     if not is_planned(spec) or not verify(spec, approval):
         raise Blocked("invalid planned spec or approval")
+    if agents and (row["version"] == VISUAL_VERSION) != (approval["version"] == "agents-2"):
+        raise Blocked("agent approval version differs from worker")
     # An approval for agents wraps the one that the map itself was drawn under.
     return (spec, approval["approval"], approval) if agents else (spec, approval, None)
 
@@ -146,6 +148,8 @@ def _verify(factory, job, db):
     recovery, events_sha256 = _trace(db, job, done, spec["limits"], charges, version)
     _, verify = pending.adapters(job, dict(approval=approval, hash=digest(approval)), {})
     history = []
+    visual_attempts = []
+    identities = {}
     required = set(spec["acceptance_checks"])
 
     def checkpoint(name, manifests):
@@ -162,13 +166,16 @@ def _verify(factory, job, db):
             raise Blocked("invalid review evidence")
         policy = repair_labels
         if grant:
-            agent_records.check(spec, grant, inputs, [item["overrides"] for item in history])
+            agent_records.check(spec, grant, inputs, [item["overrides"] for item in history], identities=identities)
             policy = partial(agent_records.repair, inputs=dict(inputs))
         placement = history[-1]["overrides"]["placement"] if history else "preferred"
         if json.loads((inputs["render"] / "run.json").read_bytes())["versions"]["placement"] != placement:
             raise Blocked("unbound placement")
         original = json.loads((inputs["evaluate"] / "evaluation.json").read_bytes())
-        expected = _correction(spec, original, required, policy, index + 1, manifests, attempt)
+        if version == VISUAL_VERSION:
+            visual_attempts.append((inputs, original))
+        expected = _correction(spec, original, required, policy, index + 1, manifests, attempt,
+                               visual=version == VISUAL_VERSION)
         if suffix:
             if not expected or canonical(done["evaluate" + suffix]["decision"]) != canonical(expected):
                 raise Blocked("invalid archived repair")
@@ -177,6 +184,14 @@ def _verify(factory, job, db):
         elif expected and _can_spend(spec["limits"], charges, "render"):
             raise Blocked("unfinished placement repair")
 
+    extra = {}
+    if visual_attempts:
+        best = agent_records.select(spec, visual_attempts)
+        extra = dict(best_attempt=best, visual_attempts=visual_attempts)
+        if best is None:
+            # Retain diagnostic evidence without binding the last failed attempt to a reviewer.
+            return dict(spec=spec, inputs=None, binding=None, **extra)
+        inputs, original = visual_attempts[best]
     candidate = json.loads((inputs["candidate"] / "candidate-manifest.json").read_bytes())
     qa = json.loads((inputs["evidence"] / "qa-report.json").read_bytes())
     binding = dict(job_id=job, medium=spec["medium"], spec_sha256=row["spec_hash"],
@@ -185,12 +200,20 @@ def _verify(factory, job, db):
                    artifacts={a["path"]: a["sha256"] for a in candidate["artifacts"]})
     return dict(spec=spec, approval=approval, candidate=candidate, qa=qa, original=original,
                 inputs=inputs, binding=binding, recovery=recovery, events_sha256=events_sha256,
-                ledger_sha256=_ledger(db, row))
+                ledger_sha256=_ledger(db, row), **extra)
 
 
-def verified(factory, job: str, db) -> dict:
+def verified_attempts(factory, job: str, db) -> dict:
     """Recheck persisted approval, every attempt and the exact review stop. Never advance the job."""
     try:
         return _verify(factory, job, db)
     except (OSError, KeyError, IndexError, TypeError, AttributeError, RecursionError) as error:
         raise Blocked("invalid review inputs") from error
+
+
+def verified(factory, job: str, db) -> dict:
+    """Only expose a candidate to human review and scoring when the worker selected one."""
+    current = verified_attempts(factory, job, db)
+    if current["binding"] is None:
+        raise Blocked("No visual attempt passed independent checks")
+    return current

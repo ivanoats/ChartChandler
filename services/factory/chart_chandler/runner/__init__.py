@@ -21,6 +21,7 @@ from .policies import (
     AGENT_ATTEMPT as AGENT_ATTEMPT,
     AGENT_STAGES as AGENT_STAGES,
     AGENT_VERSION as AGENT_VERSION,
+    VISUAL_VERSION as VISUAL_VERSION,
     ATTEMPT as ATTEMPT,
     PENDING_STAGES as PENDING_STAGES,
     PENDING_VERSION as PENDING_VERSION,
@@ -173,9 +174,15 @@ def _blocking_checks(report, required):
     return blocking if set(required) <= blocking.keys() else None
 
 
-def _correction(spec, report, required, repair, number, manifests, records):
+def _correction(spec, report, required, repair, number, manifests, records, *, visual=False):
     checks = _blocking_checks(report, required)
-    if not checks or report["accepted"] or "fail" not in checks.values():
+    if not checks or report["accepted"]:
+        return None
+    if visual and (set(checks) != required or len(checks) != len(report["checks"])):
+        return None
+    if "fail" not in checks.values() and not (
+        visual and all(v == ("unverified" if k in {"RUN-01", "VIS-01"} else "pass") for k, v in checks.items())
+    ):
         return None
     overrides = repair(spec, report, number)
     if overrides is None:
@@ -611,7 +618,8 @@ class _Attempt:
 
     def _correct(self, report, number, folders, manifests):
         repair = self.policy.correction(self.repair, folders)
-        return _correction(self.spec, report, self.required, repair, number, manifests, self.policy.attempt)
+        return _correction(self.spec, report, self.required, repair, number, manifests, self.policy.attempt,
+                           visual=self.version == VISUAL_VERSION)
 
     def _verify_archive(self, inputs, upstream):
         # Replay each archived attempt in key order before trusting an override.

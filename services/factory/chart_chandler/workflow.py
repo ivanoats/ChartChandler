@@ -13,7 +13,7 @@ from .data.guide import GUIDES
 from .design import plan
 from .design.atlas import standard_layout
 from .runner import AGENT_VERSION, PENDING_VERSION, PLANNED_VERSION, Runner, wait_process
-from .runner.policies import EVIDENCE, SALISH_VERSION, for_version
+from .runner.policies import EVIDENCE, SALISH_VERSION, VISUAL_VERSION, for_version
 from . import agent_records, pending as benchmark
 from .store import DraftStore
 
@@ -183,7 +183,7 @@ class Factory:
         self.store = DraftStore(runs / "drafts.sqlite3")
         self.authority = Approvals(self.store)
 
-    def approve_agents(self, approval_id, identity, *, critic, repair):
+    def approve_agents(self, approval_id, identity, *, critic, repair, visual=False, design=None, budget_sha256=None):
         """Record a person's permission for two named agents, on top of an approved draft."""
         record = self.authority.load(approval_id)
         draft = self.store.get(record.get("draft_id", ""))
@@ -191,7 +191,8 @@ class Factory:
             raise ValueError("Approve the draft first")
         if not agent_records.eligible(draft["spec"]):
             raise ValueError("Agents only work on synthetic planned print maps without the stream experiments")
-        return self.authority.approve_agents(record, identity, critic=critic, repair=repair)
+        return self.authority.approve_agents(record, identity, critic=critic, repair=repair,
+                                             visual=visual, design=design, budget_sha256=budget_sha256)
 
     def enqueue(self, approval_id, *, pending=False):
         record = self.authority.load(approval_id)
@@ -199,7 +200,8 @@ class Factory:
             draft = self.store.get(record["approval"]["draft_id"])
             if pending or not draft or not self.authority.verify_agents(draft["spec"], record):
                 raise ValueError("Approval no longer valid")
-            return self.jobs.enqueue(draft["spec"], record, version=AGENT_VERSION)
+            worker = VISUAL_VERSION if record["version"] == "agents-2" else AGENT_VERSION
+            return self.jobs.enqueue(draft["spec"], record, version=worker)
         draft = self.store.get(record["draft_id"])
         if not draft or not self.authority.verify(draft["spec"], record):
             raise ValueError("Approval no longer valid")
@@ -236,6 +238,8 @@ class Factory:
         def verify_agents(spec, record):
             if not self.authority.verify_agents(spec, record) or not agent_records.eligible(spec):
                 return False
+            if (version_id == VISUAL_VERSION) != (record["version"] == "agents-2"):
+                return False
             decision["approval"] = record["approval"]
             decision["hash"] = digest(record["approval"])
             decision["grant"] = record
@@ -257,8 +261,11 @@ class Factory:
         if policy.agents:
             callbacks, inspect = benchmark.adapters(job_id, decision, stages(decision))
 
+            identities = {}
+
             def verify_attempt(spec, inputs, *, history):
-                return inspect(spec, inputs) and agent_records.check(spec, decision["grant"], inputs, history)
+                return inspect(spec, inputs) and agent_records.check(
+                    spec, decision["grant"], inputs, history, identities=identities)
             return self.jobs.run(job_id, callbacks | team.stages(decision, self.jobs.runs / job_id), verify=verify_agents,
                                  version=version_id, repair=agent_records.repair, verify_evidence=verify_attempt)
         if policy.recording:

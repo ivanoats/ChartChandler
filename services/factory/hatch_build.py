@@ -22,6 +22,7 @@ class Resources(BuildHookInterface):
             "fixtures/synthetic-geometry.json",
             "fixtures/larchwater.zip",
             "fixtures/oracles/synthetic.json",
+            "fixtures/oracles/agent-trials.json",
             "apps/map-export/atlas.html",
             "apps/map-export/guide.html",
             "apps/map-export/guide-labels.css",

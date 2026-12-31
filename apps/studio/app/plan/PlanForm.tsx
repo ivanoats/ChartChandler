@@ -2,6 +2,7 @@
 
 import {useEffect, useRef, useState, type FormEvent} from "react";
 import type {ReviewedMapSpec as MapSpec} from "../mapspec";
+import BriefReader, {type Brief} from "./BriefReader";
 import styles from "./plan.module.css";
 
 type Layout = {family:"overview"|"series"; scale:number; page_count:number; frame_pt:number[]};
@@ -176,6 +177,13 @@ function Review({proposal, raw}:ProposalResponse) {
 
 export default function Plan({sources, maxScale, maxPages}:{sources:{slug:string;title:string}[]; maxScale:number; maxPages:number}) {
   const [pending, setPending] = useState(false);
+  const [usingBrief, setUsingBrief] = useState(false);
+  const [brief, setBrief] = useState<Brief|null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const reviewed = useRef<HTMLInputElement>(null);
+  const [manual, setManual] = useState<FormData|null>(null);
+  const values = brief?.requirements;
+  const previous = (key:string) => usingBrief ? undefined : manual?.get(key)?.toString();
   const [failure, setFailure] = useState(false);
   const [proposal, setProposal] = useState<ProposalResponse|null>(null);
   const active = useRef<AbortController|null>(null);
@@ -221,23 +229,40 @@ export default function Plan({sources, maxScale, maxPages}:{sources:{slug:string
   return <main className={styles.plan}>
     <header><a href="/">← Chart Chandler Studio</a><small>Local planning only</small></header>
     <div className={styles.columns}>
-      <form method="post" onChange={invalidate} onSubmit={submit}>
+      <div className={styles.entry}>
         <h1>Plan a map</h1>
+        <div>
+          <button type="button" aria-expanded={usingBrief} onClick={() => {
+            invalidate();
+            setBrief(null);
+            if (!usingBrief && form.current) setManual(new FormData(form.current));
+            setUsingBrief(!usingBrief);
+          }}>{usingBrief ? "Return to manual entry" : "Start from a brief"}</button>
+        </div>
+        {usingBrief && <BriefReader draft={brief} change={next => {
+          invalidate();
+          setBrief(next);
+        }}/>}
+        {(!usingBrief || brief) && <form ref={form} key={usingBrief ? "brief" : "manual"} method="post"
+          onSubmit={submit} onChange={event => {
+            invalidate();
+            if (reviewed.current && event.nativeEvent.target !== reviewed.current) reviewed.current.checked = false;
+          }}>
         <label>What should the map help readers do?
-          <textarea name="purpose" rows={2} maxLength={600} required/>
+          <textarea name="purpose" defaultValue={values?.purpose ?? previous("purpose")} rows={2} maxLength={600} required/>
         </label>
         <label>Who will use it?
-          <textarea name="audience" rows={2} maxLength={600} required/>
+          <textarea name="audience" defaultValue={values?.audience ?? previous("audience")} rows={2} maxLength={600} required/>
         </label>
         <fieldset>
           <legend>Reader needs</legend>
           <p>Select at least one. Only checked needs become design constraints.</p>
           <div className={styles.grid}>{Object.entries(needs).map(([value, label]) =>
-            <label key={value}><input type="checkbox" name="needs" value={value}/>{label}</label>)}
+            <label key={value}><input type="checkbox" name="needs" value={value} defaultChecked={usingBrief ? values?.needs?.includes(value) : manual?.getAll("needs").includes(value)}/>{label}</label>)}
           </div>
         </fieldset>
         <label>Geography
-          <select name="source" defaultValue="" required>
+          <select name="source" defaultValue={values?.geography?.source ?? previous("source") ?? ""} required>
             <option value="">Choose a synthetic route</option>
             {sources.map(({slug, title}) =>
               <option key={slug} value={slug}>{title} · Synthetic route</option>)}
@@ -245,39 +270,44 @@ export default function Plan({sources, maxScale, maxPages}:{sources:{slug:string
         </label>
         <div className={styles.grid}>
           <label>Page budget (1–{maxPages})
-            <input name="page_budget" type="number" min="1" max={maxPages} required/>
+            <input name="page_budget" defaultValue={values?.page_budget ?? previous("page_budget")} type="number" min="1" max={maxPages} required/>
           </label>
           <label>First priority
-            <select name="priority"><option value="detail">Finest detail</option>
+            <select name="priority" defaultValue={values?.priority ?? previous("priority")}><option value="detail">Finest detail</option>
               <option value="fewest_pages">Fewest pages</option></select>
           </label>
         </div>
-        <details>
+        <details open={!!brief}>
           <summary>Media, layout and scale limits</summary>
           <div className={styles.grid}>
-            <label>Medium<select name="medium">
+            <label>Medium<select name="medium" defaultValue={previous("medium")}>
               <option value="auto">Automatic</option><option value="print">Print</option>
               <option value="web">Web</option><option value="both">Print and web</option>
             </select></label>
-            <label>Layout<select name="layout"><option value="auto">Automatic</option>
+            <label>Layout<select name="layout" defaultValue={values?.layout ?? previous("layout")}><option value="auto">Automatic</option>
               <option value="overview">Overview</option><option value="series">Series</option>
             </select></label>
             <label>Maximum scale denominator
-              <input name="max_denominator" type="number" min="1" placeholder={String(maxScale)}/>
+              <input name="max_denominator" defaultValue={previous("max_denominator")} type="number" min="1" placeholder={String(maxScale)}/>
             </label>
             <label>Minimum width per frame (m)
-              <input name="min_width_m" type="number" min="0" step="any" placeholder="0"/>
+              <input name="min_width_m" defaultValue={previous("min_width_m")} type="number" min="0" step="any" placeholder="0"/>
             </label>
           </div>
         </details>
+        {brief && <label className={styles.confirm}>
+          <input ref={reviewed} type="checkbox" required/>
+          I reviewed the answers, defaults and any unsupported requests.
+        </label>}
         <div className={styles.actions}>
-          <button type="submit" disabled={pending}>Propose design</button>
+          <button type="submit" disabled={pending}>{brief ? "Confirm and propose design" : "Propose design"}</button>
           <button type="button" onClick={e => {
-            const form = e.currentTarget.form;
-            if (form?.reportValidity()) save("requirements.json", JSON.stringify(answers(form, maxScale), null, 2) + "\n");
+            const target = e.currentTarget.form;
+            if (target?.reportValidity()) save("requirements.json", JSON.stringify(answers(target, maxScale), null, 2) + "\n");
           }}>Download answers JSON</button>
         </div>
-      </form>
+        </form>}
+      </div>
       <section className={styles.result} tabIndex={-1} ref={output} aria-label="Design review">
         {proposal ? <Review {...proposal}/> : failure ?
           <p role="alert">The local planner did not return a proposal. Check the factory connection and try again.</p> :
