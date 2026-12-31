@@ -304,3 +304,11 @@ The public checks use offline doubles. The local report links the selected print
 After [PR #37](https://github.com/ivanoats/ChartChandler/pull/37), added two invented route sources and a [paired stream comparison](local-agent-trials.md#compare-stream-placement). The optional placement search protects the label backing and keeps safe names in place where possible. A separate local critic transport matches visible names and checks sheet references. [ADR-048](adr/048-stream-clearance.md) describes the intake extension and preserved defaults.
 
 Offline tests exercise target confusion, missing labels, stale images, placement fallback and a partially completed schedule. Independent checks distinguish stream changes within each method from the difference between local and rules jobs. These checks do not establish human preference. Operator decisions, model responses and trial measurements stay local.
+
+## 2026-12-31 · Road and stream placement
+
+[ADR-049](adr/049-road-clearance.md) adds a print option in Studio and the CLI. The renderer searches for a compatible set of labels for the whole sheet. The independent checks inspect the printed name backgrounds, visible strokes, leader geometry and stop associations. The [rules-only comparison](intake.md#compare-the-two-placement-options) uses a fresh synthetic registry and links the sheets to their reports.
+
+Local checks on Alder Fork and Basalt Brook found all 17 names clear of both networks across four sheets. Eight leaders totaled 395.5 print points. Two crossed a road and one crossed a stream. A second rendering in a fresh process reproduced all four PDFs and their rasters, including both stream-only controls. This checks repeatability on one machine. Reader judgments remain open.
+
+A separate check varied the four standard routes, overview or series layout and 11 pt color or 14 pt monochrome type with a three-page budget. Fifteen of sixteen requests passed the placement checks. The large Juniper Wash overview at 1:40,000 stayed blocked. In the worker, a two-sheet 1:30,000 series also exhausted both repairs. A three-sheet 1:20,000 series kept the 14 pt type and passed placement on its first attempt. The planner does not change an approved page budget or scale to fit a label.
