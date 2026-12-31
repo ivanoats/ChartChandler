@@ -93,6 +93,35 @@ class Grounding(TestCase):
         with self.assertRaisesRegex(ValueError, "Invalid local structured"):
             vision._decode(self.request, wire, dict(ISSUE, finding="minor:stop:Dry Gulch"), names=NAMES)
 
+    def test_multi_line_stop_is_one_target_only_with_one_matching_background(self):
+        def names(*, offset=0, copies=1, backing=True):
+            canvas = Canvas(str(self.pdf), pagesize=(400, 200))
+            size = 11
+            canvas.setFont("Helvetica-Bold", size)
+            for x in (100, 200)[:copies]:
+                width = max(canvas.stringWidth(line, "Helvetica-Bold", size) for line in ("East", "Bend"))
+                if backing:
+                    height = 14 + size * 1.15
+                    canvas.rect(x-width/2-2, 100-height/2, width+4, height, stroke=0, fill=1)
+                canvas.drawCentredString(x, 100-3.8+size*.575, "East")
+                canvas.drawCentredString(x+offset, 100-3.8-size*.575, "Bend")
+            canvas.save()
+            run = json.loads((self.root / "run.json").read_bytes())
+            run["sha256"]["atlas.pdf"] = digest_bytes(self.pdf.read_bytes())
+            run["versions"] = {"road_clearance": "2"}
+            (self.root / "run.json").write_bytes(canonical(run))
+            self.adapter.set_sheet(1, self.pdf)
+            return self.adapter.sheet[-1]
+
+        targets = names()
+        self.assertEqual(set(targets), {"East Bend"})
+        self.assertEqual(targets["East Bend"][0], 25)
+        self.assertAlmostEqual(targets["East Bend"][1], 50, delta=1)
+        self.assertEqual(names(backing=False), {})
+        self.assertEqual(names(offset=1), {})
+        self.assertEqual(names(copies=2), {"East Bend": None})
+        self.runtime.assert_not_called()
+
     def test_duplicate_catalog_names_are_unselectable(self):
         names = NAMES | {"stop-2": "Fox Spring"}
         wire = vision._wire(self.request, names, positions={"Fox Spring": [25, 24]})

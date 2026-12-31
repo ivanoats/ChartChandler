@@ -62,7 +62,30 @@ def _preview(png):
         return output.getvalue()
 
 
-def _positions(pdf, sheet, printed):
+def _backed_names(page, words):
+    """Read complete stop names from their shared print background, never by adjacency alone."""
+    for mask in page.rects:
+        if not mask["fill"] or mask["stroke"]:
+            continue
+        lines = [word for word in words if mask["x0"] <= word["x0"] < word["x1"] <= mask["x1"]
+                 and mask["top"] <= word["top"] < word["bottom"] <= mask["bottom"]]
+        if len(lines) not in (1, 2):
+            continue
+        lines.sort(key=lambda word: word["top"])
+        first, last = lines[0], lines[-1]
+        size = first["size"]
+        advance = (len(lines)-1) * 1.15 * size
+        if (abs(mask["height"] - (16*size/11 - 2 + advance)) > .05
+                or abs(last["top"] - first["top"] - advance) > .05
+                or abs(max(line["x1"]-line["x0"] for line in lines) + 4 - mask["width"]) > .05
+                or any(line["fontname"] != first["fontname"] or line["size"] != size
+                       or abs(line["x0"]+line["x1"]-mask["x0"]-mask["x1"]) > .1 for line in lines)):
+            continue
+        yield dict(text=" ".join(line["text"] for line in lines), top=first["top"], bottom=last["bottom"],
+                   x0=min(line["x0"] for line in lines), x1=max(line["x1"] for line in lines))
+
+
+def _positions(pdf, sheet, printed, *, backed=False):
     """Read the actual type positions. No evaluator measurements or design scores."""
     import pdfplumber
 
@@ -73,7 +96,7 @@ def _positions(pdf, sheet, printed):
         page = document.pages[sheet - 1]
         words = page.extract_words(keep_blank_chars=True, use_text_flow=True, x_tolerance=.25,
                                    y_tolerance=.25, extra_attrs=["fontname", "size"])
-        for word in words:
+        for word in (_backed_names(page, words) if backed else words):
             name = word["text"]
             if name not in printed:
                 continue
@@ -229,11 +252,13 @@ class LocalVision:
         if not self.grounding:
             return
         self.sheet = None
-        hashes = json.loads((pdf.parent / "run.json").read_bytes())["sha256"]
+        manifest = json.loads((pdf.parent / "run.json").read_bytes())
+        hashes = manifest["sha256"]
         raw = pdf.read_bytes()
         if digest_bytes(raw) != hashes["atlas.pdf"]:
             raise ValueError("Grounding PDF changed")
-        positions = _positions(raw, sheet, set(self.names.values()))
+        backed = manifest.get("versions", {}).get("road_clearance") == "2"
+        positions = _positions(raw, sheet, set(self.names.values()), backed=backed)
         self.sheet = (sheet, hashes[f"page-{sheet:02}.png"], hashes["atlas.pdf"], positions)
 
     def answer(self, request, png, deadline):
