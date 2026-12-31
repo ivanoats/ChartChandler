@@ -26,7 +26,7 @@ def layout(stops, route, roads, font, placement, frame, streams, water, size):
         ranked = []
 
         def offer(label, bounds):
-            if protected.intersects(bounds):
+            if protected.intersects(bounds) or not label.attached(stop, stops):
                 return
             score = 50 * (roads.distance(bounds) < 1.5) + water.intersection(bounds).area / 2
             if label.leader:
@@ -54,8 +54,7 @@ def layout(stops, route, roads, font, placement, frame, streams, water, size):
                 length = hypot(end[0]-x, end[1]-y)
                 if not 8 <= length <= 90:
                     continue
-                start = (x+4*(end[0]-x)/length, y+4*(end[1]-y)/length)
-                label = Label(tx, ty, width, (start, end), size)
+                label = Label(tx, ty, width, ((x, y), end), size)
                 bounds = box(*label.bounds)
                 if placement == "crossing_clearance" and length <= 13:
                     # Direct candidates still have to be nearer their own stop.

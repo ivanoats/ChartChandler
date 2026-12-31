@@ -37,7 +37,7 @@ Keep safety and recovery fixes moving alongside A–C. Finish worker reliability
 | 6 · First real map | One licensed, pinned dataset through both media | 5, owner review and explicit dataset approval |
 | 7 · Agents | Agents that draft the brief, design the map, review it and repair it, while code draws the geography and a person decides | E4 for the record, E1 and E3 for measurement, and approval of a model and budget before any real call |
 
-Use isolated local feature branches and review each milestone before committing. Keep proof files, private rosters and local records out of Git. No deployments, paid calls, recruitment, human responses or publication of evidence. Never rewrite historical evidence. Record each changed result with its baseline, reason, tests and limitations. Run the factory suite, type checks, builds and relevant acceptance tests under [CONTRIBUTING](../CONTRIBUTING.md). Treat unavailable coverage explicitly.
+Use feature branches from current main, separate commits and pull requests for review. Keep proof files, private rosters and local records out of Git. No deployments, paid calls, recruitment, human responses or publication of evidence. Never rewrite historical evidence. Record each changed result with its baseline, reason, tests and limitations. Run the factory suite, type checks, builds and relevant acceptance tests under [CONTRIBUTING](../CONTRIBUTING.md). Treat unavailable coverage explicitly.
 
 ## Phase 1 · Worker reliability
 
@@ -151,7 +151,7 @@ Adding one map source today means editing about ten files, so this comes before 
 
 ## Phase 6 · First real map
 
-The factory can currently draw only the fictional places built into it. Close it with one small public dataset, not a general importer.
+The factory can currently draw only the fictional places built into it. Start with one small public dataset after approval.
 
 1. Choose a dataset with a clear open license, and record its source, date, license, required credit and hash.
 2. Import it as a pinned local file. Do not add live downloads yet.

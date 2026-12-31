@@ -1,9 +1,8 @@
 """Synthetic inputs only. Model doubles have no approval or evaluator authority."""
 import json
-import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest import TestCase, skipUnless
+from unittest import TestCase
 from unittest.mock import patch
 
 from chart_chandler.agents import plan
@@ -138,7 +137,6 @@ class AgentTests(TestCase):
                 proof(factory, approval, Double(), Double(), self.output)
         self.assertFalse(self.output.exists())
 
-    @skipUnless(os.environ.get("CHART_CHANDLER_NATIVE"), "Uses local atlas fonts")
     def test_real_renders_fresh_blind_critics_and_independent_checks(self):
         factory, approval = self.approved(0)
         producer = Double(dict(action="alternates", reason="Give crowded names more space."))
@@ -160,7 +158,6 @@ class AgentTests(TestCase):
             self.assertEqual(checks["VIS-01"], "unverified")
         self.assertIn("measured_failure", producer.turns[0][0]["input"])
 
-    @skipUnless(os.environ.get("CHART_CHANDLER_NATIVE"), "Uses local atlas fonts")
     def test_cannot_change_scale_or_repeat_a_placement(self):
         factory, approval = self.approved(0)
         for action in ("rescale", "preferred", "accept"):

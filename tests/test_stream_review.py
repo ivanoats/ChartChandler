@@ -1,9 +1,8 @@
 """Offline producer checks for the opt-in stream proof. Never edit A6 oracles."""
 import json
-import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest import TestCase, skipUnless
+from unittest import TestCase
 
 from chart_chandler.agents.proof import proof
 from chart_chandler.agents.streams import actions
@@ -59,7 +58,6 @@ class StreamProof(TestCase):
         self.assertEqual(actions([near], [finding], CHOICES, "stream_rings"), ["crossing_clearance"])
         self.assertFalse(actions([near], [finding], CHOICES, "crossing_clearance"))
 
-    @skipUnless(os.environ.get("CHART_CHANDLER_NATIVE"), "Uses native atlas fonts")
     def test_passing_machine_report_can_trigger_bounded_stream_revision(self):
         base = Path(self.enterContext(TemporaryDirectory()))
         spec, = drafts(propose(dict(REQUEST, stream_review=True)))

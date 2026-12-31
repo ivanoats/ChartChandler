@@ -1,10 +1,9 @@
 """Producer-side checks for the synthetic inset experiment."""
 import json
-import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic
-from unittest import TestCase, skipUnless
+from unittest import TestCase
 
 from chart_chandler.agents import insets, streams
 from chart_chandler.agents.proof import proof
@@ -65,7 +64,6 @@ class CrossingDetails(TestCase):
         with self.assertRaises(ValueError):
             crossings.resolve(None, dict(WEST, zoom=5.5))
 
-    @skipUnless(os.environ.get("CHART_CHANDLER_NATIVE"), "Uses native atlas fonts")
     def test_render_check_revise_and_preserve_other_sheet(self):
         root = Path(self.enterContext(TemporaryDirectory()))
         factory = Factory(root / "registry")
@@ -146,7 +144,6 @@ class PairedDetails(TestCase):
         attempt["streams"][1]["crossings"][1]["approach"] = dict(crowded=False)
         self.assertEqual(insets.options(attempt), {})
 
-    @skipUnless(os.environ.get("CHART_CHANDLER_NATIVE"), "Uses native atlas fonts")
     def test_gull_point_and_pine_flats_on_one_sheet(self):
         root = Path(self.enterContext(TemporaryDirectory()))
         factory = Factory(root / "registry")

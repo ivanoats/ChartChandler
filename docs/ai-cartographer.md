@@ -17,7 +17,7 @@ Include one source (Copper Vale or Juniper Wash), the audience, reader task, med
 
 ## Inspect a print proof
 
-Register the draft with `chart-chandler draft runs/plan/print.mapspec.json`. Follow the [existing review and approval procedure](proposal-trials.md#prepare-a-review) for that exact draft. After separate authorization, use the resulting approval ID. The proof uses the same local atlas fonts as the print worker.
+Register the draft with `chart-chandler draft runs/plan/print.mapspec.json`. Follow the [existing review and approval procedure](proposal-trials.md#prepare-a-review) for that exact draft. After separate authorization, use the resulting approval ID. The proof uses the same bundled atlas fonts as the print worker. The recorded experiments below predate the bundled typefaces and stricter leader checks. Their byte comparisons apply within each original trial.
 
 ```sh
 chart-chandler ai-proof APPROVAL_ID --model qwen3-vl:4b --output runs/proof
