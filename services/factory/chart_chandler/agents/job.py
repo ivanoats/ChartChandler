@@ -12,20 +12,21 @@ from .models import ask, remaining
 from .proof import choose_move, inspect_sheets
 
 
-def _visual_stage(model, grant, spec, inputs, history, deadline, *, critique=None):
+def _visual_stage(model, grant, spec, inputs, history, deadline, *, critique=None, before=checkpoint):
     log = []
     run = read(inputs["render"], "run")
     scope = visual_scope(grant, history, run)
     report = read(inputs["evaluate"], "evaluation")
     if critique is None:
         for question in inspections(spec, report):
-            checkpoint()
+            before()
             sheet = question[2]["sheet"]
             image = (inputs["render"] / f"page-{sheet:02}.png").read_bytes()
             ask(model, *question, log, deadline, image, scope=scope)
     else:
         _, question = visual_choice(spec, report, history, critique)
         if question:
+            before()
             ask(model, *question, log, deadline, scope=scope)
     return log
 
@@ -102,14 +103,25 @@ class _Script:
 
 def rehearse(factory, grant_id, output, script):
     """Render privately to bind a test script to the real pixels and approved job inputs."""
-    from ..agent_records import repair
-
     grant = factory.authority.load(grant_id)
     if (grant["version"] != "agents-2"
             or any(grant["agents"][role]["model"] != f"scripted-{role}" for role in ("critic", "repair"))):
         raise ValueError("Rehearsal requires a visual grant for scripted-critic and scripted-repair")
-    spec = factory.store.get(grant["approval"]["draft_id"])["spec"]
     model = _Script(script)
+    count = _collect(factory, grant, output, model, resume=False)
+    if any(model.answers.values()):
+        raise ValueError("Unexpected extra scripted answers")
+    return dict(provider="synthetic-rehearsal", answers=count, script_sha256=model.revision, cost_usd=0)
+
+
+def _collect(factory, grant, output, model, *, resume):
+    """Prepare replay inputs only. Maps and intermediate checks never enter the ledger."""
+    from ..agent_records import repair
+
+    draft = factory.store.get(grant["approval"]["draft_id"])
+    if not draft:
+        raise ValueError("Missing approved draft")
+    spec = draft["spec"]
     deadline = monotonic() + spec["limits"]["max_runtime_seconds"]
 
     def check():
@@ -118,10 +130,13 @@ def rehearse(factory, grant_id, output, script):
             raise ValueError("Missing or invalid visual approval")
 
     check()
-    output.mkdir(mode=0o700)
+    if output.is_symlink():
+        raise ValueError("Expected a local answer directory")
+    output.mkdir(mode=0o700, exist_ok=resume)
     saved = Saved(model, output)
     callbacks = stages(dict(hash=digest(grant["approval"])))
     history = []
+    count = 0
     with TemporaryDirectory() as tmp:
         inputs = {}
         for stage in ("source", "design"):
@@ -136,8 +151,9 @@ def rehearse(factory, grant_id, output, script):
             callbacks["render"](spec, inputs, inputs["render"], repair=history[-1] if history else None)
             report = callbacks["evaluate"](spec, inputs, inputs["evaluate"])
             save(inputs["evaluate"] / "evaluation.json", report)
-            seen = _visual_stage(saved, grant, spec, inputs, history, deadline)
-            log = _visual_stage(saved, grant, spec, inputs, history, deadline, critique=seen)
+            seen = _visual_stage(saved, grant, spec, inputs, history, deadline, before=check)
+            log = _visual_stage(saved, grant, spec, inputs, history, deadline, critique=seen, before=check)
+            count += len(seen) + len(log)
             record = manifest(spec, grant, inputs, history, seen, log)
             save(inputs["choice"] / "advice.json", log)
             save(inputs["choice"] / "agent-run.json", record)
@@ -146,7 +162,4 @@ def rehearse(factory, grant_id, output, script):
                 break
             history.append(move)
         check()
-        if any(model.answers.values()):
-            raise ValueError("Unexpected extra scripted answers")
-    return dict(provider="synthetic-rehearsal", answers=sum(map(len, script.values())),
-                script_sha256=model.revision, cost_usd=0)
+    return count
