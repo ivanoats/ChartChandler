@@ -48,7 +48,9 @@ The printed time includes capture, independent checks and fresh replay for the l
 
 ## Compare stream placement
 
-Use a new directory for each installed model. This proposal reads only local files.
+To try placement alone in Studio, open **Plan a map**, select **Waterways**, then open **Media, layout and scale limits**. Choose **Print** and check **Keep labels clear of streams**. Inspect the proposal and download the draft MapSpec. The control is off by default. Planning a map starts no model calls.
+
+For a paired trial, use a new directory for each installed model. This proposal reads only local files.
 
 ```sh
 python -m chart_chandler.agents.local_trials propose runs/stream-screen \
