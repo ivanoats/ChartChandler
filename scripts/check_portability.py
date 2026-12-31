@@ -45,15 +45,19 @@ def packages():
 
 
 def web():
-    run("node", "--test", "tests/renderers/web/coordinates.mjs", "tests/renderers/web/factory-url.mjs")
-    output = run(PYTHON, "scripts/benchmark.py", "--example", "fictional-web", capture=True)
-    # Keep the raw job records out of CI logs. The benchmark emits failed
-    # verdicts on stderr. Its first stdout line identifies the new ledger.
-    directory = Path(output.partition("\n")[0].strip())
-    if directory.parent != ROOT / "runs" or not (directory / "results.json").is_file():
-        sys.exit("Web benchmark did not report a completed run directory")
-    print("Clean and recovered web jobs verified. Human review remains pending.", flush=True)
-    run("node", "scripts/studio-smoke.mjs", str(directory))
+    run("node", "--test", "tests/renderers/web/coordinates.mjs", "tests/renderers/web/factory-url.mjs",
+        "tests/renderers/web/preview.mjs")
+    # Exercise both preview formats. Keep raw job records out of CI logs.
+    for manifest, command in (
+        ("results.json", ("scripts/benchmark.py", "--example", "fictional-web")),
+        ("pairs.json", ("scripts/atlas.py", "--source", "copper-vale", "--style", "atlas-survey-v1")),
+    ):
+        output = run(PYTHON, *command, capture=True)
+        directory = Path(output.partition("\n")[0].strip())
+        if directory.parent != ROOT / "runs" or not (directory / manifest).is_file():
+            sys.exit(f"{command[0]} did not report a completed run directory")
+        print("Clean and recovered jobs verified. Human review remains pending.", flush=True)
+        run("node", "scripts/studio-smoke.mjs", str(directory))
 
 
 class SiteHandler(SimpleHTTPRequestHandler):

@@ -6,6 +6,7 @@ import styles from "./JobProgress.module.css";
 
 type Run = {id:string; state:string};
 type Stage = {id:number; job:string; state:string; detail:string};
+const idleSeconds = 5;
 const terminal = new Set(["PACKAGED", "FAILED", "BLOCKED", "CANCELLED"]);
 
 function label(state:string) {
@@ -18,21 +19,22 @@ export default function JobProgress({job}:{job:Run}) {
   const router = useRouter();
   const initial = useRef(job.state);
   const [events, setEvents] = useState<Stage[]>([]);
-  const [offline, setOffline] = useState(false);
+  const [connection, setConnection] = useState<"live"|"idle"|"offline">("live");
 
   useEffect(() => {
     let stream:EventSource;
     let retry:number | undefined;
     let cursor = 0;
+    let unchanged = 0;
     function subscribe() {
-      stream = new EventSource(`/events/${job.id}`);
+      // A fresh EventSource has no Last-Event-ID. Resume at the last complete
+      // batch, even if an interrupted response advanced the browser's cursor.
+      stream = new EventSource(`/events/${job.id}` + (cursor ? `?after=${cursor}` : ""));
       let ended = false;
       let batch:Stage[] = [];
-      // A partial response can advance the browser's Last-Event-ID before
-      // replay-end. Reopen from scratch and skip only *committed* events.
       function reconnect() {
         stream.close();
-        setOffline(true);
+        setConnection("offline");
         retry = window.setTimeout(subscribe, 3000);
       }
       stream.onmessage = message => {
@@ -45,8 +47,16 @@ export default function JobProgress({job}:{job:Run}) {
       };
       stream.addEventListener("replay-end", () => {
         ended = true;
-        setOffline(false);
         const latest = batch.at(-1);
+        unchanged = latest ? 0 : unchanged + 1;
+        // Give active runs the normal 1.5s retry. Slow down quiet queues.
+        if (unchanged >= 3) {
+          stream.close();
+          setConnection("idle");
+          retry = window.setTimeout(subscribe, idleSeconds * 1000);
+          return;
+        }
+        setConnection("live");
         if (!latest) return;
         const received = batch;
         batch = [];
@@ -78,7 +88,8 @@ export default function JobProgress({job}:{job:Run}) {
       <strong>{label(state)}</strong>
       {latest && <> · {latest.detail}</>}
       {state === "FAILED" && previous && <div>Last recorded step · {label(previous.state)} · {previous.detail}</div>}
-      {offline && <span className={styles.warning}>Run updates unavailable. Retrying…</span>}
+      {connection === "idle" && <> · No new events. Checking every {idleSeconds} seconds.</>}
+      {connection === "offline" && <span className={styles.warning}>Run updates unavailable. Retrying…</span>}
     </div>
     {events.length > 0 && <details>
       <summary>Run history</summary>

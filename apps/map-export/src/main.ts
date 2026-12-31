@@ -2,7 +2,7 @@ import {Map, NavigationControl, ScaleControl, setWorkerUrl} from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map.css";
-import {formatCoordinates} from "./coordinates";
+import {formatCoordinates, stopPosition} from "./coordinates";
 import type {ChartChandlerMapSpecV01} from "../../../spec/mapspec";
 
 // MapLibre 6 loads its worker from a separate file, so the offline package must carry it.
@@ -25,7 +25,11 @@ async function start() {
   document.title = spec.title + " · Chart Chandler";
   byId("title").textContent = spec.title;
   byId("purpose").textContent = spec.purpose;
-  const stops = data.features.filter((f: {geometry: {type: string}}) => f.geometry.type === "Point");
+  type Feature = {id:string; geometry:{type:string; coordinates:unknown}};
+  const stops: Feature[] = data.features.filter((f:Feature) => f.geometry.type === "Point");
+  // Keep unavailable stops in the list but out of MapLibre's projected source.
+  data.features = data.features.filter((f:Feature) =>
+    f.geometry.type !== "Point" || stopPosition(f.geometry.coordinates) !== null);
   const colors = spec.style.palette;
   const map = new Map({
     container: "map", attributionControl: false, dragRotate: false, pitchWithRotate: false,
@@ -51,27 +55,32 @@ async function start() {
   const zoom = () => { byId("zoom").textContent = map.getZoom().toFixed(2); };
   map.on("zoom", zoom);
   zoom();
-  const labels: HTMLButtonElement[] = [];
+  const labels: {tag:HTMLButtonElement; position:[number, number]}[] = [];
   for (const stop of stops) {
-    const [lon, lat] = stop.geometry.coordinates;
+    const position = stopPosition(stop.geometry.coordinates);
     const name = stop.id === "route-start" ? "Start" : "End";
     const item = document.createElement("li");
-    const button = document.createElement("button");
-    button.textContent = name + "   ·   " + formatCoordinates(lon, lat);
-    button.onclick = () => map.jumpTo({center:[lon, lat], zoom:16});
-    item.append(button);
     byId("features").append(item);
+    const text = name + "   ·   " + formatCoordinates(position?.[0], position?.[1]);
+    if (!position) {
+      item.textContent = text;
+      continue;
+    }
+    const button = document.createElement("button");
+    button.textContent = text;
+    button.onclick = () => map.jumpTo({center:position, zoom:16});
+    item.append(button);
     const tag = document.createElement("button");
     tag.className = "tag " + name;
     tag.textContent = name;
     tag.setAttribute("aria-label", "Zoom to " + name);
     tag.onclick = button.onclick;
     byId("map").append(tag);
-    labels.push(tag);
+    labels.push({tag, position});
   }
   function positionTags() {
-    labels.forEach((tag,i) => {
-      const p = map.project(stops[i].geometry.coordinates);
+    labels.forEach(({tag, position}) => {
+      const p = map.project(position);
       tag.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px) translate(-50%, -50%)';
       tag.hidden = p.x < 0 || p.x > map.getCanvas().clientWidth || p.y < 0 || p.y > map.getCanvas().clientHeight;
     });

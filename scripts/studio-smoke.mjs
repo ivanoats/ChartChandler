@@ -76,7 +76,10 @@ async function liveFailure(page,host,job) {
     ["-m","chart_chandler.cli","enqueue",grant.id],{env:registry})).id;
   const active = enqueue();
   const stream = host+"/events/"+active;
+  const initial = page.waitForResponse(stream);
   await page.goto(host);
+  const cursor = (await (await initial).text()).match(/^id: (\d+)/m)?.[1];
+  assert(cursor,"Expected a queued event");
   await page.waitForURL(url=>url.searchParams.get("run")===active);
   const progress = page.getByRole("region",{name:"Run progress"});
   await progress.getByRole("status").filter({hasText:/queued/i}).waitFor();
@@ -85,13 +88,14 @@ async function liveFailure(page,host,job) {
   const batch = await resumed.text();
   assert.match(batch,/^event: replay-end/m);
   assert.doesNotMatch(batch,/^id:/m);
+  await progress.getByRole("status").filter({hasText:/No new events/i}).waitFor({timeout:15000});
   // Drop the end marker once. A partially received batch must neither appear
   // in the history nor advance the cursor beyond the real worker's events.
-  await page.route(stream,async route=>{
+  await page.route(stream+"?after="+cursor,async route=>{
     const row={id:9999999,job:active,state:"RENDERING",detail:"incomplete batch"};
     await route.fulfill({contentType:"text/event-stream",body:`id: ${row.id}\ndata: ${JSON.stringify(row)}\n\n`});
   },{times:1});
-  await progress.getByRole("status").filter({hasText:/retrying/i}).waitFor();
+  await progress.getByRole("status").filter({hasText:/retrying/i}).waitFor({timeout:15000});
   // A newer run must not steal the selection when the terminal event refreshes Studio.
   enqueue();
   execFileSync(python,["-c",`
@@ -108,7 +112,8 @@ with patch("chart_chandler.workflow.design", side_effect=RuntimeError("injected"
   assert.equal(await progress.getAttribute("data-state"),"FAILED");
   await progress.getByText("Run history").click();
   const history = await progress.innerText();
-  assert.doesNotMatch(history,/incomplete batch/);
+  assert.doesNotMatch(history,/incomplete batch|No new events|Retrying/i);
+  assert.equal(history.match(/queued/gi)?.length,1);
   for (const stage of [/sourcing/i,/designing/i,/failed/i]) assert.match(history,stage);
   assert.equal(page.url(),host+"/?run="+active);
   await page.screenshot({path:"runs/studio-failed.png"});
@@ -141,10 +146,13 @@ try {
   const replay = await (await fetch(events,{headers:{"Last-Event-ID":ids.at(-2)}})).text();
   assert.deepEqual(Array.from(replay.matchAll(/^id: (\d+)/gm), m => m[1]), ids.slice(-1));
   const proxy = host+"/events/"+job.id;
-  const resumed = await fetch(proxy,{headers:{"Last-Event-ID":ids.at(-2)}});
+  const idle = await fetch(proxy+"?after="+ids.at(-3));
+  assert.deepEqual(Array.from((await idle.text()).matchAll(/^id: (\d+)/gm), m => m[1]), ids.slice(-2));
+  const resumed = await fetch(proxy+"?after="+ids.at(-3),{headers:{"Last-Event-ID":ids.at(-2)}});
   assert.match(resumed.headers.get("content-type"),/^text\/event-stream/);
   assert.deepEqual(Array.from((await resumed.text()).matchAll(/^id: (\d+)/gm), m => m[1]), ids.slice(-1));
   assert.equal((await fetch(proxy,{headers:{"Last-Event-ID":"-1"}})).status,400);
+  assert.equal((await fetch(proxy+"?after=-1")).status,400);
   assert.equal((await fetch(host+"/events/invalid")).status,404);
   if (atlas) {
     const [pair] = JSON.parse(readFileSync(root+"/runs/pairs.json","utf8"));

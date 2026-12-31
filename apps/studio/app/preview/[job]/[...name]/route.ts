@@ -1,5 +1,5 @@
 import {factoryUrl} from "../../../factory";
-import {previewDocument} from "../../document";
+import {previewDocument, PreviewFormatError, previewReader} from "../../document";
 
 const headers = {
   "Cache-Control":"no-store", "X-Content-Type-Options":"nosniff", "Referrer-Policy":"no-referrer",
@@ -22,10 +22,12 @@ export async function GET(request: Request, context: {params:Promise<{job:string
     if (res.status === 404) return new Response("Preview unavailable.", {status:404, headers});
     if (!res.ok) throw new Error("Preview request failed");
     if (asset.endsWith("index.html")) {
-      const {body, policy} = await previewDocument(await res.text(), async file => {
+      const text = previewReader();
+      const {body, policy} = await previewDocument(await text(res), async file => {
         const response = await load(file);
-        if (!response.ok) throw new Error("Missing preview asset");
-        return response.text();
+        if (response.status === 404) throw new PreviewFormatError("Missing preview asset");
+        if (!response.ok) throw new Error("Preview asset request failed");
+        return text(response);
       });
       return new Response(body, {headers:{...headers,
         "Content-Type":"text/html; charset=utf-8", "Content-Security-Policy":policy
@@ -34,7 +36,12 @@ export async function GET(request: Request, context: {params:Promise<{job:string
     return new Response(res.body, {headers:{...headers,
       "Content-Type":res.headers.get("Content-Type") ?? "application/octet-stream"
     }});
-  } catch {
+  } catch (error) {
+    if (error instanceof PreviewFormatError) {
+      return new Response(`Cannot display this map. ${error.message}. Check the saved bundle before retrying.`, {
+        status:422, headers:{...headers, "Content-Type":"text/plain; charset=utf-8"}
+      });
+    }
     return new Response("Preview unavailable. Check the local factory API and try again.", {
       status:502, headers:{...headers, "Content-Type":"text/plain; charset=utf-8"}
     });

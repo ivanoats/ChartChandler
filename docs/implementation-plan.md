@@ -126,7 +126,7 @@ The [quickstart](../README.md#quickstart) uses uv 0.12.5 or later to install Pyt
 
 | Item | Implemented behavior |
 | --- | --- |
-| 4.1 Preview errors | An unreachable API returns a plain 502. Missing artifacts retain 404. The planner keeps answers for retry. |
+| 4.1 Preview errors | An unreachable API returns a plain 502. Missing previews retain 404. Invalid bundles return 422. The planner keeps answers for retry. |
 | 4.2 Live status | The selected run follows the event stream through stages, retries and terminal reasons. Completed renders and reports refresh automatically. |
 | 4.3 Preview isolation | Both preview formats use script-only sandboxed frames and a restrictive response policy. |
 | 4.4 Available areas | Studio offers Copper Vale and Juniper Wash. The CLI retains planning-only custom rectangles. |

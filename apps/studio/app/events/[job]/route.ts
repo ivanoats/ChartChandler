@@ -9,7 +9,8 @@ const headers = {
 export async function GET(request:Request, context:{params:Promise<{job:string}>}) {
   const {job} = await context.params;
   if (!/^[a-f0-9]{32}$/.test(job)) return new Response(null, {status:404, headers});
-  const cursor = request.headers.get("Last-Event-ID");
+  // Native retries may have advanced beyond the explicit reconnect cursor.
+  const cursor = request.headers.get("Last-Event-ID") ?? new URL(request.url).searchParams.get("after");
   if (cursor !== null && (!/^\d{1,19}$/.test(cursor) || BigInt(cursor) >= 2n ** 63n))
     return new Response(null, {status:400, headers});
 
