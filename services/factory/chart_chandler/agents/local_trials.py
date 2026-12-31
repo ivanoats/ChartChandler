@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 import sys
-from time import monotonic
+from time import monotonic, time
 from uuid import uuid4
 
 from ..contracts import ROOT, canonical, digest
@@ -14,7 +14,7 @@ from ..data.atlas import read
 from ..evaluate import agent_screen, agent_trials
 from ..intake import propose
 from ..intake.bridge import drafts
-from ..runner import _sync_dir
+from ..runner import Busy, _sync_dir
 from ..workflow import Factory
 from . import budget
 from .answers import Replay
@@ -157,14 +157,17 @@ def _execute(root, factory, slot, proposal, reviewer, activity):
 
     team = None
     failure = "capture-failed"
-    note("started")
+    local = slot["condition"] == agent_screen.LOCAL
+    captured = local and activity.get(job, {}).get("status") == "captured"
+    note("captured" if captured else "started")
     try:
         folder = factory.jobs.runs / job
         grant = _read(folder / "approval.json")
         spec = _read(folder / "spec.json")
         if digest(spec) != proposal["specs"][slot["case"]]:
             raise ValueError("Trial slot refers to a different draft")
-        if slot["condition"] == agent_screen.LOCAL:
+        answers = root / ("answers-" + job)
+        if local and not captured:
             model = proposal["model"]
             key = digest(proposal)
 
@@ -172,8 +175,12 @@ def _execute(root, factory, slot, proposal, reviewer, activity):
                 _refuse_ci()
                 consent = _read(root / "consent.json")
                 with factory.jobs.snapshot() as db:
-                    row = db.execute("SELECT approval_hash, spec_hash, version FROM jobs WHERE id=?", (job,)).fetchone()
-                if (not row or row["version"] != agent_screen.WORKERS[agent_screen.LOCAL]
+                    row = db.execute("SELECT * FROM jobs WHERE id=?", (job,)).fetchone()
+                if not row or row["state"] != "APPROVED" or row["deadline"] <= time():
+                    raise ValueError("Job cancelled, expired or no longer awaiting capture")
+                if row["lease"] and row["expires"] > time():
+                    raise Busy("already claimed")
+                if (row["version"] != agent_screen.WORKERS[agent_screen.LOCAL]
                         or row["spec_hash"] != digest(spec) or row["approval_hash"] != digest(grant)
                         or digest(_read(folder / "approval.json")) != digest(grant)
                         or digest(_read(root / "proposal.json")) != key or consent["proposal_sha256"] != key
@@ -188,15 +195,21 @@ def _execute(root, factory, slot, proposal, reviewer, activity):
                      if f["properties"]["kind"] == "stop"}
             calls = root / ("calls-" + job)
             adapter = LocalVision(model, names, calls, proposal["max_calls_per_job"], check)
-            answers = root / ("answers-" + job)
             capture(factory, grant["id"], answers, adapter)
             note("captured")
+        if local:
+            if answers.is_symlink():
+                raise ValueError("Expected a local answer directory")
             team = Team(Replay(answers), Replay(answers))
         failure = "worker-failed"
         result = factory.work(job, team)
         if result["state"] != "BLOCKED" or "evaluate" not in result["outputs"]:
             raise ValueError(f"Worker stopped in {result['state']}")
         note("finished")
+    except Busy as exc:
+        # A worker can retain its lease briefly after an interruption.
+        note(activity[job]["status"], reason=str(exc)[:240])
+        raise
     except (ValueError, RuntimeError, KeyError, TypeError, OSError) as exc:
         note(failure, reason=str(exc)[:240])
     print(slot["case"], slot["repeat"], slot["condition"], job, activity[job], flush=True)

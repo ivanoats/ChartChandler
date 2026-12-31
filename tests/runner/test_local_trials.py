@@ -94,6 +94,60 @@ class LocalTrials(TestCase):
             run()
         execute.assert_not_called()
 
+    def visual_slot(self):
+        self.enterContext(patch.object(trial, "revision", return_value=(PIN, RUNTIME)))
+        directory = self.root / "trial"
+        pin = trial.prepare(directory, MODEL["name"], 1)["sha256"]
+
+        def run():
+            return trial.run(directory, pin, "TEST DOUBLE", confirm=True, limit=1)
+
+        with patch.object(trial.Factory, "work", return_value=dict(state="BLOCKED", outputs={"evaluate": "stub"})):
+            run()
+        return directory, run
+
+    @patch.object(vision, "revision", return_value=(PIN, RUNTIME))
+    def test_job_cancellation_during_capture_stops_next_call(self, unused):
+        directory, run = self.visual_slot()
+        prompt = dict(role="repair", image_sha256=None, input={}, instructions="Test",
+                      schema=dict(properties=dict(action=dict(enum=["stop"]))))
+
+        def cancel(factory, grant, answers, adapter):
+            adapter.answer(prompt, None, 123)
+            factory.jobs.cancel(trial._read(directory / "schedule.json")["slots"][1]["job"])
+            adapter.answer(dict(prompt, input=dict(next=True)), None, 123)
+
+        reply = (MODEL | dict(revision=RUNTIME), dict(action="stop"))
+        with (patch.object(trial, "capture", side_effect=cancel),
+              patch.object(vision.Ollama, "answer", return_value=reply) as calls):
+            activity = run()
+        job = trial._read(directory / "schedule.json")["slots"][1]["job"]
+        calls.assert_called_once()
+        self.assertEqual(len(list((directory / ("calls-" + job)).glob("*.call"))), 1)
+        self.assertIn("cancelled", activity[job]["reason"])
+
+    def test_active_lease_preserves_captured_slot_for_replay(self):
+        directory, run = self.visual_slot()
+
+        def claim(factory, grant, answers, adapter):
+            job = trial._read(directory / "schedule.json")["slots"][1]["job"]
+            with factory.jobs._transaction() as db:
+                db.execute("UPDATE jobs SET lease='previous', expires=? WHERE id=?", (trial.time() + 30, job))
+
+        with patch.object(trial, "capture", side_effect=claim) as capture:
+            for _ in range(2):
+                with self.assertRaisesRegex(trial.Busy, "already claimed"):
+                    run()
+            job = trial._read(directory / "schedule.json")["slots"][1]["job"]
+            self.assertEqual(trial._read(directory / "activity.json")[job]["status"], "captured")
+            with trial.Factory(directory / "ledger").jobs._transaction() as db:
+                db.execute("UPDATE jobs SET expires=0 WHERE id=?", (job,))
+            done = dict(state="BLOCKED", outputs={"evaluate": "stub"})
+            with patch.object(trial.Factory, "work", return_value=done) as work:
+                self.assertEqual(run()[job]["status"], "finished")
+                self.assertEqual(work.call_args.args[0], job)
+            capture.assert_called_once()
+
     def test_nested_runtime_requires_same_weights_and_config(self):
         manifest = self.root / "manifests/registry.ollama.ai/library/fixture/4b"
         manifest.parent.mkdir(parents=True)
