@@ -19,6 +19,7 @@ def main():
                               ("pilot-rehearse", "Run the offline S13 software rehearsal in a new registry")):
         commands.add_parser(action, help=help_text).add_argument("--seed", type=int)
     for action, help_text in (("pilot-verify", "Check a sealed S13 rehearsal and replay its software controls"),
+                              ("pilot-diversity", "Compare layouts and map marks in a new private report"),
                               ("pilot-preview", "Verify a masked run and copy one order to a neutral local directory")):
         check = commands.add_parser(action, help=help_text)
         check.add_argument("directory", type=Path)
@@ -93,6 +94,8 @@ def main():
             from . import pilot
             if cmd == "pilot-preview":
                 result = pilot.preview(args.directory, args.sha256, args.order)
+            elif cmd == "pilot-diversity":
+                result = pilot.diversity(args.directory, args.sha256)
             elif cmd == "pilot-verify":
                 result = pilot.verify(args.directory, args.sha256)
             else:

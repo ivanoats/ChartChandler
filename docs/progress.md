@@ -4,6 +4,8 @@
 
 2026-12-30 Pacific time · macOS 27.3 arm64 · synthetic work only
 
+**Visual diversity measured within each brief.** The [operator supplement](s13-pilot.md#compare-design-diversity) compared 48 final maps across 12 tasks in a fresh synthetic rehearsal. The four practice maps were excluded. Each task had four distinct ordered sheet sets and four effective designs under [ADR-035](adr/035-visual-convergence.md). None of the 72 pairs fell inside every limit. Each pair differed in palette, frame or symbol shape enough to separate it even without comparing labels. Sixteen pairs had label distances within the provisional limit. These counts cannot establish that readers perceive the editions as different.
+
 **Stop names checked on the delivered map.** The [ADR-032 checks](adr/032-independent-stages.md) caught two swapped pairs on Reed Fen sheets even after the rasters and hashes were regenerated. Both lettering engines passed on 466 names across 77 S13 sheets. Six freshly rendered briefs passed on 11 print sheets and 22 browser views. The geometry sweep covered 504 combinations of source, layout, type size and face. It did not render every combination. Regenerate earlier ambiguous sheets before review.
 
 **[ADR-023 implemented](adr-023-verification.md).** The 0.3.1 worker supersedes the PDF and native toolchain recorded for the earlier proofs below. Regenerate both media before reviewing a new candidate.

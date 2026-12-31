@@ -286,7 +286,14 @@ def preview(directory, expected, order):
     return _replay(directory, expected, order=order)
 
 
-def _replay(directory, expected, *, order=None):
+def diversity(directory, expected):
+    """Build a private operator supplement, leaving the sealed rehearsal intact."""
+    from . import pilot_diversity
+    report = _replay(directory, expected, compare=True)
+    return pilot_diversity.write(Path(directory).resolve(), report)
+
+
+def _replay(directory, expected, *, order=None, compare=False):
     root = _checked(Path(directory))
     raw = _checked(root / "manifest.json").read_bytes()
     _require(sha256(raw).hexdigest() == expected, "Unexpected rehearsal manifest")
@@ -334,6 +341,10 @@ def _replay(directory, expected, *, order=None):
         if examples:
             _require((private / "styles.html").read_bytes() == pilot_report.styles(protocol, records).encode(),
                      "Changed style comparison")
+        if compare:
+            from . import pilot_diversity
+            _require(examples, "Diversity requires a guided rehearsal with multiple editions")
+            return pilot_diversity.analyze(factory, expected, protocol, specs, records)
         if order is not None:
             source = copy / "decks" / f"{order:02}"
             target = Path(mkdtemp(prefix="map-reading-"))

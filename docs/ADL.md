@@ -115,3 +115,7 @@ The isolated [S9 contract inventory](../spec/v0.3/versions.json) was frozen in `
 ## Independent S13 production stages · 2026-12-30
 
 [ADR-032](adr/032-independent-stages.md) separates survey, label placement and rasterization from the chosen PDF writer. Version 6 crosses the new choices with existing treatments. The pinned Poppler executable is local and optional outside this rehearsal. The reader sees neutral PNGs and the operator retains processing evidence.
+
+## Visual convergence within a brief · 2026-12-30
+
+[ADR-035](adr/035-visual-convergence.md) records a separate operator comparison for guided S13 rehearsals. A6 measures the delivered print marks and preserves exact sheet groups alongside provisional visual clusters. The sealed evidence and reader decks stay unchanged.

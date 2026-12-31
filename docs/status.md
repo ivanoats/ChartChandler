@@ -10,6 +10,7 @@ Last checked 2026-12-30. Update this page when a capability or gate changes, and
 | Route atlas in print and on the web, with label repair | macOS, Linux | [Atlas](atlas.md) |
 | Meridian Reach web map | macOS, Linux | [README](../README.md) |
 | Meridian Reach print sheets, Larchwater guides, terrain study | macOS with pinned QGIS | [QGIS adapter](../adapters/qgis/README.md) |
+| Compare final print editions for the same task and geography | Local guided S13 rehearsal | [Design diversity](s13-pilot.md#compare-design-diversity) |
 | Offline owner review with a durable receipt | macOS, Linux | [Human review](human-review.md) |
 | Recovery after a crash at any stage of a planned job | macOS, Linux | [S14 recovery](s14-recovery.md) |
 
