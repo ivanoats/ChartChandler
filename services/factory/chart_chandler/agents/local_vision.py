@@ -75,9 +75,10 @@ def _backed_names(page, words):
         first, last = lines[0], lines[-1]
         size = first["size"]
         advance = (len(lines)-1) * 1.15 * size
+        pad = .05 * size if len(lines) == 2 else 2
         if (abs(mask["height"] - (16*size/11 - 2 + advance)) > .05
                 or abs(last["top"] - first["top"] - advance) > .05
-                or abs(max(line["x1"]-line["x0"] for line in lines) + 4 - mask["width"]) > .05
+                or abs(max(line["x1"]-line["x0"] for line in lines) + 2*pad - mask["width"]) > .05
                 or any(line["fontname"] != first["fontname"] or line["size"] != size
                        or abs(line["x0"]+line["x1"]-mask["x0"]-mask["x1"]) > .1 for line in lines)):
             continue

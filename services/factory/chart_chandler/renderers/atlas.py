@@ -66,15 +66,28 @@ class Label:
     width: float
     leader: tuple = ()
     size: int = LABEL_SIZE
+    rows: tuple[tuple[str, float], ...] = ()
+
+    @property
+    def spread(self):
+        return self.size * 1.15 / 2 if self.rows else 0
 
     @property
     def baseline(self):
         return self.y + 3.8 * (self.size / LABEL_SIZE)
 
     @property
+    def pad(self):
+        return self.size * .05 if self.rows else 2
+
+    @property
+    def half_height(self):
+        return 8 * (self.size / LABEL_SIZE) + self.spread
+
+    @property
     def bounds(self):
-        half = 8 * (self.size / LABEL_SIZE)
-        return self.x - 2, self.y - half, self.x + self.width + 2, self.y + half
+        half = self.half_height
+        return self.x - self.pad, self.y - half, self.x + self.width + self.pad, self.y + half
 
     def attached(self, stop, stops):
         """A direct name must be nearer its own marker across the supported faces."""
@@ -89,8 +102,8 @@ class Label:
         # ascenders and descenders in the PDF and SVG metrics and rounding.
         for ascent in (.78, .96):
             for descent in (.19, .25):
-                top = self.baseline - ascent * self.size
-                bottom = self.baseline + descent * self.size
+                top = self.baseline - ascent * self.size - self.spread
+                bottom = self.baseline + descent * self.size + self.spread
                 limit = distance(stop["point"], top, bottom) + .6
                 if any(distance(s["point"], top, bottom) < limit for s in stops if s is not stop):
                     return False
@@ -284,13 +297,14 @@ class Plate:
         if road_clearance and not stream_clearance:
             raise ValueError("Road clearance requires stream clearance")
         if stream_clearance:
-            if road_clearance:
-                from .print.network import NetworkClearance as Clearance
-            else:
-                from .print.clearance import Clearance
             if streams is None or layout is not _layout:
                 raise ValueError("Stream clearance requires planned classic lettering")
-            self.clearance = Clearance(self.stops, self.frame, route, roads, streams, water)
+            if road_clearance:
+                from .print.network import NetworkClearance
+                self.clearance = NetworkClearance(self.stops, self.frame, route, roads, streams, water, font=font)
+            else:
+                from .print.clearance import Clearance
+                self.clearance = Clearance(self.stops, self.frame, route, roads, streams, water)
             preferred = layout(self.stops, route, roads, font, "preferred", self.frame, streams, water, size)
             self.labels = self.clearance.layout(preferred, placement)
         else:
@@ -559,7 +573,12 @@ class Paper:
                             color=self.palette["ink"] if self.edition == "transit" else None,
                             width=.45, fill=self.palette["paper"],
                             fill_opacity=1 if self.edition == "transit" else .86)
-        self.text(label.x, self.top+label.baseline, stop["name"], size=label.size, font="Strong")
+        if isinstance(label, Label) and label.rows:
+            for (text, width), shift in zip(label.rows, (-label.spread, label.spread), strict=True):
+                self.text(label.x+(label.width-width)/2, self.top+label.baseline+shift, text,
+                          size=label.size, font="Strong")
+        else:
+            self.text(label.x, self.top+label.baseline, stop["name"], size=label.size, font="Strong")
 
     def sheet(self, title, plate, number, count, *, neutral=False):
         p, ink, paper = self.page, self.palette["ink"], self.palette["paper"]
@@ -837,7 +856,7 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
     if clearance:
         tools["stream_clearance"] = "1"
         if roads:
-            tools["road_clearance"] = "1"
+            tools["road_clearance"] = "2"
         fallbacks = [f"{i}:{note}" for i, plate in enumerate(plates, 1) for note in plate.clearance.fallbacks]
         if fallbacks:
             tools["stream_clearance_fallback"] = ",".join(fallbacks)

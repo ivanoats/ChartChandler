@@ -102,7 +102,7 @@ class Grounding(TestCase):
                 width = max(canvas.stringWidth(line, "Helvetica-Bold", size) for line in ("East", "Bend"))
                 if backing:
                     height = 14 + size * 1.15
-                    canvas.rect(x-width/2-2, 100-height/2, width+4, height, stroke=0, fill=1)
+                    canvas.rect(x-width/2-size*.05, 100-height/2, width+size*.1, height, stroke=0, fill=1)
                 canvas.drawCentredString(x, 100-3.8+size*.575, "East")
                 canvas.drawCentredString(x+offset, 100-3.8-size*.575, "Bend")
             canvas.save()
