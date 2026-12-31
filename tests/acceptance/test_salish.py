@@ -10,6 +10,7 @@ from unittest import TestCase, skipUnless
 
 from PIL import Image
 from pypdf import PdfWriter
+from pypdf.generic import FloatObject
 
 from chart_chandler.contracts import ROOT, save
 from chart_chandler.evaluate import digest, pdf, salish
@@ -136,6 +137,41 @@ class SalishTests(TestCase):
         result = self.inspect(specimen, "LBL-01")
         self.assertEqual([c["id"] for c in result["checks"] if c["verdict"] == "fail"], ["LBL-01"])
 
+    def test_print_departure(self):
+        specimen = self.specimen("print")
+        _, art, _ = specimen
+        path = art / "atlas.pdf"
+        original = path.read_bytes()
+        for damage, reason in (("east", "point west"), ("land", "crosses land"),
+                               ("origin", "detached"), ("legend", "Missing schematic"),
+                               ("obscure", "ink obscured")):
+            with self.subTest(damage=damage):
+                writer = PdfWriter(clone_from=BytesIO(original))
+                page = writer.pages[0]
+                stream = page.get_contents()
+                ops = list(stream.operations)
+                for i, (args, op) in enumerate(ops):
+                    if op == b"Tj" and damage == "legend" and "schematic" in args[0]:
+                        args[0] = type(args[0])("Orcas to Friday Harbor")
+                    if op not in (b"m", b"l"):
+                        continue
+                    x, y = round(float(args[0]) - 45), round(540 - float(args[1]))
+                    if damage == "land" and (x, y) == (357, 87):
+                        args[1] = FloatObject(540 - 77)
+                    if damage == "origin" and op == b"m" and (x, y) == (366, 79) and ops[i-2] == ([3], b"w"):
+                        args[0] = FloatObject(45 + 361)
+                    if damage == "east" and op == b"m" and (x, y) == (327, 84):
+                        args[0] = FloatObject(45 + 345)
+                if damage == "obscure":
+                    ops += [([FloatObject(1)], b"g"), (list(map(FloatObject, (370, 448, 30, 15))), b"re"), ([], b"f")]
+                stream.operations = ops
+                page.replace_contents(stream)
+                writer.write(path)
+                pdf.raster(path.read_bytes(), 0, 300).save(art / "page-01.png", dpi=(300, 300))
+                result = self.inspect(specimen, "GEO-02")
+                gate = next(c for c in result["checks"] if c["id"] == "GEO-02")
+                self.assertIn(reason, gate["observation"])
+
     @skipUnless(os.getenv("CHART_BROWSER_TESTS") or os.getenv("CHART_CHANDLER_NATIVE"),
                 "Set CHART_BROWSER_TESTS=1 with Chromium installed")
     def test_offline_web(self):
@@ -145,6 +181,12 @@ class SalishTests(TestCase):
         path = specimen[1] / "index.html"
         original = path.read_text()
         for damage, failed in (
+            ("<style>.west{opacity:0!important}</style>", "GEO-02"),
+            ("<style>.departure{stroke-opacity:0!important}</style>", "GEO-02"),
+            ("<style>.departure-tip{fill-opacity:0!important}</style>", "GEO-02"),
+            ("<script>document.querySelector('.departure').points[2].y=77</script>", "GEO-02"),
+            ("<script>document.querySelector('.departure-tip').points[0].x=345</script>", "GEO-02"),
+            ("<script>document.querySelector('.departure').points[0].x=361</script>", "GEO-02"),
             ("<style>.land{opacity:0!important}</style>", "GEO-02"),
             ("<style>.crossing{transform:translate(4px,0)!important}</style>", "GEO-02"),
             ("<style>.scale-bar{transform:scaleX(0.75)!important}</style>", "GEO-04"),

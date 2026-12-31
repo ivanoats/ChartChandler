@@ -151,3 +151,7 @@ The isolated [S9 contract inventory](../spec/v0.3/versions.json) was frozen in `
 ## Reviewed proposal field · 2026-12-31
 
 [ADR-043](adr/043-reviewed-mapspec.md) proposes MapSpec 0.2 for new proposal drafts. It keeps the reviewed plan separate from readable restrictions and preserves 0.1 approvals, revisions and job history.
+
+## San Juan orientation proof · 2026-12-31
+
+[ADR-044](adr/044-san-juan-proof.md) limits the first real-data worker to the owner-approved Census subset and two local drafts. Independent evaluation and a human decision remain separate from permission to use the source.

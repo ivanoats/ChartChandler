@@ -43,3 +43,44 @@ Washington State Ferries' [route overview](https://wsdot.wa.gov/sites/default/fi
 | Lopez | [Lopez Island](https://wsdot.com/ferries/vesselWatch/TerminalDetail.aspx?terminalid=13) | −122.882907 | 48.571179 |
 
 Checked against the operator on 2026-12-31. For actual travel consult [Washington State Ferries](https://wsdot.wa.gov/travel/washington-state-ferries). The geographic lines alone cannot tell a reader which stops a vessel serves on any trip.
+
+## The westbound departure
+
+The Census crossing layer has a single southeast spur from Orcas. The first proof reproduced that spur faithfully, but the reviewer pointed out that a direct ferry to Friday Harbor heads west. The [Washington State Department of Transportation ferry layer](https://data.wsdot.wa.gov/arcgis/rest/services/Shared/FerryRoutes/MapServer/1) shows both branches in [San Juan Islands feature 16](https://data.wsdot.wa.gov/arcgis/rest/services/Shared/FerryRoutes/MapServer/1/query?objectIds=16&outFields=Display%2COwner&outSR=4326&f=pjson). The [operator's route listing](https://wsdot.com/ferries/schedule/ScheduleDetail.aspx?arrivingterm=10&departingterm=15) distinguishes trips via other islands.
+
+The blue arrow is an editorial direction cue for the direct trip. It points from the Census terminal toward the western crossing corridor. The arrow represents neither a surveyed track nor a scheduled service. The WSDOT layer carries a copyright notice. It corroborates direction only. No vertices, tiles or artwork from it or the comparison site enter the design. The orange network, its original pins and the independent reference controls stay unchanged.
+
+## Rebuild and review the map
+
+The owner approved this specific derived subset and the terms above on 2026-12-31. [ADR-044](adr/044-san-juan-proof.md) records the scope. Follow the [workspace setup](../README.md#set-up-the-workspace), including Chromium. Run this from the checkout with a new directory.
+
+```sh
+services/factory/.venv/bin/chart-chandler salish-proof --output runs/san-juan
+```
+
+Open `atlas.pdf` at actual size, or use `page-01.png` as a 300 dpi preview. The sheet trims to US Letter landscape and has an extra ⅛ inch on each side. Print at 100% on larger stock to preserve 1:75,000. The bar should measure 26.67 mm. The area labels identify islands, and bold labels identify terminal dots. The darker lines show the shape of crossings. No line encodes a timetable.
+
+Open `index.html` directly. Use the terminal buttons to locate an island landing. Focus the map and use +, −, the arrow keys and Home. The scale bar changes with zoom. This viewer embeds its data, fonts and licenses and needs no tile server. Both formats share the same projected design. The web view hides secondary island names at phone fit and enlarges terminal names.
+
+Review both versions against the [rubric](quality.md#design-rubric). Can a first-time visitor locate all four terminals and trace the interisland links? Can they tell which marks indicate landings and which are line junctions? Check the source year, limitations and credit in each medium. Compare the reports in `review.json` with the [independent controls](../fixtures/oracles/salish.md). Each QA report leaves VIS-01 and RUN-01 unverified. The paired build checks identical repeats. Separate process-death tests exercise recovery.
+
+A reviewer who has inspected both files can record a decision locally. Use the review SHA-256 printed by the original command. Set the variables below from the review, choosing `approve`, `revise` or `reject`. The command checks the files and refuses a second receipt. A new edition needs a fresh folder and decision.
+
+```sh
+services/factory/.venv/bin/chart-chandler salish-decision runs/san-juan \
+  --sha256 "$REVIEW_SHA256" --reviewer "$REVIEWER" --decision "$DECISION" \
+  --notes "$NOTES" --confirm-owner-review
+```
+
+## Reproduce the subset
+
+Rendering uses the checked-in subset. To audit the import separately, save the two publisher ZIPs above locally and set EDGES and AREAWATER to their paths. Use the locked Python environment and GDAL with ogr2ogr on PATH. The first import used GDAL 3.13.4.
+
+```sh
+mkdir -p runs
+services/factory/.venv/bin/python scripts/import_salish.py "$EDGES" "$AREAWATER" runs/census-check
+cmp fixtures/public/san-juan.geojson runs/census-check/san-juan.geojson
+cmp fixtures/public/san-juan.provenance.json runs/census-check/san-juan.provenance.json
+```
+
+The importer joins edges at degree-two nodes, keeps complete branches inside a 19.05 × 11.43 km frame and subtracts dissolved salt water to represent land. Inland lakes are omitted. EPSG:1188 maps NAD83 into WGS 84 with zero angular offset here. The design uses NAD83 / UTM zone 10N. The 10 m specification tolerance concerns transformation and drawing fidelity. It conveys no claim about the real location of a dock. New scripts or label repertoires need a typography review. The importer and worker refuse unregistered text.

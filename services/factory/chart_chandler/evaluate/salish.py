@@ -10,7 +10,7 @@ import subprocess
 
 from PIL import Image
 from pyproj import Transformer
-from shapely.geometry import MultiLineString, Point, box, shape
+from shapely.geometry import LineString, MultiLineString, Point, Polygon, box, shape
 from shapely import hausdorff_distance, transform
 
 from ..contracts import BASE_CHECKS, EXTRA_CHECKS, ROOT, require_web_workspace, validate
@@ -25,6 +25,8 @@ FRAME = box(0, 0, 720, 432)
 METRES_PT = 75000 * .0254 / 72
 ROUTE = (173, 59, 36)
 INK = (23, 63, 72)
+DEPARTURE = (18, 89, 145)
+LEGEND = "Orcas to Friday Harbor · direct departure west (schematic)"
 
 
 def _check(condition, message):
@@ -109,11 +111,7 @@ def _routes(paths, controls):
            and hausdorff_distance(reference, network, densify=.1) <= .05, "Wrong crossing network")
 
 
-def _geography(spec, source, controls):
-    geo = spec["geography"]
-    _check(geo["crs"] == "EPSG:4326" and geo["tolerance_m"] == 10 and
-           geo["extent"] == [-123.076501818, 48.512551464, -122.815349863, 48.617325902],
-           "Unexpected geographic frame")
+def _projected(source, controls):
     # Census stores NAD83. EPSG:1188 leaves the archived angular coordinates unchanged.
     projection = Transformer.from_crs(4269, 26910, always_xy=True)
     cx, cy = controls["center_m"]
@@ -125,6 +123,14 @@ def _geography(spec, source, controls):
     features = json.loads(local(source, "snapshot.json").read_bytes())["features"]
     geometry = {f["id"]: transform(shape(f["geometry"]), project, interleaved=False) for f in features}
     _check(len(features) == len(geometry) == 6 and all(g.is_valid for g in geometry.values()), "Bad geometry")
+    return geometry
+
+
+def _geography(spec, geometry, controls):
+    geo = spec["geography"]
+    _check(geo["crs"] == "EPSG:4326" and geo["tolerance_m"] == 10 and
+           geo["extent"] == [-123.076501818, 48.512551464, -122.815349863, 48.617325902],
+           "Unexpected geographic frame")
     land = geometry["land"].intersection(FRAME)
     _check(abs(land.area - controls["land_area_pt2"]) < .5 and len(land.geoms) == 45, "Wrong coastline")
     for key, probes in controls["samples"].items():
@@ -146,7 +152,7 @@ def _print_view(artifacts, controls):
         spans = page.marks.spans
         labels = [dict(name=s["text"], box=s["bbox"] + (-45, -90, -45, -90), size=s["size"])
                   for s in spans if s["text"] in controls["terminals"] and s["color"] != 0xFFFFFF]
-        paths, dots, bars = [], [], []
+        paths, dots, bars, shafts, heads = [], [], [], [], []
         for mark in page.get_drawings():
             rect = mark["rect"]
             stroke = _rgb(mark["color"])
@@ -155,13 +161,23 @@ def _print_view(artifacts, controls):
                     bars.append(rect + (-45, -90, -45, -90))
             if not (45 <= rect.x0 and rect.x1 <= 765 and 90 <= rect.y0 and rect.y1 <= 522):
                 continue
+            if stroke == DEPARTURE or _rgb(mark["fill"]) == DEPARTURE:
+                items = mark["items"]
+                line = [items[0][1], *(item[2] for item in items)]
+                coords = [(p.x - 45, p.y - 90) for p in line]
+                if (stroke == DEPARTURE and mark["stroke_opacity"] == 1 and not mark["dash"]
+                        and mark["width"] == 3):
+                    shafts.append(coords)
+                if _rgb(mark["fill"]) == DEPARTURE and mark["fill_opacity"] == 1:
+                    heads.append(coords[:-1] if coords[-1] == coords[0] else coords)
             if stroke == ROUTE and mark["stroke_opacity"] == 1 and mark["width"] == 2.5:
                 for op, start, end in mark["items"]:
                     _check(op == "l", "Expected straight crossing segments")
                     paths.append([(p.x - 45, p.y - 90) for p in (start, end)])
             if _rgb(mark["fill"]) == INK and mark["fill_opacity"] == 1 and abs(rect.width-10) < .05:
                 dots.append(rect + (-45, -90, -45, -90))
-        return dict(labels=labels, paths=paths, dots=dots, bar=bars[0] if len(bars) == 1 else None, spans=spans,
+        return dict(labels=labels, paths=paths, dots=dots, shafts=shafts, heads=heads,
+                    bar=bars[0] if len(bars) == 1 else None, spans=spans,
                     text=" ".join(s["text"] for s in spans), height=432,
                     trim=page.trimbox, crop=page.cropbox, bleed=page.bleedbox,
                     image=page.get_pixmap(dpi=300).image, offset=(45, 90), factor=300/72)
@@ -186,10 +202,43 @@ def _pixel(view, pt):
     return view["image"].getpixel((x, y))
 
 
-def _marks(views, controls):
+def _departure(view, controls, land):
+    # The owner's directional annotation must never replace an archived edge.
+    # Check the sign and visible head independently of the route beneath it.
+    _check(len(view["shafts"]) == len(view["heads"]) == 1, "Missing or duplicate departure arrow")
+    points = view["shafts"][0]
+    tip, a, b = view["heads"][0]
+    head, shaft = Polygon([tip, a, b]), LineString(points)
+    origin = controls["terminals"]["Orcas"]
+    _check(dist(origin, points[0]) < .05, "Departure detached from Orcas")
+    _check(all(x1 <= x0 for (x0, _), (x1, _) in zip(points, points[1:]))
+           and tip[0] < min(a[0], b[0]) - 3 and min(a[1], b[1]) < tip[1] < max(a[1], b[1])
+           and head.area > 10 and head.distance(Point(points[-1])) < .05,
+           "Departure must point west")
+    corridor = LineString(controls["crossings"]["152179143"])
+    _check(dist(tip, (327, 84)) < 5 and corridor.distance(Point(tip)) < 2,
+           "Departure misses the western crossing corridor")
+    outside_dot = shaft.buffer(1.5).difference(Point(origin).buffer(5))
+    _check(land.disjoint(outside_dot) and land.disjoint(head), "Departure crosses land")
+    probes = [shaft.interpolate(t, normalized=True) for t in (.25, .4, .55, .7)]
+    probes.append(head.centroid)
+    _check(all(dist(_pixel(view, (p.x, p.y)), DEPARTURE) <= 35 for p in probes), "Departure ink obscured")
+    _check(LEGEND in " ".join(view["text"].split()), "Missing schematic departure legend")
+    if "spans" in view:
+        span, = [s for s in view["spans"] if s["text"] == LEGEND]
+        bounds = tuple(round(p * view["factor"]) for p in span["bbox"])
+        visible = view["image"].crop(bounds)
+    else:
+        _check(view["legend"], "Hidden schematic departure legend")
+        visible = Image.open(BytesIO(base64.b64decode(view["legend"])))
+    _check(_ink(visible), "Obscured schematic departure legend")
+
+
+def _marks(views, controls, land):
     for view in views():
         _check(abs(view["height"]-432) < .1, "Wrong frame aspect ratio")
         _routes(view["paths"], controls)
+        _departure(view, controls, land)
         _check(len(view["dots"]) == 4, "Expected four terminal markers")
         for name, pt in controls["terminals"].items():
             _check(any(dist(((x+r)/2, (y+b)/2), pt) < .05 and abs(r-x-10) < .05 and abs(b-y-10) < .05
@@ -204,7 +253,7 @@ def _marks(views, controls):
                   for line in MultiLineString(list(controls["crossings"].values())).geoms if line.length >= 16]
         _check(sum(dist(_pixel(view, p), ROUTE) <= 35 for p in probes) >= .8*len(probes),
                "Crossings obscured")
-    return "Projected vectors, endpoints, route ink and 770 interior land and sea probes checked"
+    return "Projected vectors, endpoints, route ink, westbound Orcas schematic and 770 interior land and sea probes checked"
 
 
 def _labels(views, controls):
@@ -292,6 +341,10 @@ def evaluate(spec, artifacts: Path, source: Path):
     checks = []
 
     @cache
+    def geometry():
+        return _projected(source, controls)
+
+    @cache
     def views():
         try:
             return [_print_view(artifacts, controls)] if medium == "print" else _web_views(artifacts)
@@ -319,9 +372,10 @@ def evaluate(spec, artifacts: Path, source: Path):
     probe("DEL-01", "Complete manifest and bindings", "run.json", lambda: _package(spec, artifacts, source))
     probe("SRC-01", "Pinned Census source and visible terms", f"provenance.json and {artifact}",
           lambda: _credit(spec, source, controls, observed))
-    probe("GEO-01", "Projected Census geometry", "snapshot.json", lambda: _geography(spec, source, controls),
+    probe("GEO-01", "Projected Census geometry", "snapshot.json", lambda: _geography(spec, geometry(), controls),
           "0.05 pt network, 0.001 pt endpoints, 0.5 square pt land")
-    probe("GEO-02", "Visible Census network and islands", artifact, lambda: _marks(observed, controls),
+    probe("GEO-02", "Visible Census network, islands and westbound Orcas schematic", artifact,
+          lambda: _marks(observed, controls, geometry()["land"]),
           "0.05 pt, 90% interior land and sea matches separately, 80% route probes")
     probe("GEO-04", "Measured 2 km scale", artifact, lambda: _scale(observed, medium), "0.05 pt")
     probe("LBL-01", "Unambiguous, nonoverlapping labels", artifact, lambda: _labels(observed, controls),

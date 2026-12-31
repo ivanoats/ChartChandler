@@ -40,6 +40,10 @@ def _sheet(title, plan, output):
     for color, width in ((white, 5), (accent, 2.5)):
         for path in plan["paths"]:
             line(path, color=color, width=width)
+    cue = plan["departure"]
+    line(cue["path"], color=white, width=5)
+    line(cue["path"], color=c["departure"], width=3)
+    line(cue["head"], color=None, fill=c["departure"], close_path=True)
     for stop in plan["stops"]:
         sheet.draw_circle((45+stop["x"], 90+stop["y"]), 5, color=white, fill=ink, width=1.8)
         x, y = 45+stop["left"], 90+stop["baseline"]
@@ -50,7 +54,9 @@ def _sheet(title, plan, output):
     sheet.text(82, 548, "Ferry crossing", bold, 11, ink)
     sheet.draw_circle((190, 544), 5, color=None, fill=ink)
     sheet.text(202, 548, "Terminal", bold, 11, ink)
-    sheet.text(281, 548, "Lines show geography, not sailing order.", sans, 10, ink)
+    sheet.draw_polyline([(270, 544), (281, 539), (281, 542.5), (299, 542.5),
+                         (299, 545.5), (281, 545.5), (281, 549)], color=None, fill=c["departure"], close_path=True)
+    sheet.text(306, 548, cue["legend"], bold, 9, c["departure"])
     sheet.draw_line((574, 546), (574+plan["bar"], 546), color=ink, width=2)
     for x in (574, 574+plan["bar"]/2, 574+plan["bar"]):
         sheet.draw_line((x, 541), (x, 547), color=ink, width=1)
@@ -83,6 +89,11 @@ def _viewer(plan, output):
         for path in plan["paths"]:
             marks.append(f'<polyline class="{role}" points="{_points(path)}" fill="none" stroke="{color}" '
                          f'stroke-linecap="round" stroke-linejoin="round" stroke-width="{width}"/>')
+    cue = plan["departure"]
+    marks.append(f'<polyline stroke="white" stroke-width="5" fill="none" points="{_points(cue["path"])}"/>'
+                 f'<polyline class="departure" stroke="{c["departure"]}" stroke-width="3" fill="none" '
+                 f'stroke-linejoin="round" points="{_points(cue["path"])}"/>'
+                 f'<polygon class="departure-tip" fill="{c["departure"]}" points="{_points(cue["head"])}"/>')
     buttons = []
     for stop in plan["stops"]:
         x, y, key, name = stop["x"], stop["y"], stop["id"], escape(stop["name"])
@@ -104,7 +115,7 @@ def _viewer(plan, output):
                     f"{b64encode(font_bytes(role)).decode()}) format('truetype')}}" for role in ("Sans", "Strong", "Title"))
     html = (ROOT / "apps/map-export/islands.html").read_text()
     for key, value in dict(MAP="".join(marks), BUTTONS="".join(buttons), FONTS=fonts,
-                           CREDIT=CREDIT, TRADEMARK=TRADEMARK, WARNING=WARNING).items():
+                           CREDIT=CREDIT, TRADEMARK=TRADEMARK, WARNING=WARNING, DEPARTURE=cue["legend"]).items():
         html = html.replace(f"@@{key}@@", value)
     for license_file in (FOLDER / "LICENSE", ROOT / "LICENSE"):
         html += "<!--\n" + license_file.read_text().replace("-->", "-- >") + "\n-->\n"

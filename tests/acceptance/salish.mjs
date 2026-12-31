@@ -30,13 +30,17 @@ function measure(map) {
     const m = n.getScreenCTM();
     return parseFloat(getComputedStyle(n).fontSize)*Math.hypot(m.c,m.d)*scale;
   };
+  const points = n => Array.from(n.points,p=>project(n,p.x,p.y));
   const bar = all(".scale-bar")[0];
   return {
     height:r.height*scale,
+    shafts:all("polyline.departure").filter(n=>paint(n,false)==="rgb(18, 89, 145)"
+      && getComputedStyle(n).strokeWidth==="3px" && getComputedStyle(n).strokeDasharray==="none").map(points),
+    heads:all("polygon.departure-tip").filter(n=>paint(n,true)==="rgb(18, 89, 145)").map(points),
     paths:all(".crossing").map(n=>{
       if (paint(n,false)!=="rgb(173, 59, 36)" || getComputedStyle(n).strokeDasharray!=="none")
         throw Error("Wrong crossing treatment");
-      return Array.from(n.points,p=>project(n,p.x,p.y));
+      return points(n);
     }),
     dots:all(".terminal").filter(n=>paint(n,true)==="rgb(23, 63, 72)").map(bounds),
     labels:all(".terminal-label").map(n=>({name:n.textContent.trim(),box:bounds(n),size:size(n)})),
@@ -54,6 +58,9 @@ async function inspect(page,width) {
   const initial = await map.evaluate(measure);
   const image = await map.screenshot({animations:"disabled"});
   const text = await page.locator("body").innerText();
+  const annotation = page.getByText("Orcas to Friday Harbor · direct departure west (schematic)",{exact:true});
+  const legend = await annotation.isVisible() && await annotation.evaluate(n=>n.checkVisibility({
+    opacityProperty:true,visibilityProperty:true})) ? (await annotation.screenshot()).toString("base64") : null;
   const credits = [];
   const terms = page.locator(".credit p,.warning");
   assert.equal(await terms.count(),3);
@@ -96,7 +103,7 @@ async function inspect(page,width) {
   }
   await page.locator("#reset").press("Enter");
   assert.deepEqual(await view(),original);
-  return {...initial,text,credits,selections,image:image.toString("base64")};
+  return {...initial,text,legend,credits,selections,image:image.toString("base64")};
 }
 
 try {

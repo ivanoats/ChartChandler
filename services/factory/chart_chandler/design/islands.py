@@ -31,7 +31,15 @@ def plan(spec, collection):
         dx, dy = OFFSETS[key]
         stops.append(dict(id=key, name=name, x=x, y=y, left=x+dx, baseline=y+dy,
                           island=("San Juan" if key == "friday-harbor" else name) + " Island"))
-    return dict(profile=spec["style"]["profile_id"], crs="EPSG:26910", denominator=75000,
+    # This schematic direction cue is editorial ink. It is never added to the source network.
+    orcas = geometry["orcas"].coords[0]
+    departure = dict(
+        path=[orcas, (363, 85), (357, 87), (335, 85)],
+        head=[(326.82, 84.32), (338, 80), (337, 91)],
+        legend="Orcas to Friday Harbor · direct departure west (schematic)",
+        basis="Local review, corroborated by WSDOT Ferry Routes, San Juan Islands, object 16",
+    )
+    return dict(departure=departure, profile=spec["style"]["profile_id"], crs="EPSG:26910", denominator=75000,
                 palette=spec["style"]["palette"], frame=[720, 432], bar=2000/METRES_PT,
                 land=[list(p.exterior.coords) for p in land.geoms],
                 paths=[list(line.coords) for line in geometry["crossing"].geoms], stops=stops,

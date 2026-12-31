@@ -4,7 +4,7 @@
 
 ChartChandler turns a reader’s brief into a map proposal, then produces print and offline web maps from an approved specification. It checks the delivered files for scale, geometry, legibility and label collisions. When it moves a label, it keeps the earlier attempt for comparison.
 
-**Experimental, local and synthetic.** Use the included fictional geographies to explore the workflow. The maps are unsuitable for navigation. A human reviews each candidate before acceptance.
+**Experimental and local.** Explore the workflow with fictional geographies or build the [San Juan Islands ferry orientation map](docs/salish-sources.md#rebuild-and-review-the-map) from a pinned public Census subset. The maps are unsuitable for navigation. A human reviews each candidate before acceptance.
 
 Explore the [interactive examples](https://chartchandler.netlify.app/#examples), [quickstart](https://chartchandler.netlify.app/docs/) and [professional services](https://chartchandler.netlify.app/services/). The [public site](apps/site) uses original illustrations, separate from the factory acceptance fixtures.
 

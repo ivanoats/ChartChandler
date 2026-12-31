@@ -1,6 +1,6 @@
 # Contributing to ChartChandler
 
-Start a feature branch from the public `main` branch. Keep examples fictional and explain the reader’s task when proposing a cartographic change. The maintainer reviews changes and decides what goes into official releases. Include the checks you ran, any skipped checks and what reviewers should inspect.
+Start a feature branch from the public `main` branch. Keep new examples fictional outside the [approved San Juan study](docs/adr/044-san-juan-proof.md) and explain the reader’s task when proposing a cartographic change. The maintainer reviews changes and decides what goes into official releases. Include the checks you ran, any skipped checks and what reviewers should inspect.
 
 After [workspace setup](README.md#set-up-the-workspace), install the lint tools once with `uv sync --project services/factory --locked --group lint`. From the repository root, run the same checks as Linux CI with one command.
 

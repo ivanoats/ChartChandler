@@ -47,6 +47,9 @@ button:hover,button[aria-pressed=true]{color:var(--paper);background:var(--ink)}
 .key{gap:18px;flex-wrap:wrap;font-size:.9rem}
 .key span{gap:8px}
 .key span:before,[data-stop]:before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor}
+.key .west{color:#125991}
+.key .west:before{width:28px;height:12px;border-radius:0;flex:none;
+  clip-path:polygon(0 50%,40% 0,40% 38%,100% 38%,100% 62%,40% 62%,40% 100%)}
 .key .line:before{width:24px;height:3px;background:var(--accent);border-radius:0}
 #help,.scale{font-size:.85rem}
 #help{color:#425d61}
@@ -90,7 +93,7 @@ footer{border-top:1px solid var(--rule);padding:14px 0;margin-top:24px;font-size
   <div class="layout">
     <figure>
       <svg xmlns="http://www.w3.org/2000/svg" id="map" data-zoom="1" viewBox="0 0 720 432" tabindex="0"
-           role="img" aria-labelledby="map-title" aria-describedby="help">
+           role="img" aria-labelledby="map-title" aria-describedby="trip help">
         <title id="map-title">Ferry crossings among San Juan, Orcas, Shaw and Lopez islands</title>
         @@MAP@@
         <circle id="selection" visibility="hidden" r="8" fill="none" stroke="#173F48"
@@ -104,7 +107,7 @@ footer{border-top:1px solid var(--rule);padding:14px 0;margin-top:24px;font-size
             <button type="button" id="reset">Reset</button>
             <span class="scale">Variable scale · <span id="level">1×</span></span>
           </div>
-          <div class="key"><span>Terminal</span><span class="line">Ferry crossing</span></div>
+          <div class="key"><span>Terminal</span><span class="line">Ferry crossing</span><span class="west">@@DEPARTURE@@</span></div>
         </div>
         <p id="help">Zoom with + or −. Drag or use the arrow keys to pan. Press Home for the full map.</p>
       </figcaption>
@@ -113,7 +116,7 @@ footer{border-top:1px solid var(--rule);padding:14px 0;margin-top:24px;font-size
       <h2>Island terminals</h2>
       <div id="stops">@@BUTTONS@@</div>
       <p id="detail" role="status">Choose a terminal to see its island and nearby crossings.</p>
-      <p class="context">Lines show approximate crossings between islands. Branches do not indicate stops or sailing order. Mainland and international crossings are omitted.</p>
+      <p class="context" id="trip">The direct trip from Orcas heads west toward Friday Harbor. Other trips can call at Shaw or Lopez. Branches do not indicate stops or sailing order. Mainland and international crossings are omitted.</p>
       <p class="warning">@@WARNING@@</p>
     </aside>
   </div>
