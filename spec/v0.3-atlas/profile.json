@@ -9,6 +9,7 @@
     "style-profile": {
       "layers.maxItems": 128,
       "layers.items.properties.role.enum": ["focus", "reference", "context"],
+      "symbols.items.properties.shape.enum": ["line", "circle", "fill", "diamond", "dashed-line"],
       "typography.properties.unit.enum": ["pt", "svg-unit"],
       "layouts.items.enum": ["series", "overview"]
     },
@@ -19,7 +20,7 @@
       "scale.enum": [20000, 25000, 30000, 40000]
     },
     "candidate-manifest": {
-      "adapter.enum": ["reportlab", "svg"]
+      "adapter.enum": ["reportlab", "svg", "press"]
     }
   }
 }

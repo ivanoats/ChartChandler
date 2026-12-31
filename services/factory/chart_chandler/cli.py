@@ -18,9 +18,13 @@ def main():
     for action, help_text in (("pilot-plan", "Inspect the frozen synthetic S13 design"),
                               ("pilot-rehearse", "Run the offline S13 software rehearsal in a new registry")):
         commands.add_parser(action, help=help_text).add_argument("--seed", type=int)
-    check = commands.add_parser("pilot-verify", help="Check a sealed S13 rehearsal and replay its software controls")
-    check.add_argument("directory", type=Path)
-    check.add_argument("--sha256", required=True)
+    for action, help_text in (("pilot-verify", "Check a sealed S13 rehearsal and replay its software controls"),
+                              ("pilot-preview", "Verify a masked run and copy one order to a neutral local directory")):
+        check = commands.add_parser(action, help=help_text)
+        check.add_argument("directory", type=Path)
+        check.add_argument("--sha256", required=True)
+        if action == "pilot-preview":
+            check.add_argument("--order", type=int, required=True, choices=range(1, 5))
     proposal = commands.add_parser("propose", help="Plan from reader requirements without registering a job")
     proposal.add_argument("file", type=Path, help="Requirements JSON or - for standard input")
     proposal.add_argument("--html", type=Path, help="Create a new standalone HTML review")
@@ -87,7 +91,9 @@ def main():
     try:
         if cmd.startswith("pilot-"):
             from . import pilot
-            if cmd == "pilot-verify":
+            if cmd == "pilot-preview":
+                result = pilot.preview(args.directory, args.sha256, args.order)
+            elif cmd == "pilot-verify":
                 result = pilot.verify(args.directory, args.sha256)
             else:
                 seed = pilot.DEFAULT_SEED if args.seed is None else args.seed

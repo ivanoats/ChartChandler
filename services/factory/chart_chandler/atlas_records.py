@@ -1,11 +1,11 @@
 """Evidence for the registered atlas profile of v0.3. Inputs remain frozen MapSpecs."""
 from hashlib import sha256
 import json
-from pathlib import Path
 
 from .contracts import canonical, digest, validate
 from .data import LICENSE
 from .design.planned import plan_for
+from .renderers.print.editions import font_names, local_font
 from .renderers.typefaces import FACES, FONT_SET, LABEL
 
 PROFILE = "atlas-2"
@@ -23,6 +23,12 @@ def fields(spec, source, raw, *, label_font=LABEL):
     printed = medium == "print"
     scale, family = atlas["pages"][0]["scale"], atlas["family"]
     binding = atlas.get("proposal")
+    answers = binding["answers"] if binding else {}
+    edition = answers.get("edition")
+    face = font_names(edition)["Strong"] if edition else label_font
+    if answers.get("pipeline") == "press":
+        from .renderers.print import press
+        face = press.font_names(edition)["Strong"]
     caps = CAPS[medium]
     style = spec["style"]
     ref = sha256(canonical(style) + b"\n").hexdigest()
@@ -33,6 +39,12 @@ def fields(spec, source, raw, *, label_font=LABEL):
     symbols = [dict(id=k, color_id="ink" if k == "stop" else k,
                     shape="circle" if k == "stop" else "fill" if k in {"water", "woodland"} else "line")
                for k in KINDS]
+    if answers.get("symbols") == "diamond":
+        for symbol in symbols:
+            if symbol["id"] == "stop":
+                symbol["shape"] = "diamond"
+            elif symbol["id"] == "contour":
+                symbol["shape"] = "dashed-line"
     kinds = {f["id"]: f["properties"]["kind"] for f in collection["features"]}
     layers, mappings = [], []
     for layer in spec["layers"]:
@@ -52,11 +64,23 @@ def fields(spec, source, raw, *, label_font=LABEL):
         assumptions.extend([f"Planning input {binding['answers_sha256']}",
                             f"Reviewed proposal {binding['proposal_sha256']}",
                             f"Reader needs: {needs}. Maximum {binding['answers']['page_budget']} sheets."])
-        for key, selected, reason in (
+        choices = [
             ("sheets", str(binding["page_count"]), assumptions[-1]),
             ("labels", str(binding["label_pt"]), "Preserve approved type size through placement repairs."),
             ("woodland", "hatch" if binding["hatch"] else "tint", "Use the reviewed woodland treatment."),
-        ):
+        ]
+        if edition:
+            choices.append(("edition", edition, "Retain the approved type, casing and stop treatment across all sheets."))
+        if "composition" in binding["answers"]:
+            choices.append(("composition", binding["answers"]["composition"],
+                            "Keep the map position, marginalia and line treatment through repair."))
+        if "pipeline" in answers:
+            choices.extend([
+                ("pipeline", answers["pipeline"], "Retain the approved vector renderer and font metrics."),
+                ("inks", answers["inks"], "Keep the approved palette for the reader's reproduction needs."),
+                ("symbols", answers["symbols"], "Match stop shapes and contour treatment to the legend."),
+            ])
+        for key, selected, reason in choices:
             decisions.append(dict(id=key, clause_ids=["purpose"], subject_ref="route", choices=[selected],
                                   selected=selected, reason=reason, sources=[approved["id"]], author_role="planner",
                                   exception=None, requires_reapproval=False))
@@ -79,7 +103,7 @@ def fields(spec, source, raw, *, label_font=LABEL):
             principle=style["principles"][0], exceptions=[], reviewer="Automated fixture check", revision=1)]),
         "style-profile": dict(contract_profile=PROFILE, profile_id=profile, revision=1, scales=[scale], media=[medium],
             genre="route", palette=palette, encoding="nominal",
-            typography=dict(family=label_font, size=binding["label_pt"] if binding else 11, unit="pt" if printed else "svg-unit"),
+            typography=dict(family=face, size=binding["label_pt"] if binding else 11, unit="pt" if printed else "svg-unit"),
             symbols=symbols, layers=layers, label_rule="collision-aware", generalization_limit_m=0,
             layouts=[family], allowed_deviations=[], license=LICENSE, reference_hashes=[ref]),
         "design-plan": dict(contract_profile=PROFILE, profile_revision=1, decision_ids=[d["id"] for d in decisions],
@@ -94,9 +118,16 @@ def label_font(profile):
     return SYSTEM_LABEL if profile["typography"]["family"] == SYSTEM_LABEL else LABEL
 
 
-def fonts(medium, family=LABEL):
+def fonts(medium, family=LABEL, pipeline=None):
+    """Resolve the frozen pilot edition, the earlier system set or the bundled atlas set."""
+    if pipeline == "press":
+        from .renderers.print import press
+        return [dict(id=name, revision="PDF standard 14, viewer supplied")
+                for name in dict.fromkeys(press.font_names(family).values())]
     if family == SYSTEM_LABEL:
         return _system_fonts(medium)
+    if family != LABEL:
+        return _system_fonts(medium, family)
     faces = [dict(id=name, revision="sha256:" + value) for name, value in FACES.values()]
     if medium == "print":
         return faces
@@ -105,13 +136,27 @@ def fonts(medium, family=LABEL):
         dict(id=name, revision="browser fallback, unpinned") for name in ("Georgia", "Avenir-Next")]
 
 
-def _system_fonts(medium):
+def _system_fonts(medium, edition=None):
     if medium == "web":
         return [dict(id=name, revision="browser fallback, unpinned")
                 for name in ("Arial", "Georgia", "Avenir-Next")]
-    root = Path("/System/Library/Fonts/Supplemental")
-    return [dict(id=name.replace(" ", "-"), revision="sha256:" + sha256((root/(name+".ttf")).read_bytes()).hexdigest())
-            for name in ("Arial", "Arial Bold", "Georgia")]
+    names = dict.fromkeys(font_names(edition).values()) if edition else ("Arial", "Arial Bold", "Georgia")
+    return [dict(id=name.replace(" ", "-"), revision="sha256:" + sha256(local_font(name).read_bytes()).hexdigest())
+            for name in names]
+
+
+def _answers(spec):
+    from .data.atlas import is_planned
+    return json.loads(spec["restrictions"][-1])["answers"] if is_planned(spec) else {}
+
+
+def adapter(spec):
+    return _answers(spec).get("pipeline", "reportlab") if spec["medium"] == "print" else "svg"
+
+
+def spec_fonts(spec, family=LABEL):
+    answers = _answers(spec)
+    return fonts(spec["medium"], answers.get("edition", family), answers.get("pipeline"))
 
 
 def check_artifacts(spec, docs, artifacts):
@@ -128,12 +173,29 @@ def check_artifacts(spec, docs, artifacts):
         names.add("index.html")
     family = label_font(docs["style-profile"])
     paths = {a["path"]: a["sha256"] for a in item["artifacts"]}
-    if (item["adapter"] != ("reportlab" if printed else "svg") or item["medium"] != spec["medium"]
+    engine = adapter(spec)
+    required = {"pypdf", "pillow", "press" if engine == "press" else "reportlab"}
+    answers = _answers(spec)
+    versions = run["versions"]
+    for key in ("preparation", "lettering", "rasterizer"):
+        if versions.get(key) != answers.get(key):
+            raise ValueError("Candidate processing differs from approved stages")
+    if answers.get("rasterizer") == "poppler":
+        from .renderers.print.poppler import identity
+        if "pypdfium2" in versions or not identity().items() <= versions.items():
+            raise ValueError("Incorrect Poppler evidence")
+    else:
+        required.add("pypdfium2")
+        if {"pdftoppm", "pdftoppm_sha256"} & versions.keys():
+            raise ValueError("Unexpected Poppler evidence")
+    if (item["adapter"] != engine or item["medium"] != spec["medium"]
             or item["selection"]["design_id"] != docs["design-plan"]["id"]
             or item["selection"]["reason"] != spec["medium_rationale"]
-            or run["versions"].get("fonts") != (None if family == SYSTEM_LABEL else FONT_SET)
-            or item["fonts"] != fonts(spec["medium"], family) or item["render_seed"] or item["exploration_seed"]
-            or not {"reportlab", "pypdfium2", "pypdf", "pillow"}.issubset(run["versions"])
+            or versions.get("fonts") != (None if family == SYSTEM_LABEL or "edition" in answers else FONT_SET)
+            or item["fonts"] != spec_fonts(spec, family) or item["render_seed"] or item["exploration_seed"]
+            or not required.issubset(run["versions"])
+            or ("press" in run["versions"]) != (engine == "press")
+            or (engine == "press" and "reportlab" in run["versions"])
             or item["tools"] != [dict(id=k, revision=v) for k, v in sorted(run["versions"].items())]
             or set(paths) != names or set(run["sha256"]) != names - {"run.json"}
             or any(paths[k] != v for k, v in run["sha256"].items())

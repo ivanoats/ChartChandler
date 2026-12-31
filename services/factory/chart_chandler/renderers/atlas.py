@@ -2,7 +2,7 @@
 from base64 import b64encode
 from dataclasses import dataclass
 from html import escape
-from math import ceil
+from math import ceil, hypot
 import json
 from pathlib import Path
 
@@ -10,8 +10,9 @@ import shapely
 from shapely.geometry import LineString, Polygon, box
 
 from ..contracts import ROOT
-from .print.vector import Sheets, pdf_versions
+from .print.editions import EDITIONS, FONT_DIR as FONT_DIR, font_names, local_font
 from .typefaces import FONT_SET, font_bytes, typeface
+from .print.vector import Font, Sheets, pdf_versions
 
 PORTRAIT = (342, 468)
 LANDSCAPE = (540, 342)
@@ -74,6 +75,26 @@ class Label:
         half = 8 * (self.size / LABEL_SIZE)
         return self.x - 2, self.y - half, self.x + self.width + 2, self.y + half
 
+    def attached(self, stop, stops):
+        """A direct name must be nearer its own marker across the supported faces."""
+        if self.leader:
+            return True
+
+        def distance(point, top, bottom):
+            x, y = point
+            return hypot(max(0, self.x - x, x - self.x - self.width), max(0, top - y, y - bottom))
+
+        # Compare text edges, not the backing or centre. Allow for different
+        # ascenders and descenders in the PDF and SVG metrics and rounding.
+        for ascent in (.78, .96):
+            for descent in (.19, .25):
+                top = self.baseline - ascent * self.size
+                bottom = self.baseline + descent * self.size
+                limit = distance(stop["point"], top, bottom) + .6
+                if any(distance(s["point"], top, bottom) < limit for s in stops if s is not stop):
+                    return False
+        return True
+
     def conflicts(self, other):
         a, b, c, d = self.bounds
         e, f, g, h = other.bounds
@@ -86,7 +107,7 @@ class Label:
                     LineString(self.leader).intersects(LineString(other.leader)))
 
 
-def _candidates(stop, width, stops, route, placement, frame, size):
+def _candidates(stop, width, stops, route, placement, frame, size, *, extended=False):
     """Try local point-label positions before more distant positions with leaders."""
     w, h = frame
     x, y = stop["point"]
@@ -97,6 +118,14 @@ def _candidates(stop, width, stops, route, placement, frame, size):
               (-width*.2, -18), (-width*.2, 18)]
     ratio = size / LABEL_SIZE
     options = [Label(x+dx, y+dy*ratio, width, size=size) for dx, dy in direct]
+    if extended:
+        # A wide name straddling close markers may need a flush edge, or
+        # a small slide at the frame boundary, to point to just one of them.
+        for offset in (18, 22, 26, 30):
+            for dx in (-width, 0, -.5*width, -.8*width, -.2*width):
+                left = max(5, min(w-width-5, x+dx))
+                for sign in (-1, 1):
+                    options.append(Label(left, y + sign*offset*ratio, width, size=size))
     if placement == "leaders":
         for step in (28, 47, 68):
             for direction in (-1, 1):
@@ -163,7 +192,10 @@ def _layout(stops, route, roads, font, placement, frame, streams=None, water=Non
 
     def clear():
         occupied = []
-        for label in preferred.values():
+        for stop in stops:
+            label = preferred[stop["id"]]
+            if not label.attached(stop, stops):
+                return False
             a, b, c, d = label.bounds
             if a < 2 or b < 2 or c > w-2 or d > h-2:
                 return False
@@ -201,14 +233,53 @@ def _layout(stops, route, roads, font, placement, frame, streams=None, water=Non
             del chosen[key]
         return False
 
-    if search(0):
+    if not search(0):
+        return preferred
+    if all(chosen[s["id"]].attached(s, stops) for s in stops):
         return chosen
-    return preferred
+
+    # Preserve existing clear layouts. For a geometrically clear but ambiguous
+    # solution, retry with a wider range of direct offsets and reject all
+    # positions in which a name could be attributed to the wrong stop.
+    for stop in stops:
+        key = stop["id"]
+        initial = preferred[key]
+        candidates = _candidates(stop, initial.width, stops, route, placement, frame, size, extended=True)
+        choices[key] = sorted((label for label in candidates if label.attached(stop, stops)), key=penalty)
+        if not choices[key] and initial.attached(stop, stops):
+            choices[key] = [initial]
+    chosen.clear()
+    ordered = sorted(choices, key=lambda k: len(choices[k]))
+    # Both passes share the same per-sheet search budget.
+    return chosen if search(0) else preferred
 
 
 class Plate:
     """Everything drawn in a map frame, including clipped multipart intersections."""
-    def __init__(self, features, page, font, placement, *, size=LABEL_SIZE, hatch=False):
+    def __init__(self, features, page, font, placement, *, size=LABEL_SIZE, hatch=False,
+                 preparation="atlas", lettering="classic"):
+        if preparation == "survey":
+            from ..design.survey import prepare
+            vars(self).update(prepare(features, page, hatch))
+        elif preparation == "atlas":
+            self._prepare(features, page, hatch)
+        else:
+            raise ValueError("Unknown geographic preparation")
+        if lettering == "compositor":
+            from .print.compositor import layout
+        elif lettering == "classic":
+            layout = _layout
+        else:
+            raise ValueError("Unknown label placement")
+        route = shapely.MultiLineString([p for k, p in self.paths if k == "route"])
+        roads = shapely.MultiLineString([p for k, p in self.paths if k == "road"])
+        streams = water = None
+        if "frame_pt" in page:
+            streams = shapely.MultiLineString([p for k, p in self.paths if k == "stream"])
+            water = shapely.union_all([Polygon(p) for k, p in self.paths if k == "water"])
+        self.labels = layout(self.stops, route, roads, font, placement, self.frame, streams, water, size)
+
+    def _prepare(self, features, page, hatch):
         self.frame = tuple(page.get("frame_pt", PORTRAIT))
         self.scale = page["scale"]
         self.metres = .0254 * self.scale / 72
@@ -224,6 +295,9 @@ class Plate:
             return ((xy[0]-x0)/self.metres, (y1-xy[1])/self.metres)
 
         self.paths = []
+        self.tree_origin = ((-x0 / self.metres) % 15, (y1 / self.metres) % 15)
+        self.trail_phase = {}
+        self.contour_phase = {}
         trail = LineString(next(f["coordinates"] for f in features if f["kind"] == "route"))
         markers = {f["id"]: dict(id=f["id"], name=f["name"], point=project(f["coordinates"]),
                                  km=round(trail.project(shapely.Point(f["coordinates"]))/1000, 2))
@@ -238,13 +312,12 @@ class Plate:
                 for section in _parts(frame.intersection(shape), shape.geom_type):
                     points = list(map(project, (section.exterior if polygon else section).coords))
                     self.paths.append((kind, points))
-        route = shapely.MultiLineString([p for k, p in self.paths if k == "route"])
-        roads = shapely.MultiLineString([p for k, p in self.paths if k == "road"])
-        streams = water = None
-        if "frame_pt" in page:
-            streams = shapely.MultiLineString([p for k, p in self.paths if k == "stream"])
-            water = shapely.union_all([Polygon(p) for k, p in self.paths if k == "water"])
-        self.labels = _layout(self.stops, route, roads, font, placement, self.frame, streams, water, size)
+                    if kind == "route":
+                        chainage = trail.project(shapely.Point(section.coords[0]))
+                        self.trail_phase[points[0]] = (chainage / self.metres) % 4.5
+                    elif kind == "contour":
+                        chainage = shape.project(shapely.Point(section.coords[0]))
+                        self.contour_phase[points[0]] = (chainage / self.metres) % 4.5
 
     def draw(self, canvas):
         w, h = self.frame
@@ -252,10 +325,13 @@ class Plate:
         for kind, coords in self.paths:
             if kind in STROKES:
                 if kind == "road":
-                    canvas.line(coords, "ink", STROKES[kind] + .8)
+                    canvas.line(coords, "ink", canvas.road_casing)
                 if kind == "route":
-                    canvas.line(coords, "paper", STROKES[kind] + 2)
-                canvas.line(coords, kind, STROKES[kind])
+                    canvas.trail(coords, self.trail_phase[coords[0]])
+                elif kind == "contour":
+                    canvas.contour(coords, self.contour_phase[coords[0]])
+                else:
+                    canvas.line(coords, kind, STROKES[kind])
             else:
                 canvas.area(coords, kind)
                 if self.hatch and kind == "woodland":
@@ -269,9 +345,18 @@ class Plate:
 
 
 class Svg:
+    road_casing = STROKES["road"] + .8
+
     def __init__(self, palette):
         self.palette = palette
         self.parts = []
+
+    def trail(self, coords, phase=0):
+        self.line(coords, "paper", STROKES["route"] + 2)
+        self.line(coords, "route", STROKES["route"])
+
+    def contour(self, coords, phase):
+        self.line(coords, "contour", STROKES["contour"])
 
     def _path(self, tag, coords, key, attrs):
         points = " ".join(f"{x:.3f},{y:.3f}" for x, y in coords)
@@ -293,14 +378,20 @@ class Svg:
 
 
 class Paper:
-    def __init__(self, page, fonts, palette, left):
+    top = 92
+    symbols = "round"
+    road_casing = STROKES["road"] + .8
+
+    def __init__(self, page, fonts, palette, left, edition=None):
+        self.edition = edition
+        self.style = EDITIONS.get(edition)
         self.page = page
         self.fonts = fonts
         self.palette = {k: tuple(c/255 for c in bytes.fromhex(v[1:])) for k, v in palette.items()}
         self.left = left
 
     def offset(self, point):
-        return (self.left+point[0], 92+point[1])
+        return (self.left+point[0], self.top+point[1])
 
     def line(self, coords, key, width):
         self.page.draw_polyline([self.offset(p) for p in coords], color=self.palette[key],
@@ -309,51 +400,149 @@ class Paper:
     def area(self, coords, key):
         self.page.draw_polyline([self.offset(p) for p in coords], fill=self.palette[key],
                                 color=None, close_path=True)
+        if self.edition == "classic" and key == "water":
+            self.line(coords, "stream", .55)
+        if self.edition == "alpine" and key == "woodland":
+            # Only complete boughs inside the clipped woodland. The projected
+            # origin keeps their spacing and positions fixed at sheet joins.
+            woods = Polygon(coords).buffer(-2.6)
+            if woods.is_empty:
+                return
+            x0, y0, x1, y1 = woods.bounds
+            ox, oy = self.tree_origin
+            shapely.prepare(woods)
+            for row in range(ceil((y0-oy)/15), ceil((y1-oy)/15)):
+                for col in range(ceil((x0-ox)/15), ceil((x1-ox)/15)):
+                    x, y = ox+col*15, oy+row*15
+                    if shapely.contains_xy(woods, x, y):
+                        self.bough(x, y)
 
-    def text(self, x, y, text, size=9, font="Sans", right=False, fit=None):
+    def bough(self, x, y):
+        self.page.canvas.saveState()
+        self.page.canvas.setStrokeAlpha(.4)
+        self.line([(x-1.5, y), (x, y-2), (x+1.5, y)], "ink", .65)
+        self.line([(x-2, y+2), (x, y-.5), (x+2, y+2)], "ink", .65)
+        self.page.canvas.restoreState()
+
+    def trail(self, coords, phase=0):
+        # The legend and every clipped trail segment share the same stack.
+        self.line(coords, "paper", self.style.casing if self.style else STROKES["route"]+2)
+        if self.edition == "transit":
+            self.line(coords, "ink", 5.25)
+            self.line(coords, "paper", 4.2)
+        self.line(coords, "route", STROKES["route"])
+        if self.edition == "classic":
+            self.page.canvas.saveState()
+            self.page.canvas.setDash([2, 2.5], phase)
+            self.line(coords, "paper", .55)
+            self.page.canvas.restoreState()
+
+    def text(self, x, y, text, size=9, font="Sans", right=False, fit=None, color="ink"):
         width = self.fonts[font].text_length(text, fontsize=size)
         if fit and width > fit:
             size *= fit/width
             width = fit
-        self.page.text(self.left+x-(width if right else 0), y, text, self.fonts[font], size, self.palette["ink"])
+        self.page.text(self.left+x-(width if right else 0), y, text, self.fonts[font], size, self.palette[color])
+
+    def contour(self, coords, phase=0):
+        if self.symbols == "diamond":
+            # The first visible point inherits its distance along the full
+            # source contour so the dashes match across overlapping sheets.
+            self.page.canvas.saveState()
+            self.page.canvas.setDash([3, 1.5], phase)
+            self.line(coords, "contour", STROKES["contour"])
+            self.page.canvas.restoreState()
+        else:
+            self.line(coords, "contour", STROKES["contour"])
+
+    def marker(self, xy, *, key=False):
+        def paint(r, fill, stroke=None):
+            if self.symbols == "round":
+                self.page.draw_circle(xy, r, color=stroke, width=1.4 if stroke else 1, fill=fill)
+            elif self.symbols == "diamond":
+                x, y = xy
+                points = [(x, y-r), (x+r, y), (x, y+r), (x-r, y), (x, y-r)]
+                # Paint the halo first so it cannot narrow the Transit ring.
+                if stroke:
+                    self.page.draw_polyline(points, color=stroke, width=1.4, line_join=1, close_path=True)
+                self.page.draw_polyline(points, color=None, fill=fill, close_path=True)
+            else:
+                raise ValueError("Unsupported stop symbol")
+
+        paint(4, self.palette["ink"], None if key else self.palette["paper"])
+        if self.style and self.style.aperture:
+            paint(self.style.aperture, self.palette["paper"])
 
     def stop(self, stop, label):
-        x, y = self.offset(stop["point"])
-        self.page.draw_circle((x, y), 4, color=self.palette["paper"], width=1.4, fill=self.palette["ink"])
+        self.marker(self.offset(stop["point"]))
         # A translucent backing preserves contrast across all palette treatments.
         a, b, c, d = label.bounds
         self.page.draw_rect((*self.offset((a, b+1)), *self.offset((c, d-1))),
-                            color=None, fill=self.palette["paper"], fill_opacity=.86)
-        self.text(label.x, 92+label.baseline, stop["name"], size=label.size, font="Strong")
+                            color=self.palette["ink"] if self.edition == "transit" else None,
+                            width=.45, fill=self.palette["paper"],
+                            fill_opacity=1 if self.edition == "transit" else .86)
+        self.text(label.x, self.top+label.baseline, stop["name"], size=label.size, font="Strong")
 
-    def sheet(self, title, plate, number, count):
+    def sheet(self, title, plate, number, count, *, neutral=False):
         p, ink, paper = self.page, self.palette["ink"], self.palette["paper"]
         w, h = plate.frame
         p.draw_rect(p.rect, color=None, fill=paper)
-        if plate.frame == LANDSCAPE:
-            self.text(0, 44, "CHART CHANDLER    /    ROUTE OVERVIEW", 8, "Strong")
-            self.text(w, 44, "TRAIL ENDPOINTS", 8, "Strong", True)
-            self.text(0, 77, title, 25, "Title", fit=w/2-12)
+        imprint = "" if neutral else "CHART CHANDLER    /    "
+        overview = plate.frame == LANDSCAPE
+        self.text(0, 44, imprint + ("ROUTE OVERVIEW" if overview else "ROUTE ATLAS"), 8, "Strong")
+        self.text(w, 44, "TRAIL ENDPOINTS" if overview else f"SHEET   {number:02}   /   {count:02}", 8, "Strong", True)
+        left, right = self.left, self.left+w
+        route = self.palette["route"]
+        if self.edition == "field":
+            p.draw_line((left, 49), (right, 49), color=route, width=1.5)
+        elif self.edition == "classic":
+            p.draw_line((left, 49), (right, 49), color=ink, width=.45)
+            p.draw_line((left, 51), (right, 51), color=ink, width=.25)
+        elif self.edition == "transit":
+            p.draw_rect((left, 50, right, 92), color=None, fill=ink)
+        elif self.edition == "alpine":
+            p.draw_rect((left, 56, left+4, 78), color=None, fill=route)
+        head = "paper" if self.edition == "transit" else "ink"
+        inset = {"transit": 6, "alpine": 10}.get(self.edition, 0)
+        end = 6 if self.edition == "transit" else 0
+        self.text(inset, 77, title, 25, "Title", fit=(w/2-12 if overview else w-70)-inset-end, color=head)
+        if overview:
             start, finish = min(plate.stops, key=lambda s:s["km"]), max(plate.stops, key=lambda s:s["km"])
-            self.text(w, 77, f"{start['name']} to {finish['name']}", 11, "Strong", True, fit=w/2)
+            self.text(w-end, 77, f"{start['name']} to {finish['name']}", 11, "Strong", True, fit=w/2, color=head)
         else:
-            self.text(0, 44, "CHART CHANDLER    /    ROUTE ATLAS", 8, "Strong")
-            self.text(w, 44, f"SHEET   {number:02}   /   {count:02}", 8, "Strong", True)
-            self.text(0, 77, title, 25, "Title", fit=w-70)
-            # Overlapping page intervals show which part of the route this sheet covers.
+            # Overlapping intervals show the actual shared fraction of adjoining sheets.
             interval = 58 / (1 + .8*(count-1))
             for index in range(count):
-                left = self.left+w-58+index*.8*interval
-                p.draw_rect((left, 65, left+interval, 76), color=ink, width=.55,
-                            fill=ink if number == index+1 else None)
+                x = right-58-end+index*.8*interval
+                p.draw_rect((x, 65, x+interval, 76), color=self.palette[head], width=.55,
+                            fill=self.palette[head] if number == index+1 else None)
+        self.tree_origin = plate.tree_origin
         plate.draw(self)
-        p.draw_rect((self.left, 92, self.left+w, 92+h), color=ink, width=.5)
+        p.draw_rect((left, 92, right, 92+h), color=ink, width=self.style.border if self.style else .5)
+        if self.edition == "classic":
+            p.draw_rect((left-2, 90, right+2, 94+h), color=ink, width=1)
+        elif self.edition == "alpine":
+            # Reinforce the corners without introducing unlabelled grid values.
+            for x, dx in ((0, 13), (w, -13)):
+                for y, dy in ((0, 13), (h, -13)):
+                    self.line([(x, y+dy), (x, y), (x+dx, y)], "ink", 2)
 
         units = max(n for n in BARS if n/plate.metres <= 95)
         length = units/plate.metres
         self.line([(0, h+21), (length, h+21)], "ink", 2)
         for x in (0, length):
             self.line([(x, h+17), (x, h+22)], "ink", .85)
+        if self.edition == "classic":
+            for index in range(4):
+                p.draw_rect((left+index*length/4, h+109, left+(index+1)*length/4, h+113),
+                            color=ink, width=.5, fill=ink if index%2 == 0 else paper)
+        elif self.edition in ("field", "alpine"):
+            divisions = 5 if self.edition == "field" else 2
+            for i in range(1, divisions):
+                x = i*length/divisions
+                self.line([(x, h+18), (x, h+21)], "ink", .7)
+        elif self.edition == "transit":
+            p.draw_rect((left, h+123, right, h+146), color=None, fill=self.palette["land"])
         self.text(length+6, h+116, f"{units} m", 9, "Strong")
         self.text(166 if plate.frame == PORTRAIT else w/2-20, h+116, f"1:{plate.scale:,}", 10, "Strong")
         self.text(w, h+116, "Grid north up", 9, right=True)
@@ -366,18 +555,26 @@ class Paper:
         x = 0
         for (key, name), advance in zip(items, widths):
             if key == "ink":
-                p.draw_circle((self.left+x+6, h+135), 4, color=None, fill=ink)
+                self.marker((left+x+6, h+135), key=True)
+            elif key == "route" and self.style:
+                self.trail([(x, h+43), (x+13, h+43)])
             elif key in ("water", "woodland"):
-                p.draw_rect((self.left+x, h+130, self.left+x+13, h+139), color=None, fill=self.palette[key])
+                rim = self.palette["stream"] if key == "water" and self.edition == "classic" else None
+                p.draw_rect((left+x, h+130, left+x+13, h+139), color=rim, width=.55, fill=self.palette[key])
+                if self.edition == "alpine" and key == "woodland":
+                    self.bough(x+6.5, h+42.5)
                 if plate.hatch and key == "woodland":
                     _hatch(self, box(x, h+38, x+13, h+47))
             else:
                 if key == "road":
-                    self.line([(x, h+43), (x+13, h+43)], "ink", STROKES[key]+.8)
+                    self.line([(x, h+43), (x+13, h+43)], "ink", self.road_casing)
                 self.line([(x, h+43), (x+13, h+43)], key, STROKES[key])
             self.text(x+16, h+138, name, 9)
             x += advance + gap
-        self.line([(0, h+55), (w, h+55)], "ink", .4)
+        if self.edition != "transit":
+            self.line([(0, h+55), (w, h+55)], "ink", .4)
+        if self.edition == "alpine":
+            self.line([(0, h+32), (w, h+32)], "ink", .5)
         self.text(0, h+159, "Synthetic test data", 8, "Strong")
         self.text(w, h+159, "Fictional geography  /  Not for navigation", 8, right=True)
 
@@ -406,18 +603,71 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
         if repair not in ({"placement": "alternates"}, {"placement": "leaders"}):
             raise ValueError("Unsupported atlas repair")
         placement = repair["placement"]
-    fonts = {role: typeface(role) for role in ("Title", "Sans", "Strong")}
+    answers = atlas.get("proposal", {}).get("answers", {})
+    neutral = answers.get("imprint") == "neutral"
+    edition = answers.get("edition")
+    pipeline = answers.get("pipeline", "reportlab")
+    if {"pipeline", "inks", "symbols"}.intersection(answers):
+        if (answers.get("composition") not in ("folio", "frieze") or not neutral
+                or spec["medium"] != "print" or edition not in EDITIONS
+                or answers.get("pipeline") not in ("reportlab", "press")
+                or answers.get("inks") not in ("standard", "alternative")
+                or answers.get("symbols") not in ("round", "diamond")):
+            raise ValueError("Incomplete or unsupported print treatment")
+        from ..data.atlas import PROFILES
+        from ..design.print_inks import palette as alternative
+        profile = spec["style"]["profile_id"]
+        expected = alternative(profile) if answers["inks"] == "alternative" else PROFILES[profile]
+        if spec["style"]["palette"] != expected:
+            raise ValueError("Palette differs from approved print treatment")
+    stages = {k: answers[k] for k in ("preparation", "lettering", "rasterizer") if k in answers}
+    rasterize = None
+    if stages:
+        if len(stages) != 3 or "pipeline" not in answers or stages["rasterizer"] not in ("pdfium", "poppler"):
+            raise ValueError("Incomplete or unsupported print stages")
+        if stages["lettering"] == "compositor":
+            stages["compositor"] = "2"
+        if stages["rasterizer"] == "poppler":
+            from .print.poppler import identity, raster as rasterize
+            stages.update(identity())
+    paper_class = Paper
+    if "composition" in answers and pipeline == "reportlab":
+        from .print.folio import FolioPaper
+        from .print.frieze import FriezePaper
+        layouts = {"folio": FolioPaper, "frieze": FriezePaper}
+        if not edition or answers["composition"] not in layouts:
+            raise ValueError("Expected a supported print composition and edition")
+        paper_class = layouts[answers["composition"]]
+    if "edition" in answers and (not neutral or spec["medium"] != "print" or not edition):
+        raise ValueError("Print editions require a neutral print request")
+    if pipeline == "press":
+        from .print import press
+        fonts = {"Strong": press.Font(press.font_names(edition)["Strong"])}
+    elif edition:
+        fonts = {key: Font(local_font(name)) for key, name in font_names(edition).items()}
+    else:
+        fonts = {role: typeface(role) for role in ("Title", "Sans", "Strong")}
     palette, title = spec["style"]["palette"], spec["title"]
     if hatch:
         palette = {**palette, "woodland-hatch": palette["stream"]}
-    plates = [Plate(atlas["features"], page, fonts["Strong"], placement, size=size, hatch=hatch)
+    plates = [Plate(atlas["features"], page, fonts["Strong"], placement, size=size, hatch=hatch,
+                    preparation=answers.get("preparation", "atlas"), lettering=answers.get("lettering", "classic"))
               for page in atlas["pages"]]
+    if pipeline == "press":
+        from importlib.metadata import version
+        press.render(output, title, plates, palette, edition, answers["composition"], answers["symbols"],
+                     rasterize=rasterize)
+        dependencies = {k.replace(".", "-"): version(k) for k in ("pypdf", "pdfminer.six", "pypdfium2", "pillow")}
+        return _versions({"atlas": "2", "press": "1", "shapely": shapely.__version__, **dependencies}, stages)
     if spec["medium"] == "print":
-        sheets = Sheets(output/"atlas.pdf", title, fonts["Sans"], (666, 540) if overview else (450, 666))
+        sheets = Sheets(output/"atlas.pdf", title, fonts["Sans"], (666, 540) if overview else (450, 666),
+                        neutral=neutral)
         for i, plate in enumerate(plates, 1):
             sheets.start()
-            Paper(sheets, fonts, palette, 63 if i%2 else 36).sheet(title, plate, i, len(plates))
-        sheets.save()
+            paper = paper_class(sheets, fonts, palette, 63 if i%2 else 36, edition)
+            paper.symbols = answers.get("symbols", "round")
+            paper.sheet(title, plate, i, len(plates), neutral=neutral)
+        sheets.save(rasterize=rasterize)
     elif spec["medium"] == "web":
         pages = []
         for plate in plates:
@@ -445,4 +695,13 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
         (output/"index.html").write_text(html.replace("__TITLE__", escape(title)))
     else:
         raise ValueError("Unsupported atlas medium")
-    return {"atlas": "2" if family else "1", "fonts": FONT_SET, **pdf_versions(), "shapely": shapely.__version__}
+    tools = {"atlas": "2" if family else "1", **pdf_versions(), "shapely": shapely.__version__}
+    if not edition:
+        tools["fonts"] = FONT_SET
+    return _versions(tools, stages)
+
+
+def _versions(tools, stages):
+    if stages.get("rasterizer") == "poppler":
+        del tools["pypdfium2"]
+    return {**tools, **stages}

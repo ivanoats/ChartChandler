@@ -4,6 +4,8 @@
 
 2026-12-30 Pacific time · macOS 27.3 arm64 · synthetic work only
 
+**Stop names checked on the delivered map.** The [ADR-032 checks](adr/032-independent-stages.md) caught two swapped pairs on Reed Fen sheets even after the rasters and hashes were regenerated. Both lettering engines passed on 466 names across 77 S13 sheets. Six freshly rendered briefs passed on 11 print sheets and 22 browser views. The geometry sweep covered 504 combinations of source, layout, type size and face. It did not render every combination. Regenerate earlier ambiguous sheets before review.
+
 **[ADR-023 implemented](adr-023-verification.md).** The 0.3.1 worker supersedes the PDF and native toolchain recorded for the earlier proofs below. Regenerate both media before reviewing a new candidate.
 
 **Six atlas briefs verified.** The field proofs (`runs/reading-room-qt9gby8_`) compare four print scales and two layouts with their corresponding offline web maps. The [trial report](brief-trials.md) explains each choice.
@@ -220,3 +222,9 @@ Open the operator report (`runs/s13-pilot-jlxm8ovd`) or see the [reproduction gu
 - An initial regression exposed a 3–1 first-position split in a paired control. Rotation now follows brief identity across orders. The paired test checks a 2–2 split for every brief. A separate sweep checked answer positions across 258 seeds. A two-condition exercise matched 96 artificial rows into 48 pairs.
 - Chromium checked four orders of 12 tasks and 23 sheet presentations each, keyboard navigation, local requests, phone layouts and all 20 operator links. The five map sets still repeat and the imprint identifies the producer. A6 flagged repeat exposure. A8 flagged the imprint and the single production condition.
 - The 21 S13 tests (`runs/s13-focus-final.log`) and 316 native regression tests (`runs/s13-final.log`) passed without skips, including QGIS 4.4.1 and 224 parity cases across ten schemas. TypeScript checks passed in both apps, along with the S9 and atlas declaration checks. Existing Shapely and SWIG deprecation warnings remain.
+
+## S13 production stages · 2026-12-30 Pacific
+
+The [local rehearsal](s13-pilot.md) now separates geographic preparation, placement and rasterization across two print writers. It covers four practice examples and twelve main questions in four orders. The independent check found five ambiguous direct labels in the first run. After revision, none of the 232 compositor names was closer to a different stop. The revised rehearsal used 56 attempts for 52 synthetic jobs. All remained blocked for review.
+
+The four orders and the standalone export passed keyboard and narrow-screen checks. The operator can compare 36 pairs of sheets from the separate Copper Vale fixtures. See [ADR-032](adr/032-independent-stages.md) for the remaining shared inputs and the limits of this evidence. No human data was collected.

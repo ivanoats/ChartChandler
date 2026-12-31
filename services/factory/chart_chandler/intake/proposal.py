@@ -2,7 +2,7 @@
 from copy import deepcopy
 
 from ..contracts import digest, validate, validator
-from ..data.atlas import CATALOG
+from ..data.atlas import PLANNED_CATALOG, PILOT_CATALOG, PRACTICE_CATALOG
 from ..design.feasibility import enumerate_layouts
 from ..design.registry import profiles
 from . import QUESTIONS, _answered
@@ -12,10 +12,19 @@ _PROMPTS = {
     "audience": QUESTIONS["audience"] + " Use up to 600 characters.",
     "needs": ("Which reader needs apply? Choose one or more distinct values from orientation, "
               "water, woodland, monochrome, paper, interactive, large_type and offline."),
-    "geography": ("Which area should fit? Specify one pinned source (copper-vale or juniper-wash) "
+    "geography": ("Which area should fit? Specify one pinned source (for example, copper-vale or juniper-wash) "
                   "or a WGS84 bbox in west, south, east, north order."),
     "page_budget": "How many map pages are available at most? Choose a whole number from 1 to 6.",
     "medium": "Which delivery is required? Choose auto, print, web or both.",
+    "preparation": "Which geographic preparation method should we use, atlas or survey?",
+    "lettering": "Which placement method should we use, classic or compositor?",
+    "rasterizer": "Which rasterizer should we use, pdfium or poppler?",
+    "pipeline": "Which print pipeline should draw the pages, reportlab or press?",
+    "inks": "Which set of print colors should we use, standard or alternative?",
+    "symbols": "Which stop symbols should we use, round or diamond?",
+    "composition": "Which print composition should we use, folio or frieze?",
+    "edition": "Choose a print edition from field, classic, transit or alpine.",
+    "imprint": "For a print map without publisher marks, specify a neutral imprint.",
     "layout": "Which page shape is required? Choose auto, overview or series.",
     "priority": "Which matters most? Choose detail or fewest_pages.",
     "max_denominator": "What is the largest permitted scale denominator? Use a positive integer.",
@@ -44,6 +53,18 @@ def _clarify(answers):
             questions.append("Paper requires print. Can you include both media or change the paper requirement?")
         if answers.get("medium") == "print" and "interactive" in answers["needs"]:
             questions.append("Interaction requires web. Can you include both media or change the interactive requirement?")
+    stages = ("preparation", "lettering", "rasterizer")
+    if not questions and any(k in answers for k in stages):
+        questions.extend(_PROMPTS[k] for k in (*stages, "pipeline") if k not in answers)
+    if not questions and {"pipeline", "inks", "symbols"}.intersection(answers):
+        questions.extend(_PROMPTS[k] for k in ("pipeline", "inks", "symbols", "composition") if k not in answers)
+    if not questions and "composition" in answers and "edition" not in answers:
+        questions.append(_PROMPTS["edition"])
+    if not questions and "edition" in answers and answers.get("imprint") != "neutral":
+        questions.append("A print edition requires the neutral imprint. Can you use a neutral imprint?")
+    if not questions and _medium(answers) != "print":
+        if "imprint" in answers or answers["geography"].get("source") in (PILOT_CATALOG.keys() | PRACTICE_CATALOG.keys()):
+            questions.append("Neutral imprints and pilot sources support print only. Can you use print?")
     return questions
 
 
@@ -122,6 +143,14 @@ def _design(answers, fit, layout):
     needs = answers["needs"]
     source = answers["geography"].get("source")
     profile, hierarchy = _style(needs, source is not None)
+    if "pipeline" in answers:
+        from ..design.print_inks import palette
+        if answers["inks"] == "alternative":
+            profile["palette"] = palette(profile["profile_id"])
+        profile["sha256"] = digest(dict(base=profile["sha256"], palette=profile["palette"],
+                                       treatment={k: answers[k] for k in
+                                                  ("edition", "composition", "inks", "symbols", "pipeline",
+                                                   "preparation", "lettering", "rasterizer") if k in answers}))
     medium = _medium(answers)
     label = 14 if "large_type" in needs else profile["typography"]["print_pt"]
     order = ("fewest sheets, then finest detail" if answers.get("priority") == "fewest_pages"
@@ -144,10 +173,25 @@ def _design(answers, fit, layout):
                        "It needs separate implementation and verification.")
     if layout["page_count"] > 1:
         reasons.append("Repeat 20% of the frame width at each join so readers can follow features across pages.")
+    if answers.get("imprint") == "neutral":
+        reasons.append("Omit publisher marks on the sheets and in PDF metadata. Keep the source and safety notices.")
+    if "edition" in answers:
+        reasons.append(f'Use the {answers["edition"]} print edition for type, trail casing and stop symbols.')
+    if answers.get("composition") == "folio":
+        reasons.append("Use Folio with the title and grouped key below the map and outlined shores.")
+    elif answers.get("composition") == "frieze":
+        reasons.append("Use Frieze with the title and key above the map and cased streams.")
+    if "preparation" in answers:
+        reasons.append(f'Use {answers["preparation"]} geography, {answers["lettering"]} label placement '
+                       f'and {answers["rasterizer"]} for the page images.')
+    if "pipeline" in answers:
+        reasons.append(f'Use the {answers["pipeline"]} vector pipeline and the {answers["inks"]} print palette.')
+        reasons.append("Pair diamond stops with dashed contours in both map and key."
+                       if answers["symbols"] == "diamond" else "Pair round stops with solid contours in both map and key.")
     if label == 14:
         reasons.append("Increase the reference label target from 11 to 14 pt. Recheck spacing and collisions at delivery size.")
     return dict(**layout, target_path=fit["target_path"], crs=fit["crs"], extent=fit["extent"], medium=medium,
-                source_sha256=CATALOG.get(source), profile_id=profile["profile_id"],
+                source_sha256=PLANNED_CATALOG.get(source), profile_id=profile["profile_id"],
                 profile_sha256=profile["sha256"], palette=profile["palette"], label_pt=label,
                 hierarchy=hierarchy, reasons=reasons)
 
@@ -160,7 +204,7 @@ def propose(answers):
                   next_steps=["Revise the answers and run intake again. No job has been created."])
     if not result["questions"]:
         try:
-            fit = enumerate_layouts(answers["geography"])
+            fit = enumerate_layouts(answers["geography"], preparation=answers.get("preparation", "atlas"))
         except ValueError as error:
             result["questions"].append(str(error))
         else:

@@ -139,12 +139,12 @@ export interface StyleProfileV03Atlas2 {
   symbols: [
     {
       id: string;
-      shape: "line" | "circle" | "fill";
+      shape: "line" | "circle" | "fill" | "diamond" | "dashed-line";
       color_id: string;
     },
     ...{
       id: string;
-      shape: "line" | "circle" | "fill";
+      shape: "line" | "circle" | "fill" | "diamond" | "dashed-line";
       color_id: string;
     }[]
   ];
@@ -334,7 +334,7 @@ export interface CandidateManifestV03Atlas2 {
   medium: "web" | "print";
   exploration_seed: number;
   render_seed: number;
-  adapter: "reportlab" | "svg";
+  adapter: "reportlab" | "svg" | "press";
   /**
    * @minItems 1
    * @maxItems 64

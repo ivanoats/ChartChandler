@@ -4,7 +4,6 @@ import json
 from ..contracts import ROOT, digest
 from ..data.atlas import is_planned, read
 from ..intake.bridge import resolve
-from .atlas import project
 
 
 def plan_for(spec, collection):
@@ -18,6 +17,10 @@ def plan_for(spec, collection):
     slug = proposal["answers"]["geography"]["source"]
     if digest(collection) != digest(json.loads(read(slug, ROOT))):
         raise ValueError("Different proposal source")
+    if proposal["answers"].get("preparation") == "survey":
+        from .survey import project
+    else:
+        from .atlas import project
     crs, features = project(collection, selected["extent"])
     if crs != selected["crs"]:
         raise ValueError("Different projected CRS")

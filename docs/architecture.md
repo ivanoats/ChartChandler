@@ -14,7 +14,7 @@ flowchart TD
   J --> W[Worker]
   W --> S[Source] --> G[Design] --> X[Render] --> E[Independent evaluation]
   X -.->|print sheets, guides| Q[QGIS adapter, separate program]
-  E -->|label collision only| X
+  E -->|isolated label placement defect| X
   E --> B[Blocked, waiting for a person]
   B -->|CLI decision, planned jobs| V[(Review receipt)]
 ```
@@ -23,7 +23,7 @@ flowchart TD
 2. A proposal or a hand-written [MapSpec](../spec/mapspec.schema.json) becomes a draft. Each draft covers one medium.
 3. The operator approves the exact draft by its hash in the CLI. The approval is a separate record.
 4. The worker runs the approved job in stages and checks the approval again at each checkpoint.
-5. The evaluator inspects the delivered files, not the renderer's own report. A name collision in an atlas can trigger a new placement, within the approved limits. Every attempt is kept.
+5. The evaluator inspects the delivered files, not the renderer's own report. Clipping, collisions or ambiguous direct names can trigger bounded repositioning in an atlas. A leader pointing to the wrong name blocks the job. Every attempt is kept.
 6. Every job ends `BLOCKED` until a person has judged the map. Code cannot supply that judgment.
 
 ## Three versions of a job
@@ -89,3 +89,17 @@ Approving, running, cancelling and reviewing a job are CLI commands. There is no
 - Sources must be registered synthetic files with matching hashes. Paths outside the allowed folders, symlinks and remote addresses are refused.
 - The evaluator and its expected values are maintained separately from the renderers. See the [ownership rules](../AGENTS.md).
 - The guarantees assume one machine, trusted local files and cooperating processes. A shared or hosted version would need authentication, isolation and a new decision record.
+
+## Synthetic atlas reading rehearsal
+
+[ADR-025](adr/025-pilot-harness.md) adds three local pilot commands before the normal CLI opens its registry. The planner receives requirements only. A6 keeps question keys separate. Each rehearsal records a frozen plan, executes approved synthetic test jobs in a new registry, checks final evidence and exports read-only decks. Verification reads a separate manifest pin and reconstructs the evidence and decks in a temporary copy.
+
+Under [ADR-028](adr/028-masked-pilot.md), planned print intake can request a neutral imprint. The worker verifies the request before rendering, and the evaluator checks the PDF and PNG imprint separately from the factory’s private provenance. The version 2 pilot adds one distinct landscape per task. The local `pilot-preview` command replays a verified run and copies a single regenerated order to a neutral directory.
+
+[ADR-029](adr/029-guided-pilot.md) adds a neutral print edition to the approved requirements. The renderer measures and paints the selected fonts and symbols. A6 checks the delivered artwork against independent expectations. S13 version 3 creates 48 scored candidates and four separate worked examples through the planned worker. Only the 48 scored assignments enter the generated measurement controls. Replay verifies both assignments, both operator pages and all four exported orders before copying one standalone viewer.
+
+[ADR-030](adr/030-independent-print-layouts.md) separates the overview or series frame from its position and supporting graphics on the physical page. Two independent subclasses of the print canvas compose approved sheets. The evaluator reconstructs the frame and measures symbols against its own expected coordinates. Version 4 binds order, composition and edition in the operator records. Reader files omit the design names. The matched Copper Vale proofs use a separate registry and no private task inputs.
+
+[ADR-031](adr/031-independent-pipelines.md) keeps geometry and placement in the atlas planner. Planned neutral editions can send the same geographic inputs to ReportLab or to Press, which measures standard PDF fonts and writes its own vector marks. Palette and symbol selection are independent of that dispatch. Version 5 freezes all three choices per job. Independent checks inspect the delivered pages and their registered adapter. Reader export shares the pinned rasterizer and excludes private PDFs. Earlier plans replay under their own versions.
+
+[ADR-032](adr/032-independent-stages.md) binds geographic preparation at proposal time. Survey computes its own projected features and feasible windows, then clips and registers paths in sheet space. Either set of prepared paths can use the original label search or the independent compositor. Both vector writers accept either PDFium or the pinned local Poppler adapter. Candidate checks verify stage identity and decoded page pixels through repairs. Earlier plans retain their versioned replay paths.

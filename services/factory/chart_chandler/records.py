@@ -100,9 +100,9 @@ def candidate(spec, approval, job, records, stamp, *, references, art, render_ke
         medium=medium, exploration_seed=0, render_seed=0, adapter="pyqgis" if print_map else "maplibre",
         tools=tools, fonts=fonts, artifacts=[dict(path=k, sha256=v) for k, v in sorted(files.items())], status="candidate")
     if has_atlas_records(spec):
-        from .atlas_records import PROFILE, fonts as atlas_fonts, label_font
-        item.update(id=candidate_id(spec, job, render_key), contract_profile=PROFILE, adapter="reportlab" if print_map else "svg",
-                    fonts=atlas_fonts(medium, label_font(records["style-profile"])))
+        from .atlas_records import PROFILE, adapter, label_font, spec_fonts
+        item.update(id=candidate_id(spec, job, render_key), contract_profile=PROFILE, adapter=adapter(spec),
+                    fonts=spec_fonts(spec, label_font(records["style-profile"])))
         item["selection"]["reason"] = spec["medium_rationale"]
     check_candidate(spec, approval, {**records, "candidate-manifest": item},
                     root=ROOT, artifacts=art, references=references)

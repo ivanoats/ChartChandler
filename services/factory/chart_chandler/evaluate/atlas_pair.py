@@ -120,7 +120,7 @@ def _job(root, db, drafts, job, medium, interrupted):
 
     pages = len(controls(spec, art, source))
     if medium == "print":
-        rasters(art, spec["print"])
+        rasters(art, spec["print"], spec)
         output = []
         for n in range(1, pages+1):
             with Image.open(local(art, f"page-{n:02}.png")) as image:

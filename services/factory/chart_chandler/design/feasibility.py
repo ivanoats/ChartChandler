@@ -2,14 +2,15 @@
 import json
 
 from ..contracts import ROOT
-from ..data.atlas import CATALOG, inventory, read
-from .atlas import SCALES, project, sheets
+from ..data.atlas import PLANNED_CATALOG, inventory, read
+from . import atlas
+from .atlas import SCALES
 
 # A portrait series may fit on one sheet. A landscape overview must.
 _FRAMES = {"series": ((342, 468), 6), "overview": ((540, 342), 1)}
 
 
-def _rectangle(bbox):
+def _rectangle(bbox, project):
     if (not isinstance(bbox, list) or len(bbox) != 4
             or any(type(v) not in (int, float) or not -180 <= v <= 180 for v in bbox)):
         raise ValueError("Supply four finite WGS84 numbers in [west, south, east, north] order.")
@@ -34,14 +35,14 @@ def _rectangle(bbox):
     return crs, bbox.copy(), features[0]["coordinates"], {}
 
 
-def _targets(geography):
+def _targets(geography, project):
     if isinstance(geography, dict) and set(geography) == {"bbox"}:
-        return _rectangle(geography["bbox"])
+        return _rectangle(geography["bbox"], project)
     if not isinstance(geography, dict) or set(geography) != {"source"}:
         raise ValueError("Choose exactly one geography, a pinned source or a WGS84 bbox.")
     slug = geography["source"]
-    if not isinstance(slug, str) or slug not in CATALOG:
-        raise ValueError("Choose a pinned source from " + ", ".join(sorted(CATALOG)) + ".")
+    if not isinstance(slug, str) or slug not in PLANNED_CATALOG:
+        raise ValueError("Choose a pinned source from " + ", ".join(sorted(PLANNED_CATALOG)) + ".")
     collection = json.loads(read(slug, ROOT))
     _, extent = inventory(collection)
     crs, features = project(collection, extent)
@@ -50,19 +51,25 @@ def _targets(geography):
     return crs, extent, route, stops
 
 
-def enumerate_layouts(geography: dict) -> dict:
+def enumerate_layouts(geography: dict, *, preparation="atlas") -> dict:
     """Cover the pinned route and stops or the full requested rectangle.
 
     Return one minimum sheet count per feasible frame and scale. The caller
     applies page, scale and audience constraints before proposing a design.
     """
-    crs, extent, targets, stops = _targets(geography)
+    if preparation == "survey":
+        from . import survey as planner
+    elif preparation == "atlas":
+        planner = atlas
+    else:
+        raise ValueError("Unknown geographic preparation")
+    crs, extent, targets, stops = _targets(geography, planner.project)
     candidates = []
     for family, (frame, limit) in _FRAMES.items():
         inches = tuple(pt / 72 for pt in frame)
         for scale in SCALES:
             try:
-                pages = sheets(targets, stops, frame_in=inches, scales=(scale,), max_pages=limit)
+                pages = planner.sheets(targets, stops, frame_in=inches, scales=(scale,), max_pages=limit)
             except ValueError:
                 # Trusted frame, scale and sheet limit. This combination cannot fit.
                 continue

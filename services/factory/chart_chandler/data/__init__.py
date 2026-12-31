@@ -8,7 +8,7 @@ from pathlib import Path
 from pyproj import CRS
 from shapely.geometry import LineString, Point, box
 
-from .atlas import CATALOG, PROFILES as ATLAS_PROFILES, atlas_snapshot
+from .atlas import PLANNED_CATALOG, PROFILES as ATLAS_PROFILES, atlas_snapshot
 from .guide import ARCHIVE, GUIDES, guide_snapshot
 from ..contracts import ROOT, semantics, validate
 
@@ -22,7 +22,7 @@ FIXTURES = {
 
 
 def safe_read(root: Path, name: str) -> bytes:
-    atlas = name in {slug+".geojson" for slug in CATALOG}
+    atlas = name in {slug+".geojson" for slug in PLANNED_CATALOG}
     if not atlas and name != ARCHIVE and name not in {item[0] for item in FIXTURES.values()}:
         raise ValueError("Only pinned filenames are allowed")
     # Open relative to a directory descriptor. Neither component may be a link.

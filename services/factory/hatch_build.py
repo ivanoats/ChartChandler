@@ -1,4 +1,5 @@
 """Include only the synthetic inputs, templates and checks used by the factory."""
+import json
 from pathlib import Path
 
 from hatchling.builders.hooks.plugin.interface import BuildHookInterface
@@ -16,9 +17,7 @@ class Resources(BuildHookInterface):
             "assets/fonts/liberation/LiberationSans-Bold.ttf",
             "assets/fonts/liberation/LiberationSans-Regular.ttf",
             "assets/fonts/liberation/LiberationSerif-Regular.ttf",
-            "fixtures/copper-vale.geojson",
             "fixtures/fictional.geojson",
-            "fixtures/juniper-wash.geojson",
             "fixtures/synthetic-geometry.json",
             "fixtures/larchwater.zip",
             "fixtures/oracles/synthetic.json",
@@ -30,6 +29,9 @@ class Resources(BuildHookInterface):
             "tests/acceptance/guide.mjs",
             "tests/acceptance/web.mjs",
         ]
+        schema = json.loads((repo / "spec/intake/requirements.schema.json").read_bytes())
+        sources = schema["properties"]["geography"]["oneOf"][0]["properties"]["source"]["enum"]
+        paths.extend(f"fixtures/{slug}.geojson" for slug in sources)
         for pattern in ("spec/**/*.json", "examples/**/*.json"):
             paths.extend(path.relative_to(repo).as_posix() for path in repo.glob(pattern))
         for relative in paths:

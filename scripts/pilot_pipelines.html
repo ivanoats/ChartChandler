@@ -1,0 +1,70 @@
+<!doctype html><html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src 'self' file:;style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none'">
+<title>Copper Vale · Print comparisons</title>
+<style>
+*{box-sizing:border-box}
+body{max-width:1800px;margin:auto;padding:2vw 3vw;background:#f3f1e9;color:#143734;font:16px/1.5 system-ui}
+header,nav,footer{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+h1,h2{font:normal clamp(36px,4vw,58px)/1.16 Georgia;margin:6px 0}
+h2{font-size:30px}header span, label{font-size:13px;font-weight:650;letter-spacing:.025em}
+nav{justify-content:start;gap:12px 24px;padding:16px 0;border-block:1px solid #85998e}
+select{display:block;background:white;border:1px solid;color:inherit;font:normal 16px system-ui;padding:9px;min-width:158px;margin-top:4px}
+select:focus-visible,a:focus-visible{outline:3px solid #bd6221;outline-offset:3px}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2vw;margin-bottom:18px}
+a{color:#145647;text-underline-offset:4px}p{margin:.6rem 0 1rem;max-width:100ch}article p{font-size:14px;margin-top:0}
+img{display:block;width:100%;box-shadow:0 2px 5px #15353028}footer{font-size:14px}
+@media(max-width:760px){section{grid-template-columns:1fr}nav{gap:8px}select{min-width:128px}body{padding:14px}}
+</style>
+<header><h1>Copper Vale</h1><span>Print comparison · Field / Folio · 1:25,000</span></header>
+<p>Choose one difference to inspect. Open either map at full size to check how symbols and labels meet the trail.</p>
+<nav aria-label="Comparison controls">
+<label>Compare<select id="axis">
+<option value="pipeline">Renderer</option><option value="inks">Palette</option><option value="symbols">Symbols</option>
+</select></label>
+<label>Reader profile<select id="profile">
+<option value="survey">Survey</option><option value="heath">Woodland</option><option value="ink">Monochrome</option>
+</select></label>
+<label>Renderer<select id="pipeline"><option value="reportlab">ReportLab</option><option value="press">Press</option></select></label>
+<label>Palette<select id="inks"><option value="standard">Standard</option><option value="alternative" selected>Alternative</option></select></label>
+<label>Symbols<select id="symbols"><option value="round">Round</option><option value="diamond" selected>Diamond</option></select></label>
+</nav>
+<main>
+<p id="hint"></p>
+<section aria-live="polite" aria-label="Matched maps"></section>
+</main>
+<footer>Operator proofs · Synthetic geography · Review pending<a href="evidence.json">Factory evidence</a></footer>
+<script>
+const folders=__FOLDERS__;
+const notes={
+  pipeline:"ReportLab embeds Trebuchet. Press writes PDF vectors directly and uses standard PDF fonts. Labels can move with their measured widths.",
+  inks:"Both palettes follow the selected reader profile. Monochrome keeps all features in shades of gray.",
+  symbols:"Round stops go with continuous contours. Diamond stops go with dashed contours. The legend uses the same marks."
+};
+const field=id=>document.getElementById(id);
+const axes=["pipeline","inks","symbols"];
+function show(){
+  const axis=field("axis").value, panel=document.querySelector("section");
+  for(const key of axes)field(key).parentElement.hidden=key===axis;
+  field("hint").textContent=notes[axis];
+  panel.replaceChildren();
+  for(const option of field(axis).options){
+    const choices=axes.map(k=>k===axis?option:field(k).selectedOptions[0]);
+    const key=[field("profile").value,...choices.map(o=>o.value)].join("-");
+    const folder=folders[key];
+    const card=document.createElement("article");
+    card.innerHTML='<header><h2></h2><a>PDF ↗</a></header><p></p><a><img></a>';
+    card.querySelector("h2").textContent=option.text;
+    const detail=choices.filter(o=>o!==option).map(o=>o.text).join(" · ");
+    card.querySelector("p").textContent=field("profile").selectedOptions[0].text+" · "+detail;
+    const [pdf,full]=card.querySelectorAll("a");
+    pdf.href=folder+"atlas.pdf";pdf.setAttribute("aria-label",option.text+" PDF");
+    const image=card.querySelector("img");
+    image.alt="Copper Vale · "+option.text+" · "+detail;
+    image.src=full.href=folder+"page-01.png";
+    panel.append(card);
+  }
+}
+document.querySelector("nav").addEventListener("change",show);
+show();
+</script></html>
