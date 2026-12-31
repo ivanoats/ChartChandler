@@ -5,19 +5,24 @@ from pathlib import Path
 import tempfile
 from time import perf_counter
 
-from atlas import run
-from atlas_review import collect
 from chart_chandler.contracts import ROOT, canonical, digest, save
 from chart_chandler.data.atlas import CATALOG, PROFILES, draft
-from chart_chandler.design.registry import briefs, explore, profiles, verify
-from chart_chandler.evaluate.registry import inspect_profile, inspect_pdf, blind_suite
+from chart_chandler.design.registry import EXPLORATION, briefs, explore, profiles, verify
+from chart_chandler.evaluate.registry import inspect_profile, inspect_pdf, blind_suite, verify_colors
 from chart_chandler.runner import Runner
 from chart_chandler.workflow import hashes
 
+if __package__:
+    from .atlas import run
+    from .atlas_review import collect
+else:
+    from atlas import run
+    from atlas_review import collect
 
-def plan(seed):
+
+def plan(seed, *, version=EXPLORATION):
     entries = profiles()
-    checks = [inspect_profile(p) for p in entries]
+    checks = [inspect_profile(p, version=version) for p in entries]
     if not all(r["verdict"] == "pass" and r["sha256"] == p["sha256"]
                for r, p in zip(checks, entries, strict=True)):
         raise ValueError("Independent registry check failed")
@@ -25,8 +30,9 @@ def plan(seed):
     for brief in briefs():
         task = {}
         for key, limit in (("baseline", 1), ("comparison", 3)):
-            proposal = explore(brief, limit=limit, seed=seed)
+            proposal = explore(brief, limit=limit, seed=seed, version=version)
             verify(proposal)
+            verify_colors(proposal)
             for candidate in proposal["candidates"]:
                 slug, style = brief["source"], candidate["profile_id"]
                 for medium in ("print", "web"):
@@ -38,6 +44,18 @@ def plan(seed):
     if unique != {(s, p) for s in CATALOG for p in PROFILES}:
         raise ValueError("Render only a complete planned comparison")
     return dict(seed=seed, profiles=entries, preflight=checks, tasks=tasks)
+
+
+def verify_plans(plans, expected_digest):
+    # Recover the original ranking and preflight for every task. Compare
+    # canonical bytes so a mixed revision or type change cannot pass replay.
+    try:
+        version = plans["tasks"][0]["comparison"]["version"]
+        rebuilt = plan(plans["seed"], version=version)
+        if digest(plans) != expected_digest or canonical(plans) != canonical(rebuilt):
+            raise ValueError("The registered plans have changed")
+    except (IndexError, KeyError, TypeError) as exc:
+        raise ValueError("Incomplete exploration record") from exc
 
 
 def render(seed):
@@ -75,8 +93,7 @@ def inspect(root):
         return json.loads((root/name).read_bytes())
 
     info, plans = read("experiment.json"), read("plans.json")
-    if plans != plan(plans["seed"]) or digest(plans) != info["plans_sha256"]:
-        raise ValueError("The registered plans have changed")
+    verify_plans(plans, info["plans_sha256"])
     records = read("pairs.json")
     if [(r["source"], r["profile"]) for r in records] != [(s, p) for s in CATALOG for p in PROFILES]:
         raise ValueError("Expected all planned jobs in order")

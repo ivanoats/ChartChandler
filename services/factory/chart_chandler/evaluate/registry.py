@@ -16,6 +16,7 @@ from pypdf.generic import RectangleObject
 from reportlab.pdfgen.canvas import Canvas
 
 from . import pdf
+from .color import delta_e00
 from pyproj import Transformer
 from shapely import affinity, box, transform
 from shapely.geometry import shape
@@ -65,22 +66,95 @@ def _lab(hex_color, matrix):
     return 116*y - 16, 500*(x-y), 200*(y-z)
 
 
-def palette_metrics(colors):
-    """CIE76 separations, plus a nominal figure-ground lightness check."""
+_LEGACY = "atlas-exploration-1"
+_CURRENT = "atlas-exploration-2"
+_LEGACY_PAIRS = (("route", "stream"), ("water", "woodland"), ("land", "woodland"))
+_PAIRS = (*_LEGACY_PAIRS, ("ink", "paper"))
+
+
+def palette_metrics(colors, *, version=_CURRENT):
+    """Compare swatches under each simulation. Keep both lightness checks unchanged."""
+    if version not in (_LEGACY, _CURRENT):
+        raise ValueError("Unknown palette measurement version")
     metrics = {}
     for name, matrix in _SIMULATIONS.items():
         lab = {k: _lab(v, matrix) for k, v in colors.items()}
-        metrics[name] = dict(
-            route_stream_deltaE=round(math.dist(lab["route"], lab["stream"]), 2),
-            water_woodland_deltaE=round(math.dist(lab["water"], lab["woodland"]), 2),
-            land_woodland_deltaE=round(math.dist(lab["land"], lab["woodland"]), 2),
-            route_land_deltaL=round(lab["land"][0] - lab["route"][0], 2),
-            water_woodland_gray_deltaL=round(abs(lab["water"][0] - lab["woodland"][0]), 2))
+        row = metrics[name] = {}
+        for first, second in (_LEGACY_PAIRS if version == _LEGACY else _PAIRS):
+            pair = f"{first}_{second}"
+            distance = math.dist(lab[first], lab[second])
+            if version == _LEGACY:
+                row[f"{pair}_deltaE"] = round(distance, 2)
+            else:
+                row[f"{pair}_delta_e76"] = distance
+                row[f"{pair}_delta_e00"] = delta_e00(lab[first], lab[second])
+        row["route_land_deltaL"] = round(lab["land"][0] - lab["route"][0], 2)
+        row["water_woodland_gray_deltaL"] = round(abs(lab["water"][0] - lab["woodland"][0]), 2)
     return metrics
 
 
-def _report():
-    return dict(accepted=False, verdict="unverified", observations=[], findings=[], palette={}, sha256=None)
+def _colorimetry():
+    return dict(conversion="sRGB to CIELAB", white="D65", ranking="CIEDE2000",
+                comparison="CIE76", kL=1, kC=1, kH=1)
+
+
+def verify_colors(plan):
+    """Cross-check color scores and choices independently of the planner's own replay."""
+    try:
+        legacy = plan["version"] == _LEGACY
+        if legacy:
+            if "colorimetry" in plan:
+                raise ValueError("Unexpected legacy color metadata")
+        elif plan["version"] != _CURRENT or digest(plan["colorimetry"]) != digest(_colorimetry()):
+            raise ValueError("Unknown exploration or color method")
+
+        task = plan["brief"]["task"]
+        pair = {"crossings": "route_stream", "woodland": "land_woodland", "reproduction": "ink_paper"}[task]
+        baseline = "atlas-ink-v1" if task == "reproduction" else "atlas-survey-v1"
+        constraint = "grayscale" if task == "reproduction" else "color"
+        if plan["brief"]["baseline"] != baseline or plan["brief"]["constraint"] != constraint:
+            raise ValueError("Wrong palette baseline or constraint")
+        if type(plan["limit"]) is not int or not 1 <= plan["limit"] <= len(_PROFILES):
+            raise ValueError("Unexpected palette limit")
+        primary = plan["series_profile"] or baseline
+        scores = {}
+        for key in _PROFILES:
+            if task == "reproduction" and key != "atlas-ink-v1":
+                continue
+            if plan["series_profile"] and key != primary:
+                continue
+            row = palette_metrics(_palette(key))["unaltered"]
+            de76 = row[f"{pair}_delta_e76"]
+            scores[key] = ({"delta_e76": round(de76, 2)} if legacy else
+                           {"delta_e76": de76, "delta_e00": row[f"{pair}_delta_e00"]})
+
+        metric = "delta_e76" if legacy else "delta_e00"
+        alternatives = sorted((k for k in scores if k != primary), key=lambda k: -scores[k][metric])
+        expected = [primary, *alternatives][:plan["limit"]]
+        if (Counter(c["profile_id"] for c in plan["candidates"]) != Counter(expected)
+                or set(plan["excluded"]) != _PROFILES.keys() - set(expected)):
+            raise ValueError("Unexpected palette shortlist")
+        if plan["selected"] != max(expected, key=lambda k: scores[k][metric]):
+            raise ValueError("Wrong palette selection")
+        for candidate in plan["candidates"]:
+            if legacy and "delta_e00" in candidate:
+                raise ValueError("Unexpected legacy CIEDE2000 value")
+            for name, value in scores[candidate["profile_id"]].items():
+                # Independent implementations can differ in the last bits.
+                actual = candidate[name]
+                if type(actual) not in (int, float) or not math.isclose(actual, value, rel_tol=0, abs_tol=1e-10):
+                    raise ValueError(f"Incorrect {name} in palette comparison")
+    except (KeyError, TypeError, OverflowError) as exc:
+        raise ValueError("Incomplete palette comparison") from exc
+
+
+def _report(version=_CURRENT):
+    report = dict(accepted=False, verdict="unverified", observations=[], findings=[], palette={}, sha256=None)
+    if version == _CURRENT:
+        report["colorimetry"] = _colorimetry()
+    elif version != _LEGACY:
+        raise ValueError("Unknown palette measurement version")
+    return report
 
 
 def _fault(report, page, element, detail):
@@ -88,9 +162,9 @@ def _fault(report, page, element, detail):
     report["verdict"] = "fail"
 
 
-def inspect_profile(profile):
+def inspect_profile(profile, *, version=_CURRENT):
     """Fail on malformed or unapproved profile values even if the producer rehashed them."""
-    result = _report()
+    result = _report(version)
     try:
         key = profile["profile_id"]
         title, purpose, _ = _PROFILES[key]
@@ -110,7 +184,7 @@ def inspect_profile(profile):
             if field not in profile or field not in expected or digest(expected[field]) != digest(profile[field]):
                 _fault(result, None, field, "Profile differs from the independent revision 1 control")
         if not result["findings"]:
-            result["palette"] = palette_metrics(profile["palette"])
+            result["palette"] = palette_metrics(profile["palette"], version=version)
             if min(v["route_land_deltaL"] for v in result["palette"].values()) <= 0:
                 _fault(result, None, "hierarchy", "Trail must be darker than land")
             else:

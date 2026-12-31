@@ -82,6 +82,8 @@ function link(text,path){const el=make("a",text);el.href=path;return el}
 function draw(){
   const idx=+sheet.value,b=plan.brief,topic=topics[b.task],chosen=profiles.get(plan.selected);
   const cards=$("proofs"),notes=$("evidence");
+  const legacy=plan.version==="atlas-exploration-1";
+  if(!legacy&&plan.version!=="atlas-exploration-2")throw Error("Unknown color metric");
   cards.replaceChildren();notes.replaceChildren();
   cards.classList.toggle("solo",plan.candidates.length===1);
   $("crop").setAttribute("aria-pressed",!page);
@@ -106,7 +108,8 @@ function draw(){
     }
     const links=make("p",undefined,"links");
     links.append(link("PDF",path+"atlas.pdf#page="+(idx+1)),link("Interactive map",path+"index.html?sheet="+(idx+1)),link("Inspection",row.folder+"/inspection.json"));
-    caption.append(key,make("strong",entry.delta_e76.toFixed(2)+" ΔE"));
+    const distance76="ΔE76 "+entry.delta_e76.toFixed(2);
+    caption.append(key,make("strong",legacy?distance76:"ΔE00 "+entry.delta_e00.toFixed(2)+" · "+distance76));
     fig.append(head,frame,caption,links);cards.append(fig);
     const p=make("p");p.append(link(profile.title,row.folder+"/evidence.json")," · "+row.repairs+" label correction"+(row.repairs===1?"":"s")+" per job · "+row.timings.print.render_s+" s print · "+row.timings.web.render_s+" s web (clean render stages)");
     notes.append(p);
@@ -115,8 +118,13 @@ function draw(){
   $("selection").textContent="Selected for this task · "+chosen.title;
   $("rationale").textContent=plan.reason;
   if(chosen.profile_id==="atlas-heath-v1")$("rationale").textContent+=" Water and woodland are close in grayscale. Use Ink for monochrome copies.";
-  $("measure").textContent=b.constraint==="grayscale"?"Why only one treatment?":"How to read ΔE";
-  $("explain").textContent=b.constraint==="grayscale"?"This task calls for a neutral palette. Field survey and Heath use color, so the factory excluded them before comparison.":"Larger values indicate greater separation between the two swatches in CIELAB. Check the actual map for places where nearby symbols still compete.";
+  const method=legacy?"CIE76 (ΔE76)":"CIEDE2000 (ΔE00)";
+  $("measure").textContent=b.constraint==="grayscale"?"Why only one treatment?":"Ranked by "+method;
+  $("explain").textContent=b.constraint==="grayscale"?"This task calls for a neutral palette. Field survey and Heath use color, so the factory excluded them before comparison.":"Compare the same metric across maps. Larger values indicate more separation between these swatches. Check nearby symbols on the map at print size.";
+  if(!legacy){
+    const {white,kL,kC,kH}=plan.colorimetry;
+    notes.append(make("p","Both measures use CIELAB under "+white+" daylight. CIEDE2000 weights lightness, chroma and hue (kL = "+kL+", kC = "+kC+", kH = "+kH+"). ΔE76 shows the earlier Euclidean distance. Only displayed values are rounded."));
+  }
 }
 function pick(){
   plan=tasks.find(p=>p.brief.source===place.value&&p.brief.task===task.value);

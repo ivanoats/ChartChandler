@@ -10,6 +10,10 @@ from ..contracts import ROOT, digest
 from ..data import LICENSE
 from ..data.atlas import PROFILES, draft, read
 from .atlas import OVERLAP, SCALES, layout
+from .color import delta_e00
+
+LEGACY_EXPLORATION = "atlas-exploration-1"
+EXPLORATION = "atlas-exploration-2"
 
 _SURVEY = "atlas-survey-v1"
 _INK = "atlas-ink-v1"
@@ -85,7 +89,7 @@ def _lab(color):
     return 116*y-16, 500*(x-y), 200*(y-z)
 
 
-def _contrast(task, palette):
+def _contrast(task, palette, version):
     # Within each task compare one relevant distinction. This is a planning
     # heuristic, never a reader success metric or an acceptance test.
     a, b, description = {
@@ -93,11 +97,18 @@ def _contrast(task, palette):
         "woodland": ("woodland", "land", "Woodland and open ground"),
         "reproduction": ("ink", "paper", "Stop text and paper"),
     }[task]
-    delta = round(dist(_lab(palette[a]), _lab(palette[b])), 2)
-    return delta, f"{description} differ by {delta:.2f} ΔE76 in the reference palette."
+    first, second = _lab(palette[a]), _lab(palette[b])
+    de76 = dist(first, second)
+    if version == LEGACY_EXPLORATION:
+        # The original record ranked on rounded values. Preserve it byte for byte.
+        return dict(delta_e76=round(de76, 2),
+                    reason=f"{description} differ by {de76:.2f} ΔE76 in the reference palette.")
+    de00 = delta_e00(first, second)
+    return dict(delta_e76=de76, delta_e00=de00,
+                reason=f"{description} differ by {de00:.2f} ΔE00 and {de76:.2f} ΔE76 in the reference palette.")
 
 
-def _candidate(brief, profile, pages, seed):
+def _candidate(brief, profile, pages, seed, version):
     key = profile["profile_id"]
     if any(p["scale"] not in profile["scales"] for p in pages):
         raise ValueError("Unsupported atlas scale")
@@ -110,16 +121,19 @@ def _candidate(brief, profile, pages, seed):
                 or (medium == "web" and not spec["web"]["keyboard_access"])):
             raise ValueError("Unsupported medium, style or use")
         specs[medium] = digest(spec)
-    delta, reason = _contrast(brief["task"], profile["palette"])
+    contrast = _contrast(brief["task"], profile["palette"], version)
     # Identical maps keep the same seed even when reused for another reading task.
     # The current atlas renderer is deterministic and needs no random generator.
     render_seed = int(digest([seed, specs])[:8], 16) % 2**31
     return dict(profile_id=key, profile_sha256=profile["sha256"], spec_sha256=specs,
-                render_seed=render_seed, delta_e76=delta, reason=reason)
+                render_seed=render_seed, **contrast)
 
 
-def explore(brief, *, seed=0, limit=3, series_profile=None):
+def explore(brief, *, seed=0, limit=3, series_profile=None, version=EXPLORATION):
     """Plan a stable baseline or up to three options, with one choice for the whole series."""
+    if version not in (LEGACY_EXPLORATION, EXPLORATION):
+        raise ValueError("Unknown exploration version")
+    metric = "delta_e76" if version == LEGACY_EXPLORATION else "delta_e00"
     if type(limit) is not int or not 1 <= limit <= 3 or type(seed) is not int or not 0 <= seed < 2**31:
         raise ValueError("Expected a limit of 1–3 and a nonnegative 31-bit seed")
     if not isinstance(brief, dict) or not any(digest(brief) == digest(b) for b in briefs()):
@@ -143,16 +157,16 @@ def explore(brief, *, seed=0, limit=3, series_profile=None):
         elif series_profile and key != series_profile:
             excluded[key] = "Retain the existing series treatment."
         else:
-            eligible[key] = _candidate(brief, profile, pages, seed)
+            eligible[key] = _candidate(brief, profile, pages, seed, version)
     if not eligible:
         raise ValueError("Existing series conflicts with the reproduction requirement")
     primary = series_profile or brief["baseline"]
-    others = sorted((k for k in eligible if k != primary), key=lambda k: -eligible[k]["delta_e76"])
+    others = sorted((k for k in eligible if k != primary), key=lambda k: -eligible[k][metric])
     for key in others[limit-1:]:
         excluded[key] = "Outside the candidate limit."
     keys = [primary, *others[:limit-1]]
     # Seed the display order, not the choice. Identical scores favor the stable baseline.
-    selected = max(keys, key=lambda k: eligible[k]["delta_e76"])
+    selected = max(keys, key=lambda k: eligible[k][metric])
     if series_profile:
         reason = "Keep the existing series treatment across all sheets."
     elif brief["constraint"] == "grayscale":
@@ -162,10 +176,13 @@ def explore(brief, *, seed=0, limit=3, series_profile=None):
     else:
         reason = "Choose the largest separation for this task’s pair of map symbols."
     candidates = [eligible[k] for k in sorted(keys, key=lambda k: digest([seed, brief["id"], k]))]
-    plan = dict(version="atlas-exploration-1", registry_sha256=digest(records), brief=brief.copy(),
+    plan = dict(version=version, registry_sha256=digest(records), brief=brief.copy(),
                 seed=seed, limit=limit, series_profile=series_profile, crs=atlas["crs"],
                 pages=pages, candidates=candidates, excluded=excluded, selected=selected,
                 reason=reason + " " + eligible[selected]["reason"])
+    if version == EXPLORATION:
+        plan["colorimetry"] = dict(conversion="sRGB to CIELAB", white="D65", ranking="CIEDE2000",
+                                   comparison="CIE76", kL=1, kC=1, kH=1)
     return dict(plan, plan_sha256=digest(plan))
 
 
@@ -173,7 +190,7 @@ def verify(plan):
     """Rebuild against pinned inputs. A matching plan is still a proposal."""
     try:
         rebuilt = explore(plan["brief"], seed=plan["seed"], limit=plan["limit"],
-                          series_profile=plan["series_profile"])
+                          series_profile=plan["series_profile"], version=plan["version"])
         if digest(rebuilt) != digest(plan):
             raise ValueError("Changed exploration record")
     except (KeyError, TypeError) as error:
