@@ -28,7 +28,7 @@ One agent may take several roles, except that A6 stays independent of the code i
 | A4 Print and GIS | `chart_chandler/renderers/`, `assets/fonts/`, `adapters/qgis/`, `tests/renderers/` except `web/` | PDF, PNG, QGZ and GeoPackage with measured dimensions |
 | A5 Web | `apps/`, `tests/renderers/web/` | Build, browser, offline and accessibility checks |
 | A6 Independent evaluator | `chart_chandler/evaluate/`, `tests/acceptance/`, `fixtures/oracles/` | Rejection of seeded faults, separate from renderer evidence |
-| A7 Orchestration | `chart_chandler/runner/`, `tests/runner/` | Interruption, retry, limit and cancellation tests |
+| A7 Orchestration | `chart_chandler/runner/`, `chart_chandler/agents/`, `tests/runner/` | Interruption, retry, limit and cancellation tests |
 | A8 Research | `docs/research-*`, proposed decision records | Primary sources, versions and limits |
 
 `chart_chandler/` is short for `services/factory/chart_chandler/`. Native QGIS drawing lives only in `adapters/qgis/`, under its own GPL license. The factory must never import it.

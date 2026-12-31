@@ -104,11 +104,14 @@ def main():
     try:
         if cmd in ("ai-plan", "ai-proof"):
             from .agents import plan
+            from .agents.answers import Saved
             from .agents.models import Exchange, Ollama, Waiting
             from .agents.proof import proof
             if args.output.exists() or args.output.is_symlink():
                 raise ValueError("Choose a new output directory")
-            model = Exchange(args.exchange) if args.exchange else Ollama(args.model)
+            # Repeating an interrupted command finds its answers beside the output.
+            answers = args.output.with_name(args.output.name + "-answers")
+            model = Exchange(args.exchange) if args.exchange else Saved(Ollama(args.model), answers)
             try:
                 if cmd == "ai-plan":
                     if args.brief == Path("-"):
@@ -122,20 +125,17 @@ def main():
                 else:
                     if args.exchange and args.critic_model:
                         raise ValueError("Use separate conversations for exchange critics")
-                    critic = Ollama(args.critic_model) if args.critic_model else model
+                    critic = Saved(Ollama(args.critic_model), answers) if args.critic_model else model
                     factory = Factory(Path(os.environ.get("CHART_CHANDLER_ROOT", WORKSPACE)) / "runs")
-                    if args.exchange:
-                        # Rebuild private candidates between turns. Only completed
-                        # exchanges consume the requested output directory.
-                        from tempfile import TemporaryDirectory
-                        with TemporaryDirectory(dir=args.output.parent) as tmp:
-                            staged = Path(tmp) / "proof"
-                            result = proof(factory, args.approval_id, model, critic, staged)
-                            if args.output.exists():
-                                raise ValueError("Exchange and proof directories must be separate")
-                            staged.rename(args.output)
-                    else:
-                        result = proof(factory, args.approval_id, model, critic, args.output)
+                    # Rebuild private candidates on every run. Only a completed
+                    # proof consumes the requested output directory.
+                    from tempfile import TemporaryDirectory
+                    with TemporaryDirectory(dir=args.output.parent) as tmp:
+                        staged = Path(tmp) / "proof"
+                        result = proof(factory, args.approval_id, model, critic, staged)
+                        if args.output.exists():
+                            raise ValueError("Exchange and proof directories must be separate")
+                        staged.rename(args.output)
             except Waiting as pending:
                 print(json.dumps(dict(status="awaiting_reply", instructions=str(pending))))
                 return 1

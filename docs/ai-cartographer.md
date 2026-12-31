@@ -23,7 +23,9 @@ Register the draft with `chart-chandler draft runs/plan/print.mapspec.json`. Fol
 chart-chandler ai-proof APPROVAL_ID --model qwen3-vl:4b --output runs/proof
 ```
 
-Specify `--critic-model NAME:TAG` for a second installed vision model. Otherwise both roles use the same weights. Each critic call receives one PNG and the audience and task in a fresh context. No producer reasoning, previous criticism or QA findings enter that call. The roles can share biases. The local adapter uses loopback port 11434, checks the model digest around each turn, and limits requests to 512 generated tokens and a 120-second socket timeout. A missing model, invalid output or timeout stops the experiment. A partial folder without a summary is incomplete.
+Specify `--critic-model NAME:TAG` for a second installed vision model. Otherwise both roles use the same weights. Each critic call receives one PNG and the audience and task in a fresh context. No producer reasoning, previous criticism or QA findings enter that call. The roles can share biases. The local adapter uses loopback port 11434, checks the model digest around each turn, and limits requests to 512 generated tokens and a 120-second socket timeout. A missing model, invalid output or timeout stops the experiment.
+
+Each answer is saved in a folder beside the output, such as `runs/proof-answers`, before it is used. If a run stops, repeat the same command. It rebuilds the proof and asks only for the missing answers. The output folder appears once the proof is complete. An answer that breaks its schema is saved too and stops the run again, so choose a new output name to start over. See [ADR-041](adr/041-saved-answers.md).
 
 Open each `attempt-N/render/atlas.pdf` and compare it with `attempt-N/qa.json`. The producer sees the findings and the measured label failure. It can stop, try other positions or allow leader lines. Each strategy can run once, up to two changes. Other failures block repair. Visual concerns alone go to the reviewer. A fresh report is required after every render.
 

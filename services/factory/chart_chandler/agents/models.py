@@ -62,6 +62,12 @@ class Ollama:
                 raise ValueError("Critic requires an installed vision model")
             self.vision = True
 
+    def resume(self, identity):
+        """Pin the weights that gave an earlier answer in this run."""
+        if self.revision and identity["revision"] != self.revision:
+            raise ValueError("Local model changed during this run")
+        self.revision = identity["revision"]
+
     def answer(self, request, png, deadline):
         self._check(deadline, bool(png))
         content = json.dumps(request["input"], ensure_ascii=False)
