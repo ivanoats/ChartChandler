@@ -4,7 +4,7 @@ import math
 
 from shapely import LineString, Point, box, get_parts, union_all
 
-from .atlas import require
+from .atlas import registered_stops, require
 
 
 # Include the full painted road casing, not just its 1.5 pt interior.
@@ -24,6 +24,113 @@ def _parallel(leader, network):
                 if segment.distance(leader) <= 3:
                     strips.append(segment.buffer(3, cap_style="flat"))
     return strips
+
+
+def group_lines(sheet, version, size, ink, names):
+    """Reconstruct a word break only inside one double-height printed background.
+
+    Preserve distinct neighbouring names, including failed overlapping layouts.
+    The source check still requires the exact set of resulting stop names.
+    """
+    step, pad = 1.15 * size, .05 * size
+    height = 16 * size / 11 - 2 + step
+    labels = sheet["labels"]
+    merged = {}
+    used = set()
+    for x, y, u, v in sheet["backings"]:
+        if abs(v - y - height) >= .05:
+            continue
+        require(version == "2", "Unexpected two-line name in earlier placement")
+        baseline = (v+y) / 2 + 3.8 * size / 11
+        indexes = []
+        for target in (baseline-step/2, baseline+step/2):
+            candidates = [i for i, row in enumerate(labels)
+                          if abs(row["baseline"]-target) < .05
+                          and abs((row["box"][0]+row["box"][2]-x-u)/2) < .05]
+            require(len(candidates) == 1 and candidates[0] not in used,
+                    "Missing or ambiguous centered line in label background")
+            i = candidates[0]
+            row = labels[i]
+            require(row["font"] == "LiberationSans-Bold" and row["color"] == ink and abs(row["size"]-size) < .05,
+                    "Changed two-line stop typography")
+            indexes.append(i)
+            used.add(i)
+        first, last = (labels[i] for i in indexes)
+        name = first["name"] + " " + last["name"]
+        require(name in names, f"Unexpected two-line stop name {name}")
+        a, b = first["box"], last["box"]
+        require(abs(last["baseline"]-first["baseline"]-step) < .05 and abs((a[0]+a[2]-b[0]-b[2])/2) < .05,
+                "Changed stop line spacing or alignment")
+        require(a[3] < b[1] and abs(min(a[0], b[0])-x-pad) < .05 and abs(u-max(a[2], b[2])-pad) < .05,
+                "Overlapping lines or wrong label background width")
+        merged[indexes[0]] = dict(name=name, size=size, color=ink, lines=2,
+                                  box=(min(a[0], b[0]), a[1], max(a[2], b[2]), b[3]))
+    sheet["labels"] = [merged.get(i, row) for i, row in enumerate(labels) if i not in used or i in merged]
+
+
+def _links(sheet, masks, anchors):
+    links = {}
+    for coords in sheet["leaders"]:
+        line = LineString(coords)
+        require(len(line.coords) == 2 and line.length > 0, "Unmeasurable leader")
+        start, end = line.coords
+        matches = [label for label, xy in anchors.items() if math.dist(start, xy) <= .1]
+        require(len(matches) == 1 and matches[0] not in links, f"Page {sheet['page']}: unbound or duplicate leader")
+        name = matches[0]
+        require(masks[name].distance(Point(end)) < .05, f"Leader misses background of {name}")
+        links[name] = line
+    return links
+
+
+def _crossings(leader, network):
+    parts = [part for part in get_parts(leader.intersection(network)) if not part.is_empty]
+    return len(parts), sum(any(math.dist(xy, leader.coords[0]) > 4 for xy in p.coords) for p in parts)
+
+
+def _stacked(a, b):
+    x, y, u, v = a["box"]
+    left, top, right, bottom = b["box"]
+    return (min(u, right) - max(x, left) >= .5 * min(u-x, right-left)
+            and max(top-v, y-bottom) < .75 * min(a["size"], b["size"]))
+
+
+def associations(sheet, control):
+    """Association diagnostics keyed by printed name. A leader can resolve a negative margin.
+
+    Two distinct labels with close, substantially aligned rows merit inspection.
+    A verified word break within one name is not a pair of neighbouring labels.
+    """
+    anchors = registered_stops(sheet, control["stops"])
+    masks = _backgrounds(sheet)
+    links = _links(sheet, masks, anchors)
+    layers = {k: union_all([g for role, g in control["objects"].values() if role == k]) for k in HALF_WIDTH}
+    water = union_all([g for role, g in control["objects"].values() if role == "water"])
+    labels = {label["name"]: label for label in sheet["labels"]}
+
+    def margin(shape, name):
+        distances = {k: shape.distance(Point(xy)) for k, xy in anchors.items()}
+        own = distances.pop(name)
+        other = min(distances, key=distances.get, default=None)
+        return other, distances[other]-own if other is not None else None
+
+    rows = {}
+    for key, (name, _) in control["stops"].items():
+        label = labels[name]
+        rect = box(*label["box"])
+        other, distance = margin(rect, name)
+        rival, center = margin(rect.centroid, name)
+        line = links.get(name)
+        row = dict(stop_id=key, leader_pt=line.length if line is not None else 0.,
+                   water_backing_pt2=masks[name].intersection(water).area,
+                   water_pt=line.intersection(water).length if line is not None else 0.,
+                   lines=label.get("lines", 1), nearest_other=other, margin_pt=distance,
+                   center_nearest_other=rival, center_margin_pt=center,
+                   stacked_with=sorted(k for k, b in labels.items() if k != name and _stacked(label, b)))
+        for kind, layer in layers.items():
+            total, visible = _crossings(line, layer) if line is not None else (0, 0)
+            row[kind+"_crossings"], row[kind+"_outside_dot"] = total, visible
+        rows[name] = row
+    return rows
 
 
 def measure(sheet, control):
@@ -48,10 +155,10 @@ def measure(sheet, control):
             result[kind+"_backings"] = sum(box(*r).distance(network) <= radius for r in sheet["backings"])
         count = affected = visible = 0
         for leader, strips in zip(leaders, close, strict=True):
-            intersections = [part for part in get_parts(leader.intersection(network)) if not part.is_empty]
-            count += len(intersections)
-            affected += bool(intersections)
-            visible += sum(any(math.dist(xy, leader.coords[0]) > 4 for xy in p.coords) for p in intersections)
+            total, outside = _crossings(leader, network)
+            count += total
+            affected += bool(total)
+            visible += outside
             strips.extend(_parallel(leader, network))
         result[kind+"_crossings"] = count
         result[kind+"_leaders"] = affected
@@ -67,10 +174,12 @@ def _backgrounds(sheet):
     remaining = list(sheet["backings"])
     for label in sheet["labels"]:
         x, y, u, v = label["box"]
+        height = (16/11 + (label.get("lines", 1)-1)*1.15)*label["size"] - 2
+        pad = .05*label["size"] if label.get("lines") == 2 else 2
         matches = [r for r in remaining
-                   if abs(x-r[0]-2) < .05 and abs(r[2]-u-2) < .05
+                   if abs(x-r[0]-pad) < .05 and abs(r[2]-u-pad) < .05
                    and abs((y+v-r[1]-r[3])/2) < .05
-                   and abs(r[3]-r[1]-(16*label["size"]/11-2)) < .05]
+                   and abs(r[3]-r[1]-height) < .05]
         require(len(matches) == 1, f"Missing or ambiguous label background for {label['name']}")
         remaining.remove(matches[0])
         masks[label["name"]] = box(*matches[0])
@@ -92,15 +201,9 @@ def inspect(sheet, control, anchors):
             if any(mask.distance(path) <= radius for path in paths):
                 issues.append(f"Page {page}: {name} covers a {kind}")
 
-    leaders = [LineString(points) for points in sheet["leaders"]]
-    linked = set()
-    for line in leaders:
-        start, end = line.coords
-        matches = [label for label, xy in anchors.items() if math.dist(start, xy) <= .1]
-        require(len(matches) == 1 and matches[0] not in linked, f"Page {page}: unbound or duplicate leader")
-        name = matches[0]
-        linked.add(name)
-        require(masks[name].distance(Point(end)) < .05, f"Leader misses background of {name}")
+    linked = _links(sheet, masks, anchors)
+    for name, line in linked.items():
+        start = line.coords[0]
         if line.length > 90.01:
             issues.append(f"Page {page}: {name} leader longer than 90 pt")
         if any(k != name and (line.intersects(masks[k]) or line.distance(Point(xy)) < 5.2)
@@ -112,7 +215,7 @@ def inspect(sheet, control, anchors):
     for name, xy in anchors.items():
         if name not in linked and masks[name].distance(Point(xy)) > 16.1:
             issues.append(f"Page {page}: {name} needs a leader")
-    if any(a.intersects(b) for a, b in combinations(leaders, 2)):
+    if any(a.intersects(b) for a, b in combinations(linked.values(), 2)):
         issues.append(f"Page {page}: leaders cross")
     m = measure(sheet, control)
     unit = "leader" if m["leaders"] == 1 else "leaders"

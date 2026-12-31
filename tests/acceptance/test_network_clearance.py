@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from reportlab.pdfgen.canvas import Canvas
-from shapely import LineString, Point
+from shapely import LineString, Point, box
 
 from chart_chandler.contracts import digest, save
 from chart_chandler.evaluate import agent_screen, atlas, network_clearance as network, planned, print_stages
@@ -19,10 +19,12 @@ class NetworkClearance(TestCase):
         both = dict(stream, road_clearance=True)
         versions = {"stream_clearance": "1", "road_clearance": "1"}
         print_stages.check_versions(both, versions)
+        print_stages.check_versions(both, dict(versions, road_clearance="2"))
         print_stages.check_versions(stream, {"stream_clearance": "1"})
         for answers, tools in [
             (stream, versions), ({"road_clearance": True}, versions),
-            (both, {"stream_clearance": "1"}), (both, dict(versions, road_clearance="2")),
+            (both, {"stream_clearance": "1"}), (both, dict(versions, road_clearance="3")),
+            (both, dict(versions, road_clearance=2)),
             (dict(both, road_clearance=False), versions)
         ]:
             with self.subTest(answers=answers, tools=tools), self.assertRaisesRegex(ValueError, "(?i)road clearance"):
@@ -114,7 +116,56 @@ class NetworkClearance(TestCase):
         for expected in ("longer than 90 pt", "crosses trail", "crosses another stop or name", "leaders cross"):
             self.assertTrue(any(expected in issue for issue in issues), issues)
 
-    def render(self, task):
+    def test_stop_associations_report_crossings_stacks_and_competing_markers(self):
+        sheet = dict(page=1, labels=[dict(name="Rise", size=11, box=(44, 14, 80, 26)),
+                                     dict(name="Pass", size=11, box=(40, 32, 82, 44))],
+                     backings=[(38, 31, 84, 45), (42, 13, 82, 27)],
+                     leaders=[[(0, 20), (42, 20)]],
+                     symbols=[dict(box=(56, 48, 64, 56)), dict(box=(-4, 16, 4, 24))])
+        control = dict(stops={"B": ("Pass", (60, 52)), "A": ("Rise", (0, 20))}, objects={
+            "ford": ("stream", LineString([(1, 10), (1, 30), (25, 30), (25, 10)])),
+            "bridge": ("road", LineString([(36, 12), (36, 22)])),
+            "pond": ("water", box(30, 14, 46, 26)),
+        })
+        rows = network.associations(sheet, control)
+        rise, direct = rows["Rise"], rows["Pass"]
+        self.assertEqual((rise["stop_id"], rise["leader_pt"], direct["leader_pt"]), ("A", 42, 0))
+        self.assertEqual((rise["stream_crossings"], rise["stream_outside_dot"], rise["road_outside_dot"]), (2, 1, 1))
+        self.assertEqual((rise["water_pt"], rise["water_backing_pt2"]), (12, 48))
+        self.assertEqual((direct["stacked_with"], rise["stacked_with"]), (["Rise"], ["Pass"]))
+        self.assertEqual((rise["nearest_other"], rise["margin_pt"]), ("Pass", -18))
+        self.assertLess(rise["center_margin_pt"], 0)
+        self.assertGreater(direct["center_margin_pt"], 0)
+        for bad in (dict(sheet, leaders=[[(60, 52), (42, 20)]]), dict(sheet, symbols=sheet["symbols"][:1])):
+            with self.assertRaises(ValueError):
+                network.associations(bad, control)
+
+    def test_two_lines_require_one_shared_backing_and_matching_type(self):
+        first = dict(name="West", size=11, font="LiberationSans-Bold", color=23,
+                     box=(20, 17.675, 50, 29.675), baseline=27.475)
+        last = dict(first, name="Shelf", box=(22, 30.325, 48, 42.325), baseline=40.125)
+        rect = (19.45, 16.675, 50.55, 43.325)
+
+        def group(rows, masks, version="2"):
+            s = dict(labels=rows, backings=masks)
+            network.group_lines(s, version, 11, 23, {"West Shelf"})
+            return s["labels"]
+
+        # A geometric match must not depend on PDF content-stream order.
+        label, = group([last, first], [rect])
+        self.assertEqual((label["name"], label["box"], label["lines"]), ("West Shelf", (20, 17.675, 50, 42.325), 2))
+        self.assertEqual(len(group([first, last], [(18, 16, 52, 30), (20, 31, 50, 45)])), 2)
+        with self.assertRaisesRegex(ValueError, "earlier placement"):
+            group([first, last], [rect], "1")
+        for changed in (dict(name="Bend"), dict(baseline=41), dict(box=(23, 30.325, 49, 42.325)),
+                        dict(color=24), dict(size=10), dict(font="LiberationSans-Regular")):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                group([first, dict(last, **changed)], [rect])
+        for rows, masks in (([first], [rect]), ([first, last, first], [rect]), ([first, last], [rect, rect])):
+            with self.assertRaisesRegex(ValueError, "ambiguous"):
+                group(rows, masks)
+
+    def render(self, task, *, repair=None):
         from chart_chandler.workflow import stages
 
         spec, = drafts(propose(task), version="0.2")
@@ -123,16 +174,25 @@ class NetworkClearance(TestCase):
         callbacks = stages(dict(hash="a"*64))
         for key, path in paths.items():
             path.mkdir()
-            callbacks[key](spec, paths, path)
+            options = {"repair": repair} if repair and key == "render" else {}
+            callbacks[key](spec, paths, path, **options)
         return spec, paths["render"], paths["source"]
 
     def test_retained_no_fit_still_checks_every_stop_on_paper(self):
-        spec, art, source = self.render(dict(
+        task = dict(
             audience="Walkers", purpose="Trace streams along the trail", geography={"source": "juniper-wash"},
             needs=["paper", "water", "large_type", "woodland", "monochrome"], page_budget=2,
-            stream_clearance=True, road_clearance=True))
+            stream_clearance=True, road_clearance=True)
+        # The same reviewed request fits with the new preferred placement.
+        spec, art, source = self.render(task)
+        report = atlas.inspect_atlas(spec, art, source)
+        for row in report["checks"]:
+            if row["id"] not in {"VIS-01", "RUN-01"}:
+                self.assertEqual(row["verdict"], "pass", row)
+        # Direct alternatives still cannot fit. All 11 names must reach QA.
+        spec, art, source = self.render(task, repair={"placement": "alternates"})
         versions = atlas.read(art, "run.json")["versions"]
-        self.assertEqual(versions["stream_clearance_fallback"], "1:preferred:no-fit:retained")
+        self.assertEqual(versions["stream_clearance_fallback"], "1:alternates:no-fit:retained")
         sheets = atlas.layout(spec, art, 2)
         self.assertEqual([(len(s["symbols"]), len(s["labels"])) for s in sheets], [(6, 6), (5, 5)])
         self.assertEqual({label["size"] for s in sheets for label in s["labels"]}, {14})
@@ -180,6 +240,7 @@ class NetworkClearance(TestCase):
 
     def test_public_sheets_improve_on_experimental_placement(self):
         measurements = []
+        stops = {}
         tasks = agent_screen.protocol(True)[0]["maps"]
         for route in ("fork", "brook"):
             spec, art, source = self.render(dict(tasks[route], road_clearance=True))
@@ -190,12 +251,36 @@ class NetworkClearance(TestCase):
                 self.assertEqual(row["verdict"], expected, row)
             controls = atlas.controls(spec, art, source)
             sheets = atlas.layout(spec, art, len(controls))
-            self.assertNotIn("stream_clearance_fallback", atlas.read(art, "run.json")["versions"])
+            versions = atlas.read(art, "run.json")["versions"]
+            self.assertNotIn("stream_clearance_fallback", versions)
+            self.assertEqual(versions["road_clearance"], "2")
             for sheet, control in zip(sheets, controls, strict=True):
                 m = network.measure(sheet, control)
                 for key in ("road_hits", "stream_hits", "road_backings", "stream_backings"):
                     self.assertEqual(m[key], 0, (route, key, m))
                 measurements.append(m)
+                rows = network.associations(sheet, control)
+                self.assertEqual(len(rows), m["labels"])
+                for name, row in rows.items():
+                    self.assertNotIn(name, stops)
+                    stops[name] = row
+                    self.assertFalse(row["stacked_with"], name)
+                    self.assertGreater(row["center_margin_pt"], 0, name)
+                    self.assertEqual(row["road_crossings"] + row["stream_crossings"], 0, name)
+                    self.assertEqual(row["water_pt"], 0, name)
+                self.assertAlmostEqual(sum(r["leader_pt"] for r in rows.values()), m["leader_total_pt"])
+            if route == "fork":
+                manifest = atlas.read(art, "run.json")
+                manifest["versions"]["road_clearance"] = "1"
+                save(art/"run.json", manifest)
+                with self.assertRaisesRegex(ValueError, "earlier placement"):
+                    atlas.layout(spec, art, len(controls))
+
+        for name in ("West Shelf", "Fern Ford"):
+            self.assertGreater(stops[name]["margin_pt"], 0, name)
+            self.assertLess(stops[name]["leader_pt"], 58, name)
+            self.assertEqual(stops[name]["water_backing_pt2"], 0, name)
+        self.assertEqual(stops["West Shelf"]["lines"], 2)
 
         # Bounds measured on the prior rules-only road experiment across these
         # same four sheets. Include intersections hidden beneath the 4 pt stops.

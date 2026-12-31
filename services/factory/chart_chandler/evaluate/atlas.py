@@ -316,6 +316,33 @@ def _attachments(sheet, centres):
                 yield f"Page {sheet['page']}: {name} is not closest to its own stop"
 
 
+def registered_stops(sheet, required):
+    """Bind each independently projected stop to one printed symbol and name."""
+    n = sheet["page"]
+    require(Counter(a["name"] for a in sheet["labels"]) == Counter(s[0] for s in required.values()),
+            f"Sheet {n} missing or unexpected name")
+    require(len(sheet["symbols"]) == len(required), f"Sheet {n} missing stop")
+    anchors = {}
+    by_name = {label["name"]: label for label in sheet["labels"]}
+    require(len(by_name) == len(required), f"Sheet {n} ambiguous stop name")
+    for key, (name, xy) in required.items():
+        label = by_name[name]
+        rect = pdf.Rect(label["box"])
+        require(rect.is_valid and not rect.is_empty and rect.height >= 8, f"Unmeasurable label {name}")
+        require(label.get("id", key) == key and Point(xy).distance(box(*label["box"])) <= 100,
+                f"Detached {key}")
+        if "buttons" in sheet:
+            require(any(name in text for text in sheet["buttons"]), f"Missing selector for {name}")
+        centres = [((x0+x1)/2, (y0+y1)/2) for s in sheet["symbols"]
+                   if s.get("id", key) == key for x0, y0, x1, y1 in [s["box"]]
+                   if abs(x1-x0-8) < .1 and abs(y1-y0-8) < .1]
+        matches = [c for c in centres if math.dist(c, xy) <= .10]
+        require(len(matches) == 1, f"Sheet {n} misplaced {name}")
+        anchors[name] = matches[0]
+    require(len(set(anchors.values())) == len(required), "Ambiguous stop symbols")
+    return anchors
+
+
 def check_marks(sheets, controls, palette, *, ambiguous=None):
     """Standalone checks reject ambiguous labels. The worker records them under LBL-01."""
     defects = []
@@ -337,25 +364,7 @@ def check_marks(sheets, controls, palette, *, ambiguous=None):
                 from .editions import check_registration
                 check_registration(sheet, check)
         require(math.dist(sheet["frame"], check.get("frame", FRAME)) <= .05, f"Sheet {n} distorted map frame")
-        require(Counter(a["name"] for a in sheet["labels"]) == Counter(s[0] for s in required.values()),
-                f"Sheet {n} missing or unexpected name")
-        require(len(sheet["symbols"]) == len(required), f"Sheet {n} missing stop")
-        anchors = {}
-        for key, (name, xy) in required.items():
-            label, = [l for l in sheet["labels"] if l["name"] == name]
-            rect = pdf.Rect(label["box"])
-            require(rect.is_valid and not rect.is_empty and rect.height >= 8, f"Unmeasurable label {name}")
-            require(label.get("id", key) == key and Point(xy).distance(box(*label["box"])) <= 100,
-                    f"Detached {key}")
-            if "buttons" in sheet:
-                require(any(name in text for text in sheet["buttons"]), f"Missing selector for {name}")
-            centres = [((x0+x1)/2, (y0+y1)/2) for s in sheet["symbols"]
-                       if s.get("id", key) == key for x0, y0, x1, y1 in [s["box"]]
-                       if abs(x1-x0-8) < .1 and abs(y1-y0-8) < .1]
-            matches = [c for c in centres if math.dist(c, xy) <= .10]
-            require(len(matches) == 1, f"Sheet {n} misplaced {name}")
-            anchors[name] = matches[0]
-        require(len(set(anchors.values())) == len(required), "Ambiguous stop symbols")
+        anchors = registered_stops(sheet, required)
         defects.extend(_attachments(sheet, anchors))
         if check.get("request", {}).get("answers", {}).get("road_clearance"):
             from .network_clearance import inspect
@@ -406,7 +415,8 @@ def print_sheets(art, spec, count):
     answers = {}
     if spec.get("id", "").startswith("planned-"):
         from .planned import binding
-        answers = binding(spec)["answers"]
+        request = binding(spec)
+        answers = request["answers"]
     edition, composition = answers.get("edition"), answers.get("composition")
     width, height = dimensions(spec)
     position = placement(composition, width, height)
@@ -451,6 +461,8 @@ def print_sheets(art, spec, count):
                     if top < span["origin"][1] < bottom:
                         sheet["labels"].append(dict(name=name, box=offset(span["bbox"]), size=span["size"],
                                                     color=span["color"]))
+                        if answers.get("road_clearance"):
+                            sheet["labels"][-1].update(font=span["font"], baseline=span["origin"][1]-top)
                     else:
                         sheet["words"].append(span["bbox"])
             drawings = page.get_drawings()
@@ -523,6 +535,12 @@ def print_sheets(art, spec, count):
                     for kind in ("woodland", "water"):
                         if matches(kind, d["fill"]):
                             sheet["layers"].setdefault(kind, []).append(coords+[coords[0]])
+            if answers.get("road_clearance") and sheet["labels"]:
+                from .network_clearance import group_lines
+                version = read(art, "run.json")["versions"]["road_clearance"]
+                original = read(ROOT / "fixtures", Path(spec["sources"][0]["uri"]).name)
+                names = {f["properties"]["name"] for f in original["features"] if f["properties"]["kind"] == "stop"}
+                group_lines(sheet, version, request["label_pt"], int(colors["ink"][1:], 16), names)
             sheets.append(sheet)
     return sheets
 
