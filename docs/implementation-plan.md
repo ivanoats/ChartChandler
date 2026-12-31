@@ -18,6 +18,7 @@ This plan reconciles the original Linux review at `0c65b58` with [issue #2](http
 | 4 · Studio | Helpful errors, isolation, live status and correct coordinates | Live status depends on 1 |
 | 5 · Simplification | Validated catalog and compatible job policies | 2 and a retirement decision |
 | 6 · First real map | One licensed, pinned dataset through both media | 5, owner review and explicit dataset approval |
+| 7 · AI helpers | A brief assistant and an advisory map critic, both optional | E4 for the record, E1 for the critic, and approval of a model and budget before any real call |
 
 Use feature branches from current main, separate commits and pull requests for review. Keep proof files, private rosters and local records out of Git. No deployments, paid calls, recruitment, human responses or publication of evidence. Never rewrite historical evidence. Record each changed result with its baseline, reason, tests and limitations. Run the factory suite, type checks, builds and relevant acceptance tests under [CONTRIBUTING](../CONTRIBUTING.md). Treat unavailable coverage explicitly.
 
@@ -145,6 +146,76 @@ The runner refuses anything not marked synthetic. Relax that check only for the 
 
 **Done when** both versions pass the independent checks, show the right credit and have a recorded human decision.
 
+## Phase 7 · Add AI at both ends of the factory
+
+No model runs in the factory today. Every step from proposal to evaluation is rule-based Python. This phase adds two optional helpers: one turns a plain-English request into requirements, the other critiques the finished map. Drawing, geography and pass or fail checks stay rule-based, so a model cannot invent a place or approve its own work.
+
+This is a plan only. It authorizes no model calls, spending or new dependencies.
+
+```mermaid
+flowchart LR
+  A[Plain-English request] --> B[Brief assistant, AI]
+  B --> C{You confirm the requirements}
+  C --> D[Planner, worker and evaluator, unchanged]
+  D --> E[Map critic, AI]
+  D --> F{You decide}
+  E -->|advice only| F
+  F -->|revise the requirements| C
+```
+
+### 7.1 Set the boundary first
+
+Write a decision record that extends [ADR-003](adr/003-orchestration.md) and [ADR-015](adr/015-quality-authorities.md), then build the shared part.
+
+- Put the helpers in a new `assist` package. The runner, renderers and evaluator must not import it, and a test enforces that. With no model configured, the factory behaves exactly as it does now.
+- Use one small provider-neutral call: instructions, input and a JSON Schema go in, validated JSON comes out. Reject anything that fails the schema. Two single calls do not need an agent framework.
+- Give the model no tools, file access, approval token or ledger access. Treat request text and map labels as data, never as instructions.
+- Save each answer beside the job as advice, with the model, its revision, the prompt digest, the input digest and the cost. Use the record from [E4](#e4--review-advisory-model-provenance-separately). The frozen run manifest keeps its null model and zero cost, because no model takes part in the run.
+- Ship a replay adapter that returns saved answers. Tests and CI use it, so they need no key, network or budget.
+
+**Done when** the replay adapter works end to end and every existing output hash is unchanged.
+
+### 7.2 Brief assistant
+
+Today a requester fills in a form, and the [planner](intake.md) deliberately does not interpret free text. The assistant fills in that same form from a paragraph.
+
+- It returns a draft of the existing [requirements](../spec/intake/requirements.schema.json) and quotes the words behind each value. A value with no supporting words becomes a question.
+- It lists anything the factory cannot do, such as an unsupported place or theme. It must never drop a request silently or swap in the nearest option.
+- It never supplies coordinates. Geography comes from the source catalog or from bounds the person typed.
+- The person edits and confirms the requirements in Studio or the CLI. The planner, draft and approval steps then run as they do now.
+
+**Done when** a paragraph becomes a confirmed proposal in Studio, and the same confirmed answers give the same proposal hash whether typed or drafted by the assistant.
+
+### 7.3 Map critic
+
+The critic looks at the final sheets after the automatic checks finish and comments on design.
+
+- Each comment names the sheet, the feature, the [rubric](quality.md) dimension, what is wrong and a suggested change.
+- It cannot change a check, a score or a job's state. Its comments are not a reviewer's score and stay out of the agreement figures in [E1](#e1--measure-rubric-reliability-before-calibration).
+- Show the comments only after the reviewer has saved their own first impressions, so the model does not steer them.
+- A suggestion can only become a revised set of requirements. That means a new proposal, a new approval and a new job. The worker's bounded label repair keeps its fixed rules.
+
+**Done when** a reviewer can read the advice next to the map, and deleting it changes no verdict, hash or decision.
+
+### 7.4 Prove that each helper earns its place
+
+Set the pass marks before the first real model run. The evaluator owner writes the expected answers and keeps some cases back.
+
+| Helper | Test set | Measure |
+| --- | --- | --- |
+| Brief assistant | Written requests: clear, vague, contradictory, impossible, and with hidden instructions | Correct values, invented values, and unsupported requests it failed to report |
+| Map critic | Synthetic maps with one planted fault each, plus clean copies | Faults found, false alarms, and comments that point to the wrong feature |
+
+Run each case several times, because answers vary. Report cost and time per map. Invented values and unreported requests matter most, since the person may not notice them. Compare the assistant with filling in the form by hand, and the critic with the automatic checks alone. Drop a helper that does not beat its comparison.
+
+### Order and limits
+
+1. Build 7.1 and the test sets with saved answers. This needs no model and no spending.
+2. Build the brief assistant. Its value is limited until Phase 6, because the factory can only draw its two fictional places.
+3. Build the critic after E1 has settled the rubric.
+
+Out of scope: a model that draws maps or writes drawing code, finds data, picks its own repairs or runs several agents together. Reconsider more agents only if one call falls short on these tests.
+
 ## Remaining owner decisions
 
 None of these block Phase 1. The [launch checklist](launch-checklist.md) already holds the first two open.
@@ -154,6 +225,7 @@ None of these block Phase 1. The [launch checklist](launch-checklist.md) already
 - [ ] Decide whether to expand the bundled typeface set for optional study editions. The standard atlas already uses Liberation.
 - [ ] Say whether selected proof files may be published. Phase 3 will summarize them in the docs unless you approve publishing.
 - [ ] Decide which old job versions may stop accepting new jobs. This is needed for Phase 5.
+- [ ] Choose a local or hosted model for Phase 7, and a spending limit if hosted. A hosted model receives the request text and map images. The first step of Phase 7 does not need this.
 
 ## What was checked
 
