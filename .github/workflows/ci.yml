@@ -46,9 +46,10 @@ jobs:
           node scripts/atlas-types.mjs
           pnpm typecheck
           pnpm build
-      - name: Lint and check types
+      - name: Lint and check types and links
         run: |
           ruff check .
+          python scripts/check_links.py
           (cd services/factory && mypy)
       - name: Install Chromium
         # The runner image already has Chrome and its system libraries, so skip the slow apt step.

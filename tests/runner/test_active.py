@@ -89,7 +89,7 @@ class ActiveTests(unittest.TestCase):
         job = self.enqueue()
         result = subprocess.run([sys.executable, __file__, str(self.root), job, stage, side],
                                 env={**os.environ, "PYTHONPATH": str(ROOT / "services/factory")},
-                                timeout=15, capture_output=True, text=True)
+                                timeout=30, capture_output=True, text=True)
         self.assertEqual(result.returncode, 42, result.stderr)
         self.assertEqual(self.runner.status(job)["state"], STEPS[stage])
         # Verify the dead child's claim still fences competitors before

@@ -13,6 +13,10 @@ from chart_chandler.evaluate import compare_print_runs
 from chart_chandler.workflow import Factory
 
 
+# Long enough for a heartbeat on a busy machine. The crash trials wait for it to expire.
+CRASH_LEASE = 5
+
+
 def crash_after_render(directory, job):
     rename = Path.rename
     def interrupt(path, target):
@@ -20,7 +24,7 @@ def crash_after_render(directory, job):
         if (target / "artifacts/run.json").exists():
             os._exit(42)
     Path.rename = interrupt
-    Factory(directory, lease_seconds=1).work(job)
+    Factory(directory, lease_seconds=CRASH_LEASE).work(job)
 
 
 def benchmark(directory, name, interrupt, *, pending=False):
@@ -33,7 +37,7 @@ def benchmark(directory, name, interrupt, *, pending=False):
         child = subprocess.run([sys.executable, __file__, "--crash", str(directory), job], timeout=180)
         if child.returncode != 42:
             raise RuntimeError(f"Missed crash window: {factory.jobs.events(job)}")
-        time.sleep(1.1)
+        time.sleep(CRASH_LEASE + .1)
     state = factory.work(job)
     events = factory.jobs.events(job)
     if interrupt and not any(e["detail"] == "recover" and e["state"] == "RENDERING" for e in events):

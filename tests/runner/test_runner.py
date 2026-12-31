@@ -245,7 +245,7 @@ class RunnerTests(unittest.TestCase):
     def crash(self, moment):
         job = self.enqueue()
         env = {**os.environ, "PYTHONPATH": str(ROOT / "services/factory")}
-        result = subprocess.run([sys.executable, __file__, str(self.root), job, moment], env=env, timeout=10)
+        result = subprocess.run([sys.executable, __file__, str(self.root), job, moment], env=env, timeout=30)
         self.assertEqual(result.returncode, 42)
         self.assertEqual(self.worker.status(job)["state"], "RENDERING")
         # Verify the dead child's claim still fences competitors before

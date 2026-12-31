@@ -13,9 +13,12 @@ pnpm build
 uv sync --project services/factory --locked --group lint
 ruff check .
 (cd services/factory && mypy)
+python scripts/check_links.py
 python scripts/run_tests.py
 python scripts/check_distributions.py
 ```
+
+`check_links.py` fails when a Markdown link points to a file or heading that is not in the repository. Name local proofs under `runs/` in plain text.
 
 `run_tests.py` runs every test file in parallel and lists each skipped test. Add `--trials` to create the synthetic worker runs and use Chromium, which takes about four minutes. CI also passes `--strict`, which fails when a test outside the list in that script is skipped. Only tests that need QGIS on a Mac or the private S13 material belong on that list.
 

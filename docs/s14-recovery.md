@@ -1,5 +1,7 @@
 # S14 recovery results for planned atlases
 
+> Names that start with `runs/` refer to proofs on the maintainer's Mac. They are not in this repository.
+
 The local interruption matrix passed on synthetic planned jobs. [ADR-024](adr/024-planned-recovery.md) records the worker and review changes. These tests establish repeatability of the local execution path. Human cartographic acceptance remains open.
 
 ## Process exits and races
@@ -19,7 +21,7 @@ The [concurrency checks](../tests/runner/test_s14_races.py) cover competing work
 
 ## Real print and web jobs
 
-[Native trial records](../runs/planned-faults-2nqkhod1/results.json) · [Process log](../runs/s14-native.log) · [Trial script](../scripts/planned_faults.py)
+Native trial records (`runs/planned-faults-2nqkhod1`) · Process log (`runs/s14-native.log`) · [Trial script](../scripts/planned_faults.py)
 
 Each medium used the [Copper Vale trail class](../examples/intake/trail-class.json) with one uninterrupted job and one job that lost six worker processes. The parent waited for each lease to expire naturally. The trial interrupted the selection and evaluation JSON writes at 13 bytes, exited after moving the render, candidate and QA evidence, and exited immediately after the first repair commit.
 
@@ -27,14 +29,14 @@ Each interrupted job retained 15 committed checkpoints and two partial staging f
 
 | Copper Vale evidence | Clean job | Interrupted job |
 |---|---|---|
-| [Print history](../runs/planned-faults-2nqkhod1/print/history.json) | `5c8aa7ca4d534198904a94e6ba7699ef` | `7b329e96f359419eb829f368f18af916` |
-| [Web history](../runs/planned-faults-2nqkhod1/web/history.json) | `5bc621e4728c47e1b7461c8babad4990` | `89066079071f46c590e498ae07c78070` |
+| Print history | `5c8aa7ca4d534198904a94e6ba7699ef` | `7b329e96f359419eb829f368f18af916` |
+| Web history | `5bc621e4728c47e1b7461c8babad4990` | `89066079071f46c590e498ae07c78070` |
 
 The Python trial rejects attempted socket connections, datagram sends and DNS lookups. The existing independent Chromium checker serves the page from memory and rejects unexpected requests and WebSockets. Additional negative controls reject remote inputs before DNS or process launch and reject nonzero, unknown and Boolean budgets. These are application-level tests. They do not certify isolation of every operating-system process.
 
 ## Evidence and review
 
-A6 [independently inspected](../tests/acceptance/test_s14.py) 44 checkpoints across four fresh workshop jobs. The tests reconstructed the expected event sequence, recomputed the file hashes and checked each attempt against its own candidate and report. They rejected a substituted report with refreshed hashes, altered receipt observations, a modified event timestamp, stale draft authority, remote input and paid execution. Every review simulation used a temporary copy of the [new control registry](../runs/human-proof-osh65num/jobs.json).
+A6 [independently inspected](../tests/acceptance/test_s14.py) 44 checkpoints across four fresh workshop jobs. The tests reconstructed the expected event sequence, recomputed the file hashes and checked each attempt against its own candidate and report. They rejected a substituted report with refreshed hashes, altered receipt observations, a modified event timestamp, stale draft authority, remote input and paid execution. Every review simulation used a temporary copy of the new control registry (`runs/human-proof-osh65num`).
 
 [Decision tests](../tests/runner/test_human_review.py) terminate child processes on both sides of the SQLite commits for synthetic approval, revision request and successor draft. After interruption an identical submission returns the same receipt. A competing decision cannot replace it. A changed repeat artifact or withdrawn draft authority during adjudication leaves no receipt. A revision needs fresh approval and fresh review. No test records an owner decision against a live review packet.
 
