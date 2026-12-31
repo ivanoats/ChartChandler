@@ -33,7 +33,7 @@ gis-check = [
     "pyogrio>=0.13.0",
 ]
 [build-system]
-requires = ["hatchling>=1.27"]
+requires = ["hatchling>=1.33.0"]
 build-backend = "hatchling.build"
 [tool.mypy]
 # Start with the parts that decide what may run. Widen this list as modules gain types.
