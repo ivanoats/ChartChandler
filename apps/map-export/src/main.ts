@@ -1,7 +1,11 @@
-import {Map, NavigationControl, ScaleControl} from "maplibre-gl";
+import {Map, NavigationControl, ScaleControl, setWorkerUrl} from "maplibre-gl";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map.css";
 import type {ChartChandlerMapSpecV01} from "../../../spec/mapspec";
+
+// MapLibre 6 loads its worker from a separate file, so the offline package must carry it.
+setWorkerUrl(workerUrl);
 
 const byId = (id: string) => document.getElementById(id)!;
 const showError = () => { byId("error").textContent = "Map unavailable. Check the local files and WebGL support."; };
