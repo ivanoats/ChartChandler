@@ -1,5 +1,38 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
+
+// Keep the clipboard commands, workshop instructions and Linux smoke job in sync.
+async function source(path) {
+  const text = await readFile(new URL("../../../" + path, import.meta.url), "utf8");
+  return text.replaceAll("\r\n", "\n");
+}
+const readme = await source("README.md");
+const quickstart = readme.split("## Quickstart\n")[1]?.split("### Make a web map")[0];
+assert(quickstart, "Missing README quickstart");
+const commands = Array.from(
+  quickstart.matchAll(/^```sh\n([\s\S]*?)\n```$/gm),
+  (match) => match[1],
+);
+assert.equal(commands.length, 4, "Expected four README quickstart commands");
+const minimum = quickstart.match(/(\d+\.\d+\.\d+) or later/)?.[1];
+assert(minimum, "Missing README minimum uv version");
+
+const workflow = await source(".github/workflows/ci.yml");
+const job = workflow.split("\n  quickstart:\n")[1]?.split(/\n  \S/)[0];
+assert(job, "Missing Linux quickstart job");
+const versions = job.match(/^ +uv: (\[.*\])$/m)?.[1];
+assert(
+  versions && JSON.parse(versions).includes(minimum),
+  "CI must test the README minimum uv",
+);
+const steps = job.replace(/^ {10}/gm, "");
+// actions/checkout handles the clone and working directory.
+const sync = commands[0].split("\n").slice(2).join("\n");
+assert.equal(sync, "uv sync --project services/factory --frozen");
+for (const command of [sync, ...commands.slice(1)]) {
+  assert(steps.includes("\n" + command + "\n"), "Missing CI command: " + command);
+}
 
 const baseURL = process.argv[2] || "http://127.0.0.1:4108";
 const browser = await chromium.launch({
@@ -150,12 +183,22 @@ try {
       assert((await p.locator(".brief p").innerText()).includes(scale));
     }
     await navigate("Documentation");
-    await button("Copy").first().click();
-    await button("Copied").waitFor();
-    assert.match(
-      await p.evaluate(() => navigator.clipboard.readText()),
-      /uv sync --project services\/factory --frozen/,
+    const text = await p.locator("#quickstart").innerText();
+    assert(
+      text.includes("uv " + minimum + " or later"),
+      "Site and README uv versions differ",
     );
+    const blocks = p.locator("#quickstart .command, #scale .command");
+    assert.equal(await blocks.count(), commands.length);
+    for (const [index, command] of commands.entries()) {
+      const block = blocks.nth(index);
+      await button("Copy", block).click();
+      await button("Copied", block).waitFor();
+      assert.equal(
+        await p.evaluate(() => navigator.clipboard.readText()),
+        command,
+      );
+    }
     await navigate("Services");
     await p.getByRole("link", { name: "Discuss a project" }).click();
     const mail = new URL(

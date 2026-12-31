@@ -26,6 +26,9 @@ def build(folder, project, license_id):
     license_text = (ROOT / project / "LICENSE").read_bytes()
     with tarfile.open(source) as archive:
         files = {name.partition("/")[2]: name for name in archive.getnames()}
+        if project == "services/factory":
+            pin = archive.getmember(files[".python-version"])
+            assert pin.isfile() and archive.extractfile(pin).read() == (ROOT / ".python-version").read_bytes()
         assert archive.extractfile(files["LICENSE"]).read() == license_text
         assert BytesParser().parsebytes(archive.extractfile(files["PKG-INFO"]).read())["License-Expression"] == license_id
     with ZipFile(wheel) as archive:

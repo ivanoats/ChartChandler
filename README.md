@@ -12,7 +12,7 @@ Start with the [workshop example](#try-a-map-proposal), [cartographic design gui
 
 ## Quickstart
 
-You need Git and [uv](https://docs.astral.sh/uv/getting-started/installation/) on macOS or Linux. The first `uv sync` downloads the Python packages, and Python too if you lack a supported version. After that, the proposal runs offline.
+On macOS or Linux, install Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). To download Python 3.12.14 automatically, use **uv 0.12.5 or later**. Check with `uv --version`. Older versions may work if the pinned Python is already installed. The first sync downloads dependencies and Python if needed. The proposal exercise needs no Node.js, QGIS or API key.
 
 ```sh
 git clone https://github.com/ivanoats/ChartChandler.git
@@ -20,25 +20,33 @@ cd ChartChandler
 uv sync --project services/factory --frozen
 ```
 
+From the repository root, verify the installation with one command. After the first sync this works offline.
+
+```sh
+uv run --project services/factory --frozen python scripts/verify_setup.py
+```
+
+The check confirms that the CLI uses this checkout and the pinned Python. Look for `2 sheets at 1:30,000`, `1 sheet at 1:40,000` and `Setup verified`. The check runs the installed CLI on the Juniper Wash example and checks both JSON proposals and their HTML reviews in a temporary directory. It leaves existing work alone. If uv cannot find Python 3.12.14, update uv and repeat the sync.
+
 ### Try a map proposal
 
 A sketch club wants a large-print field map and an offline tablet view. The readers need to find where a trail leaves tree cover near a stream. Their [workshop brief](examples/intake/workshop.json) covers the fictional Juniper Wash trail and allows two sheets of paper.
 
 ```sh
 mkdir -p runs
-uv run --project services/factory --frozen chart-chandler propose examples/intake/workshop.json --html runs/proposal.html > runs/proposal.json
+uv run --project services/factory --frozen chart-chandler propose examples/intake/workshop.json --html runs/proposal.html > /dev/null
 ```
 
 Open `runs/proposal.html` in a browser. It proposes two overlapping sheets at 1:30,000, explains why and lists the other layouts it considered. This is a plan for a map. You haven't approved or drawn anything yet.
 
-What if the club can only afford one sheet? Change the page budget and compare.
+What if the club can only afford one sheet? Pass a one-sheet copy of the brief to the planner without editing the original.
 
 ```sh
-sed 's/"page_budget": 2/"page_budget": 1/' examples/intake/workshop.json > runs/one-sheet-brief.json
-uv run --project services/factory --frozen chart-chandler propose runs/one-sheet-brief.json --html runs/one-sheet.html > runs/one-sheet.json
+sed 's/"page_budget": 2/"page_budget": 1/' examples/intake/workshop.json |
+  uv run --project services/factory --frozen chart-chandler propose - --html runs/one-sheet.html > /dev/null
 ```
 
-The whole trail now fits on one sheet at 1:40,000, with less room for detail. Edit the purpose or needs in your copy of the brief and try again. The command won't overwrite an existing HTML file, so give each attempt a new name.
+Open `runs/one-sheet.html`. The whole trail now fits on one sheet at 1:40,000, with less room for detail. Remove `> /dev/null` to see the full proposal JSON in your terminal. To try other changes, save a copy of the brief, edit its purpose or needs and pass that filename to `propose`. The command won't overwrite an existing HTML file, so give each attempt a new name.
 
 ### Make a web map
 
