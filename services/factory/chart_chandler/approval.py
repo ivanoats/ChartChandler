@@ -10,6 +10,7 @@ from .store import DraftStore
 
 # Keep approval v0.1 bytes immutable. An older grant has no compatible toolchain binding.
 RENDER_CONTRACT = "factory-0.3.1"
+AGENT_CONTRACT = "factory-0.3.1-agents"
 
 
 class Approvals:
@@ -41,6 +42,19 @@ class Approvals:
             db.execute("INSERT INTO approval_contracts VALUES (?,?)", (record["id"], RENDER_CONTRACT))
         return record
 
+    def approve_agents(self, record, identity, *, critic, repair):
+        """Wrap an approval of the draft with the agents, their models and the spending limit."""
+        if not identity.strip():
+            raise ValueError("Reviewer required")
+        grant = validate("agents/approval", dict(
+            id=uuid4().hex, version="agents-1", approval=validate("approval", record),
+            agents=dict(critic=dict(model=critic), repair=dict(model=repair, moves=["alternates", "leaders"])),
+            max_cost_usd=0, reviewer=identity, approved_at=datetime.now(timezone.utc).isoformat()))
+        with self.store.connect() as db:
+            db.execute("INSERT INTO approvals VALUES (?,?)", (grant["id"], canonical(grant)))
+            db.execute("INSERT INTO approval_contracts VALUES (?,?)", (grant["id"], AGENT_CONTRACT))
+        return grant
+
     def load(self, identifier):
         with self.store.connect() as db:
             row = db.execute("SELECT record FROM approvals WHERE id=?", (identifier,)).fetchone()
@@ -48,16 +62,25 @@ class Approvals:
             raise ValueError("Unknown approval")
         return json.loads(row[0])
 
+    def _stored(self, record, contract):
+        with self.store.connect() as db:
+            row = db.execute("SELECT 1 FROM approval_contracts WHERE approval_id=? AND contract=?",
+                             (record["id"], contract)).fetchone()
+        return bool(row) and canonical(self.load(record["id"])) == canonical(record)
+
+    def verify_agents(self, spec, grant):
+        """Check both permissions. Withdrawing the draft's approval also stops the agents."""
+        try:
+            validate("agents/approval", grant)
+            return self._stored(grant, AGENT_CONTRACT) and self.verify(spec, grant["approval"])
+        except (ValueError, TypeError, KeyError):
+            return False
+
     def verify(self, spec, record):
         try:
             validate("approval", record)
-            if (canonical(self.load(record["id"])) != canonical(record)
-                    or digest(spec) != record["spec_sha256"]):
+            if not self._stored(record, RENDER_CONTRACT) or digest(spec) != record["spec_sha256"]:
                 return False
-            with self.store.connect() as db:
-                if not db.execute("SELECT 1 FROM approval_contracts WHERE approval_id=? AND contract=?",
-                                  (record["id"], RENDER_CONTRACT)).fetchone():
-                    return False
             stored = self.store.get(record["draft_id"])
             return bool(stored and stored["spec_sha256"] == record["spec_sha256"]
                         and digest(stored["spec"]) == record["spec_sha256"]

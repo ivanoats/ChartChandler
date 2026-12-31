@@ -61,8 +61,16 @@ def main():
         if command == "approve":
             sub.add_argument("--sha256", required=True)
             sub.add_argument("--reviewer", required=True)
+        if command == "work":
+            sub.add_argument("--answers", type=Path, help="Saved agent answers, for a job approved with approve-agents")
         if command == "events":
             sub.add_argument("--after", type=int, default=0)
+    grant = commands.add_parser("approve-agents", allow_abbrev=False,
+                                help="Let named agents review an approved print map and choose label repairs")
+    grant.add_argument("id", help="Approval of the draft")
+    grant.add_argument("--critic-model", required=True)
+    grant.add_argument("--repair-model", required=True)
+    grant.add_argument("--reviewer", required=True)
     packet = commands.add_parser("prepare-review", help="Export an unsigned offline review for a planned job")
     packet.add_argument("id")
     packet.add_argument("--output", type=Path, required=True)
@@ -244,10 +252,19 @@ def main():
                 result["revision"] = link
         elif cmd == "approve":
             result = factory.authority.approve(args.id, args.sha256, args.reviewer)
+        elif cmd == "approve-agents":
+            result = factory.approve_agents(args.id, args.reviewer, critic=args.critic_model, repair=args.repair_model)
         elif cmd == "enqueue":
             result = factory.jobs.status(factory.enqueue(args.id))
         elif cmd == "work":
-            result = factory.work(args.id)
+            team = None
+            if args.answers:
+                from .agents.answers import Replay
+                from .agents.job import Team
+                if not args.answers.is_dir():
+                    raise ValueError("Expected a folder of saved answers")
+                team = Team(Replay(args.answers), Replay(args.answers))
+            result = factory.work(args.id, team)
         elif cmd == "events":
             result = factory.jobs.events(args.id, args.after)
         else:

@@ -57,18 +57,43 @@ class Saved:
             os.close(folder)
 
     def _read(self, path, request):
-        """A damaged answer stops the run. It is never a reason to ask again."""
-        if path.is_symlink() or not path.is_file() or path.stat().st_size > LIMIT:
-            raise ValueError("Expected a regular saved answer")
-        raw = path.read_bytes()
-        try:
-            record = json.loads(raw)
-            intact = (canonical(record) == raw and record["version"] == VERSION
-                      and record["request"] == request and record["answer_sha256"] == digest(record["answer"]))
-        except (ValueError, KeyError, TypeError, RecursionError):
-            intact = False
-        if not intact:
-            raise ValueError("Saved answer has changed")
+        record = read_answer(path, request)
         if record["adapter"] != self.adapter:
             raise ValueError("Another model already answered this. Use a new directory.")
         return record
+
+
+def read_answer(path, request):
+    """A damaged answer stops the run. It is never a reason to ask again."""
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > LIMIT:
+        raise ValueError("Expected a regular saved answer")
+    raw = path.read_bytes()
+    try:
+        record = json.loads(raw)
+        intact = (canonical(record) == raw and record["version"] == VERSION
+                  and record["request"] == request and record["answer_sha256"] == digest(record["answer"]))
+    except (ValueError, KeyError, TypeError, RecursionError):
+        intact = False
+    if not intact:
+        raise ValueError("Saved answer has changed")
+    return record
+
+
+class MissingAnswer(ValueError):
+    """A replay has no saved answer to this exact question."""
+
+
+class Replay:
+    """Give back answers that a detached proof saved. Never calls a model, so it costs nothing."""
+    name = "replay"
+    cost_usd = 0
+
+    def __init__(self, directory: Path):
+        self.directory = directory
+
+    def answer(self, request, png, deadline):
+        path = self.directory / f"{digest(request)}.json"
+        if not os.path.lexists(path):
+            raise MissingAnswer(f"No saved {request['role']} answer for request {digest(request)}")
+        record = read_answer(path, request)
+        return record["model"], record["answer"]

@@ -6,7 +6,7 @@ from time import monotonic
 from ..contracts import digest, save
 from ..data.atlas import CATALOG, is_planned
 from ..intake.bridge import resolve
-from ..workflow import repair_labels, stages
+from ..workflow import gate as check_gate, stages
 from . import TEXT, fields
 from .models import ask, remaining
 from . import insets, streams
@@ -35,19 +35,34 @@ nearby label clearly belongs to its own stop. No option moves a feature.
 Choose an available action or stop if the tradeoff would hurt the task."""
 
 
-def _gate(spec, report):
-    checks = report["checks"]
-    verdicts = {c["id"]: c["verdict"] for c in checks if c["severity"] == "blocking"}
-    if len(verdicts) != len(checks) or set(verdicts) != set(spec["acceptance_checks"]):
-        return "blocked"
-    if repair_labels(spec, report, 1):
-        return "repair"
-    if not report["accepted"] and all(
-        v == ("unverified" if k in {"VIS-01", "RUN-01"} else "pass")
-        for k, v in verdicts.items()
-    ):
-        return "review"
-    return "blocked"
+def inspect_sheets(critic, spec, art, log, deadline, scope, *, instructions=CRITIC, before=None):
+    """Ask about each sheet on its own. The critic sees no measurements or earlier reasons."""
+    manifest = json.loads((art / "run.json").read_bytes())
+    findings = []
+    for page in range(1, resolve(spec)["design"]["page_count"] + 1):
+        if before:
+            before()
+        name = f"page-{page:02}.png"
+        png = (art / name).read_bytes()
+        if hashlib.sha256(png).hexdigest() != manifest["sha256"][name]:
+            raise ValueError("Image changed since inspection")
+        inputs = dict(purpose=spec["purpose"], audience=spec["audience"], sheet=page)
+        finding = ask(critic, "critic", instructions, inputs, FINDING, log, deadline, png, scope=scope)
+        findings.append(dict(sheet=page, **finding))
+    return findings
+
+
+def choose_move(producer, spec, findings, current, choices, report, log, deadline, scope, *, streams=None):
+    """Ask for one of the allowed changes, or none."""
+    evidence = dict(purpose=spec["purpose"], audience=spec["audience"], findings=findings,
+                    current=current, available=[*choices, "stop"])
+    if streams is not None:
+        evidence["streams"] = streams
+    else:
+        evidence["measured_failure"] = next(c["observation"] for c in report["checks"] if c["id"] == "LBL-01")
+    schema = fields(action=dict(enum=evidence["available"]), reason=TEXT)
+    return ask(producer, "repair", REPAIR if streams is None else STREAM_REPAIR,
+               evidence, schema, log, deadline, scope=scope)
 
 
 def proof(factory, approval_id, producer, critic, output):
@@ -115,7 +130,7 @@ def proof(factory, approval_id, producer, critic, output):
             if paired:
                 attempt["paired"] = True
         result["attempts"].append(attempt)
-        gate = _gate(spec, report)
+        gate = check_gate(spec, report)
         if gate == "blocked" or (stream_review and gate != "review"):
             result["status"] = "qa_blocked"
             break
@@ -124,17 +139,11 @@ def proof(factory, approval_id, producer, critic, output):
         scope = dict(approval=result["approval_sha256"], attempt=index, sheets={
             k: v for k, v in manifest["sha256"].items() if k.endswith(".png")
         })
-        for page in range(1, proposal["design"]["page_count"] + 1):
-            name = f"page-{page:02}.png"
-            png = (art / name).read_bytes()
-            if hashlib.sha256(png).hexdigest() != manifest["sha256"][name]:
-                raise ValueError("Image changed since inspection")
-            instructions = CRITIC + (insets.REVIEW if details is not None else "")
-            if paired:
-                instructions = insets.PAIR_REVIEW
-            finding = ask(critic, "critic", instructions, dict(task, sheet=page), FINDING, log, deadline, png, scope=scope)
-            attempt["findings"].append(dict(sheet=page, **finding))
-            save(output / "advice.json", log)
+        instructions = CRITIC + (insets.REVIEW if details is not None else "")
+        if paired:
+            instructions = insets.PAIR_REVIEW
+        attempt["findings"] = inspect_sheets(critic, spec, art, log, deadline, scope, instructions=instructions)
+        save(output / "advice.json", log)
         if details is not None:
             result["status"] = "needs_human_review"
             if index >= budget or not insets.options(attempt):
@@ -154,14 +163,8 @@ def proof(factory, approval_id, producer, critic, output):
         if index >= budget:
             result["status"] = "repair_limit"
             break
-        evidence = dict(task, findings=attempt["findings"], current=placement, available=[*choices, "stop"])
-        if stream_review:
-            evidence["streams"] = attempt["streams"]
-        else:
-            evidence["measured_failure"] = next(c["observation"] for c in report["checks"] if c["id"] == "LBL-01")
-        schema = fields(action=dict(enum=evidence["available"]), reason=TEXT)
-        decision = ask(producer, "repair", STREAM_REPAIR if stream_review else REPAIR,
-                       evidence, schema, log, deadline, scope=scope)
+        decision = choose_move(producer, spec, attempt["findings"], placement, choices, report, log, deadline,
+                               scope, streams=attempt.get("streams"))
         attempt["decision"] = decision
         save(output / "advice.json", log)
         placement = decision["action"]

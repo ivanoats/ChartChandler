@@ -7,11 +7,11 @@ from unittest.mock import patch
 
 from chart_chandler.agents import plan
 from chart_chandler.agents.models import Exchange, Ollama, Waiting
-from chart_chandler.agents.proof import _gate, proof
+from chart_chandler.agents.proof import proof
 from chart_chandler.contracts import ROOT, digest, save
 from chart_chandler.intake import propose
 from chart_chandler.intake.bridge import drafts, resolve
-from chart_chandler.workflow import Factory
+from chart_chandler.workflow import Factory, gate
 
 TASK = "Print two sheets of Copper Vale for walkers finding streams. Use large type."
 PLAN = dict(source="copper-vale", audience="Walkers", purpose="Find streams", question="",
@@ -131,10 +131,10 @@ class AgentTests(TestCase):
         paper = drafts(propose(json.loads((ROOT / "examples/intake/workshop.json").read_bytes())))[0]
         checks = [dict(id=k, severity="blocking", verdict="unverified" if k in ("RUN-01", "VIS-01")
                        else "fail" if k == "LBL-01" else "pass") for k in paper["acceptance_checks"]]
-        self.assertEqual(_gate(paper, dict(accepted=False, checks=checks)), "repair")
+        self.assertEqual(gate(paper, dict(accepted=False, checks=checks)), "repair")
         for invalid in [checks[1:], checks + checks[:1],
                         [dict(c, verdict="fail") if c["id"] == "SRC-01" else c for c in checks]]:
-            self.assertEqual(_gate(paper, dict(accepted=False, checks=invalid)), "blocked")
+            self.assertEqual(gate(paper, dict(accepted=False, checks=invalid)), "blocked")
 
     def approved(self, medium):
         factory = Factory(self.base / "test-registry")

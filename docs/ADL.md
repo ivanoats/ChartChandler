@@ -143,3 +143,7 @@ The isolated [S9 contract inventory](../spec/v0.3/versions.json) was frozen in `
 ## Saved AI answers · 2026-12-31
 
 [ADR-041](adr/041-saved-answers.md) saves each answer before an AI proof uses it, so an interrupted run resumes without asking again.
+
+## Agent stages in jobs · 2026-12-31
+
+[ADR-042](adr/042-agent-jobs.md) adds a kind of print job that records an agent's review and its choice of label repair. It replays saved answers, has a zero spending limit and still stops for a person.

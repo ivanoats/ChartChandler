@@ -12,8 +12,8 @@ from .data.atlas import PROFILES as ATLAS_PROFILES, has_atlas_records, is_planne
 from .data.guide import GUIDES
 from .design import plan
 from .design.atlas import layout
-from .runner import PENDING_VERSION, PLANNED_VERSION, Runner, wait_process
-from . import pending as benchmark
+from .runner import AGENT_VERSION, PENDING_VERSION, PLANNED_VERSION, Runner, wait_process
+from . import agent_records, pending as benchmark
 from .store import DraftStore
 
 
@@ -95,6 +95,22 @@ def repair_labels(spec, report, round_number):
     return {"placement": placements[round_number]}
 
 
+def gate(spec, report):
+    """Say what may follow the independent checks: a label repair, a review or nothing."""
+    checks = report["checks"]
+    verdicts = {c["id"]: c["verdict"] for c in checks if c["severity"] == "blocking"}
+    if len(verdicts) != len(checks) or set(verdicts) != set(spec["acceptance_checks"]):
+        return "blocked"
+    if repair_labels(spec, report, 1):
+        return "repair"
+    if not report["accepted"] and all(
+        v == ("unverified" if k in {"VIS-01", "RUN-01"} else "pass")
+        for k, v in verdicts.items()
+    ):
+        return "review"
+    return "blocked"
+
+
 def stages(decision):
     def render(spec, inputs, output, *, repair=None):
         sources = json.loads((inputs["source"] / "sources.json").read_bytes())
@@ -165,8 +181,23 @@ class Factory:
         self.store = DraftStore(runs / "drafts.sqlite3")
         self.authority = Approvals(self.store)
 
+    def approve_agents(self, approval_id, identity, *, critic, repair):
+        """Record a person's permission for two named agents, on top of an approved draft."""
+        record = self.authority.load(approval_id)
+        draft = self.store.get(record.get("draft_id", ""))
+        if not draft or not self.authority.verify(draft["spec"], record):
+            raise ValueError("Approve the draft first")
+        if not agent_records.eligible(draft["spec"]):
+            raise ValueError("Agents only work on synthetic planned print maps without the stream experiments")
+        return self.authority.approve_agents(record, identity, critic=critic, repair=repair)
+
     def enqueue(self, approval_id, *, pending=False):
         record = self.authority.load(approval_id)
+        if "agents" in record:
+            draft = self.store.get(record["approval"]["draft_id"])
+            if pending or not draft or not self.authority.verify_agents(draft["spec"], record):
+                raise ValueError("Approval no longer valid")
+            return self.jobs.enqueue(draft["spec"], record, version=AGENT_VERSION)
         draft = self.store.get(record["draft_id"])
         if not draft or not self.authority.verify(draft["spec"], record):
             raise ValueError("Approval no longer valid")
@@ -182,13 +213,25 @@ class Factory:
             return self.jobs.enqueue(draft["spec"], record, version=PENDING_VERSION)
         return self.jobs.enqueue(draft["spec"], record, version=RENDER_CONTRACT)
 
-    def work(self, job_id):
+    def work(self, job_id, team=None):
+        """Run a job. Only a job approved for agents takes a team, and it cannot run without one."""
         version_id = self.jobs.version(job_id)
         pending = version_id == PENDING_VERSION
         planned = version_id == PLANNED_VERSION
-        if not (pending or planned or version_id == RENDER_CONTRACT):
+        agents = version_id == AGENT_VERSION
+        if agents != (team is not None):
+            raise ValueError("This job needs its saved answers" if agents else "This job does not use agents")
+        if not (pending or planned or agents or version_id == RENDER_CONTRACT):
             raise ValueError("Incompatible worker version. Preserve the job and obtain a fresh approval.")
         decision = {}
+
+        def verify_agents(spec, record):
+            if not self.authority.verify_agents(spec, record) or not agent_records.eligible(spec):
+                return False
+            decision["approval"] = record["approval"]
+            decision["hash"] = digest(record["approval"])
+            decision["grant"] = record
+            return True
 
         def verify(spec, record):
             if not self.authority.verify(spec, record):
@@ -203,6 +246,13 @@ class Factory:
             decision["hash"] = digest(record)
             return True
 
+        if agents:
+            callbacks, inspect = benchmark.adapters(job_id, decision, stages(decision))
+
+            def verify_attempt(spec, inputs, *, history):
+                return inspect(spec, inputs) and agent_records.check(spec, decision["grant"], inputs, history)
+            return self.jobs.run(job_id, callbacks | team.stages(decision, self.jobs.runs / job_id), verify=verify_agents,
+                                 version=version_id, repair=agent_records.repair, verify_evidence=verify_attempt)
         if pending or planned:
             callbacks, verify_evidence = benchmark.adapters(job_id, decision, stages(decision))
             return self.jobs.run(job_id, callbacks, verify=verify, version=version_id,
