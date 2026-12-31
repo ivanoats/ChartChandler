@@ -31,6 +31,8 @@ For a standard synthetic print map, choose **Waterways** and **Print**. Under **
 
 In the JSON requirements, include `"water"` in `needs` and set both `stream_clearance` and `road_clearance` to `true`. Omit the latter to preserve the earlier stream-only placement. These choices require a new proposal and MapSpec. They do not enable any model.
 
+The combined search can set a two-word name on two centered lines at its original size. The two words share a single background. [ADR-050](adr/050-label-association.md) explains the placement and how to identify earlier renders.
+
 A dense sheet may lack room for every name. The independent evaluator checks the printed name backgrounds against both networks and checks each leader against its own stop. If the bounded placement retries cannot clear the conflicts, review the page budget or try a series at a larger scale. The worker keeps the specified type size and stop locations.
 
 ### Compare the two placement options
@@ -41,9 +43,9 @@ After [setup](../README.md#set-up-the-workspace), run the rules-only comparison 
 services/factory/.venv/bin/python scripts/compare_clearance.py
 ```
 
-Open `index.html` in the directory printed first. The script uses the two synthetic waterway requests from the [paired screen](local-agent-trials.md#compare-stream-placement) in a new test registry. Each pair keeps the geography, scale, type and sheet frames fixed. Follow a name to its stop on each page and trace the road and stream past it. The expected end state is `BLOCKED` for human review and repeatability checks. Test records never approve a map.
+Open `index.html` in the directory printed first. The script uses the two synthetic waterway requests from the [paired screen](local-agent-trials.md#compare-stream-placement) in a new test registry. Each pair keeps the geography, scale, type and sheet frames fixed. Choose a stop name to highlight its text and dot on both maps. Choose it again to hide the outlines. Check West Shelf on Alder Fork sheet 1 and Fern Ford on Basalt Brook sheet 2 at full size. Follow each road and stream past the stop. The expected end state is `BLOCKED` for human review and repeatability checks. Test records never approve a map.
 
-The comparison counts text bounds touching centerlines. The combined option also checks the wider painted background against the road casing and stream stroke. Read `measurements.json` for per-sheet counts, total and maximum leader lengths, intersections including those under symbols, and lengths running within 3 pt and 15 degrees of either network. Treat these as review aids. A short line can still point ambiguously.
+The comparison counts text bounds touching centerlines. The combined option also checks the wider painted background against the road casing and stream stroke. Read `measurements.json` for per-sheet counts, total and maximum leader lengths, intersections including those under symbols, and lengths running within 3 pt and 15 degrees of either network. Under `details`, each sheet has `readings` keyed by name. A positive `center_margin_pt` means the center of the label is closer to its own dot than to the nearest alternative. The `margin_pt` value uses the edge of the text box instead. Inspect any negative margin and pairs under `stacked_with`. The field `water_pt` measures the length of a leader over open water. The field `water_backing_pt2` measures area beneath the background. Neither is a count of stream crossings.
 
 Check `stream_clearance_fallback` in the render manifest for each sheet and placement mode. In the combined search, `limited:best` means the search stopped with a complete layout and alternatives left to try. The `limited:retained` and `no-fit:retained` outcomes keep the prior positions for independent checks. See [ADR-049](adr/049-road-clearance.md).
 

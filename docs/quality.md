@@ -17,7 +17,7 @@ A6 must implement measurable tests against artifacts and frozen independent grou
 | RUN-01 | Repeatability | repeat with pinned inputs/config; compare semantic and visual output within documented tolerance; test interrupted resume |
 | DEL-01 | Packaging | required files exist, open and hashes match; QGIS sources resolve from project package |
 
-For [combined print clearance](adr/049-road-clearance.md), PRT-03 and GEO-02 verify the visible road casing, stream strokes, name backgrounds and leader associations. LBL-01 checks for obstructions and conflicting leaders. Only a placement failure with otherwise valid evidence can trigger repair. Count crossings outside stop dots separately from all centerline contacts. Inspect the original print size for parallel leaders that might look like tributaries.
+For [combined print clearance](adr/049-road-clearance.md), PRT-03 and GEO-02 verify the visible road casing, stream strokes, name backgrounds and leader associations. LBL-01 checks for obstructions and conflicting leaders. Only a placement failure with otherwise valid evidence can trigger repair. Count crossings outside stop dots separately from all centerline contacts. Inspect the original print size for parallel leaders that might look like tributaries. For [two-line lettering](adr/050-label-association.md), follow each name back to one symbol. Compare the nearest dot to both the text center and its edge. Check for two different names that could read as a single block. Inspect open-water shading separately from stream strokes.
 
 ## Design rubric
 Use the [cartographic design guide](cartography.md) to translate each dimension into an observation about the rendered map.
