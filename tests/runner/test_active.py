@@ -5,7 +5,6 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from unittest.mock import Mock
 
@@ -70,8 +69,7 @@ def crash(root, job, stage, side):
         callbacks[stage] = partial
     else:
         Path.rename = interrupt
-    Runner(root, lease_seconds=0.3).run(job, callbacks, verify=approved,
-                                       version=VERSION, verify_evidence=check)
+    Runner(root).run(job, callbacks, verify=approved, version=VERSION, verify_evidence=check)
 
 
 class ActiveTests(unittest.TestCase):
@@ -94,7 +92,13 @@ class ActiveTests(unittest.TestCase):
                                 timeout=15, capture_output=True, text=True)
         self.assertEqual(result.returncode, 42, result.stderr)
         self.assertEqual(self.runner.status(job)["state"], STEPS[stage])
-        time.sleep(0.35)
+        # Verify the dead child's claim still fences competitors before
+        # simulating expiry, as in the S14 process-death tests.
+        with self.assertRaises(Busy):
+            self.execute(job)
+        with self.runner._transaction() as db:
+            expired = db.execute("UPDATE jobs SET expires=0 WHERE id=? AND lease IS NOT NULL", (job,))
+            self.assertEqual(expired.rowcount, 1)
         return job
 
     def assert_pending(self, job, result, *, retried=None):

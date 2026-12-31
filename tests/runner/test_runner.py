@@ -49,7 +49,7 @@ def crash_worker(root, job, moment):
         return original(source, target)
 
     Path.rename = crash_at_rename
-    Runner(root, lease_seconds=0.3).run(job, stages(render=render), verify=verify)
+    Runner(root).run(job, stages(render=render), verify=verify)
 
 
 class RunnerTests(unittest.TestCase):
@@ -223,11 +223,20 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(result["outputs"], {})
 
     def test_heartbeat_keeps_claim(self):
-        self.worker = Runner(self.root, lease_seconds=0.3)
+        self.worker = Runner(self.root, lease_seconds=3)
         job = self.enqueue()
 
         def slow(*args):
-            time.sleep(0.5)
+            with self.worker._read() as db:
+                original = self.worker._row(db, job)
+            # Cross a full lease in real time, allowing the heartbeat to run
+            # even when several CPU-intensive suites share a CI machine.
+            time.sleep(self.worker.lease + 0.5)
+            with self.worker._read() as db:
+                renewed = self.worker._row(db, job)
+            self.assertEqual(renewed["lease"], original["lease"])
+            self.assertGreater(renewed["expires"], original["expires"])
+            self.assertGreater(renewed["expires"], time.time())
             with self.assertRaises(Busy):
                 Runner(self.root).run(job, stages(), verify=verify)
             stage(*args)
@@ -239,7 +248,13 @@ class RunnerTests(unittest.TestCase):
         result = subprocess.run([sys.executable, __file__, str(self.root), job, moment], env=env, timeout=10)
         self.assertEqual(result.returncode, 42)
         self.assertEqual(self.worker.status(job)["state"], "RENDERING")
-        time.sleep(0.35)
+        # Verify the dead child's claim still fences competitors before
+        # simulating expiry, as in the S14 process-death tests.
+        with self.assertRaises(Busy):
+            self.run_job(job)
+        with self.worker._transaction() as db:
+            expired = db.execute("UPDATE jobs SET expires=0 WHERE id=? AND lease IS NOT NULL", (job,))
+            self.assertEqual(expired.rowcount, 1)
         return job
 
     def test_exit_after_rename(self):
