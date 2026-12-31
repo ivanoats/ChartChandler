@@ -16,6 +16,8 @@ def _identity(model):
     if (not all(isinstance(v, str) and v.isprintable() and v.strip() == v and 1 <= len(v) <= 120
                 for v in identity.values()) or not re.fullmatch("[a-f0-9]{64}", identity["revision"])):
         raise ValueError("Expected a named provider and model with a pinned revision")
+    if grounding := getattr(model, "grounding", None):
+        identity["grounding"] = grounding
     return identity
 
 
@@ -25,9 +27,11 @@ class _Pinned:
         self.model = model
         self.identity = _identity(model)
         self.name = self.identity["name"]
+        self.set_sheet = getattr(model, "set_sheet", None) if self.identity.get("grounding") else None
 
     def resume(self, identity):
         if (not isinstance(identity, dict) or any(identity.get(k) != v for k, v in self.identity.items())
+                or identity.get("grounding") != self.identity.get("grounding")
                 or _identity(self.model) != self.identity):
             raise ValueError("Capture model identity changed")
 

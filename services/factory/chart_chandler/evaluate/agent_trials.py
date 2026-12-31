@@ -144,7 +144,35 @@ def _label_verdict(qa):
     return placement
 
 
-def inspect_job(runs, job, expected, *, critic):
+def _grounded(record, critique, choice, controls, grounding):
+    """Verify the extra model identity and the exact answer behind each manifested turn."""
+    require(isinstance(critique, list) and isinstance(choice, list)
+            and len(critique) == len(record["findings"]) and len(choice) == int(record["decision"] is not None),
+            "Missing or extra grounded advice")
+    for entry, turn in zip(critique + choice, record["turns"], strict=True):
+        request, identity = entry["request"], entry["model"]
+        require(identity.get("grounding") == grounding
+                and all(identity[k] == v for k, v in turn["model"].items())
+                and digest(request) == entry["request_sha256"] == turn["request_sha256"]
+                and digest(entry["answer"]) == entry["answer_sha256"] == turn["answer_sha256"]
+                and request["role"] == turn["role"] and request["image_sha256"] == turn["image_sha256"]
+                and request["input"].get("sheet") == turn["sheet"], "Unbound grounded turn")
+    for entry, finding, control in zip(critique, record["findings"], controls if critique else [], strict=True):
+        require(entry["request"]["role"] == "critic"
+                and dict(sheet=entry["request"]["input"]["sheet"], **entry["answer"]) == finding,
+                "Grounded finding changed")
+        key = finding["feature"]
+        if key not in (None, "title", "legend", "route", "sheet"):
+            require(key in control["stops"], "Off-sheet feature")
+            name = control["stops"][key][0].casefold()
+            require(any(name in finding[k].casefold() for k in ("location", "observation")),
+                    "Grounded finding does not name the stop")
+    if choice:
+        require(choice[0]["request"]["role"] == "repair" and choice[0]["answer"] == record["decision"],
+                "Grounded repair changed")
+
+
+def inspect_job(runs, job, expected, *, critic, grounding=None):
     """Read only committed attempts. Recheck the bound PDF and its raster before counting any fixes."""
     require(isinstance(job, str) and re.fullmatch("[0-9a-f]{32}", job), "Expected a local job ID")
     base = runs / job
@@ -198,6 +226,9 @@ def inspect_job(runs, job, expected, *, critic):
                     and record["attempt"] == index and record["run_sha256"] == digest(run)
                     and record["qa_sha256"] == digest(qa) and record["cost_usd"] == 0, "Unbound critic result")
             require(record["approval_sha256"] == row[3], "Wrong agent approval")
+            if grounding is not None:
+                _grounded(record, atlas.read(stage("critique" + suffix), "advice.json"),
+                          atlas.read(stage("choice" + suffix), "advice.json"), controls, grounding)
             for turn in record["turns"]:
                 role, model = turn["role"], turn["model"]
                 require(model["name"] == grant["agents"][role]["model"] and model == models.setdefault(role, model),

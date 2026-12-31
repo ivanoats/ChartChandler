@@ -11,7 +11,7 @@ from uuid import uuid4
 
 from ..contracts import ROOT, canonical, digest
 from ..data.atlas import read
-from ..evaluate import agent_screen, agent_trials
+from ..evaluate import agent_screen
 from ..intake import propose
 from ..intake.bridge import drafts
 from ..runner import Busy, _sync_dir
@@ -39,19 +39,22 @@ def _read(path):
     return json.loads(path.read_bytes())
 
 
-def _proposal(name, repeats):
+def _proposal(name, repeats, *, fresh=False):
     model = dict(provider="ollama", name=name, revision=revision(name)[0])
-    oracle, pin = agent_trials.protocol()
-    agent_screen.plan(model, repeats)
+    oracle, pin = agent_screen.protocol(fresh=fresh)
+    agent_screen.plan(model, repeats, fresh=fresh)
     specs = {case: drafts(propose(req), version="0.2")[0] for case, req in oracle["maps"].items()}
-    return dict(version="local-screen-1", protocol_sha256=pin, specs={k: digest(v) for k, v in specs.items()},
+    terms = dict(version="local-screen-1", protocol_sha256=pin, specs={k: digest(v) for k, v in specs.items()},
                 model=model, roles=["critic", "repair"], max_cost_usd_per_job=0, repeats=repeats,
                 max_calls_per_job=8, repairs=["alternates", "leaders"], max_repairs=2,
-                controls="matched rules", synthetic_only=True, publication=False), specs
+                controls="matched rules", synthetic_only=True, publication=False)
+    if fresh:
+        terms.update(version="local-screen-2", grounding=oracle["grounding"])
+    return terms, specs
 
 
-def prepare(root, name, repeats):
-    proposal, specs = _proposal(name, repeats)
+def prepare(root, name, repeats, *, fresh=False):
+    proposal, specs = _proposal(name, repeats, fresh=fresh)
     root.mkdir(mode=0o700)
     for case, spec in specs.items():
         _write(root / (case + ".mapspec.json"), spec)
@@ -63,7 +66,8 @@ def _confirm(root, expected, reviewer):
     proposal = _read(root / "proposal.json")
     if not reviewer.strip() or digest(proposal) != expected:
         raise ValueError("Review the proposal and confirm its exact digest")
-    rebuilt, specs = _proposal(proposal["model"]["name"], proposal["repeats"])
+    rebuilt, specs = _proposal(proposal["model"]["name"], proposal["repeats"],
+                               fresh=proposal["version"] == "local-screen-2")
     if canonical(rebuilt) != canonical(proposal) or any(
             digest(_read(root / (case + ".mapspec.json"))) != digest(spec) for case, spec in specs.items()):
         raise ValueError("Trial inputs or installed model changed")
@@ -194,7 +198,10 @@ def _execute(root, factory, slot, proposal, reviewer, activity):
             names = {f["id"]: f["properties"]["name"] for f in json.loads(read(slug, ROOT))["features"]
                      if f["properties"]["kind"] == "stop"}
             calls = root / ("calls-" + job)
-            adapter = LocalVision(model, names, calls, proposal["max_calls_per_job"], check)
+            adapter = LocalVision(model, names, calls, proposal["max_calls_per_job"], check,
+                                  grounded=proposal["version"] == "local-screen-2")
+            if getattr(adapter, "grounding", None) != proposal.get("grounding"):
+                raise ValueError("Trial critic differs from the approved proposal")
             capture(factory, grant["id"], answers, adapter)
             note("captured")
         if local:
@@ -228,7 +235,8 @@ def run(root, expected, reviewer, *, confirm=False, limit=None):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         proposal, specs = _confirm(root, expected, reviewer)
         path = root / "schedule.json"
-        schedule = agent_screen.plan(proposal["model"], proposal["repeats"])
+        schedule = agent_screen.plan(proposal["model"], proposal["repeats"],
+                                     fresh=proposal["version"] == "local-screen-2")
         if path.exists():
             stored = _read(path)
             if canonical(dict(stored, slots=[dict(s, job=None) for s in stored["slots"]])) != canonical(schedule):
@@ -269,6 +277,7 @@ def main(argv=None):
     draft = commands.add_parser("propose", allow_abbrev=False)
     draft.add_argument("directory", type=Path)
     draft.add_argument("--model", required=True)
+    draft.add_argument("--streams", action="store_true", help="Use fresh stream tasks and printed-name identification")
     draft.add_argument("--repeats", type=int, choices=(1, 2, 3), default=1)
     execute = commands.add_parser("run", allow_abbrev=False)
     execute.add_argument("directory", type=Path)
@@ -279,7 +288,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.action == "propose":
-            print(json.dumps(prepare(args.directory, args.model, args.repeats), indent=2))
+            print(json.dumps(prepare(args.directory, args.model, args.repeats, fresh=args.streams), indent=2))
             return 0
         activity = run(args.directory, args.sha256, args.reviewer, confirm=args.confirm_local_trials, limit=args.limit)
         return int(any(row["status"] != "finished" for row in activity.values()))

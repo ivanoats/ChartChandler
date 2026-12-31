@@ -45,3 +45,20 @@ python -m chart_chandler.evaluate.agent_screen --runs ledger \
 Only pairs with two selected candidates from the same input contribute to the comparison. An abstention still counts even on a discarded attempt. A negative `delta_unresolved_faults` means fewer measured problems in the selected local candidate. Check the selected PDF hashes to distinguish changed maps from different commentary on identical maps. The automatic checks count overlapping names. An additional probe flags a stream centerline hidden by a label for more than one type size. It is a proxy for lost detail. A matching sheet and feature alone earns a localization hit. No score establishes the quality of the prose, reader success or readiness for public use.
 
 The printed time includes capture, independent checks and fresh replay for the local arm. Repeats of the same two tasks are not independent geographies. Keep the ledger, answers, images and judgments private. See [ADR-047](adr/047-local-agent-trials.md) for the consent, transport and recovery boundaries.
+
+## Compare stream placement
+
+Use a new directory for each installed model. This proposal reads only local files.
+
+```sh
+python -m chart_chandler.agents.local_trials propose runs/stream-screen \
+  --streams --model MODEL:TAG --repeats 1
+```
+
+Review the four MapSpecs. Alder Fork uses two color sheets at 1:20,000 with 11 pt labels. Basalt Brook uses two monochrome sheets at 1:30,000 with 14 pt labels. The reference draft uses ordinary placement. The other draft requests stream clearance, which permits short leaders on the first pass. Both versions preserve the features and type sizes.
+
+Each repeat schedules four local jobs and four rules controls. The model can review or repair each of the four drafts. Each local job permits eight calls and two repairs at $0 USD in provider fees. Obtain explicit approval for the entire proposal and use the same run and report commands above with the new directory, digest and reviewer. Never reuse a prior decision for a different proposal.
+
+The [new protocol](../fixtures/oracles/agent-streams.json) asks the critic to choose from printed names on the current sheet, with text centers derived from the PDF. The positions locate names, without revealing geometric measurements. A cited name inconsistent with the selected target counts as an abstention. Compare only successfully measured jobs. Inspect where the model missed a target, chose another feature or raised a concern on a sheet without a measured target. Each sheet allows one finding.
+
+Read `placement_pairs` for changes from reference to stream-aware placement within each method. Negative values mean fewer measured problems. Read `pairs` for the local model’s effect within one draft. A selection on only one side leaves the comparison incomplete. See [ADR-048](adr/048-stream-clearance.md) for limits.

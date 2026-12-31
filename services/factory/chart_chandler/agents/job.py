@@ -12,7 +12,7 @@ from .models import ask, remaining
 from .proof import choose_move, inspect_sheets
 
 
-def _visual_stage(model, grant, spec, inputs, history, deadline, *, critique=None, before=checkpoint):
+def _visual_stage(model, grant, spec, inputs, history, deadline, *, critique=None, before=checkpoint, set_sheet=None):
     log = []
     run = read(inputs["render"], "run")
     scope = visual_scope(grant, history, run)
@@ -21,6 +21,8 @@ def _visual_stage(model, grant, spec, inputs, history, deadline, *, critique=Non
         for question in inspections(spec, report):
             before()
             sheet = question[2]["sheet"]
+            if set_sheet is not None:
+                set_sheet(sheet, inputs["render"] / "atlas.pdf")
             image = (inputs["render"] / f"page-{sheet:02}.png").read_bytes()
             ask(model, *question, log, deadline, image, scope=scope)
     else:
@@ -151,7 +153,8 @@ def _collect(factory, grant, output, model, *, resume):
             callbacks["render"](spec, inputs, inputs["render"], repair=history[-1] if history else None)
             report = callbacks["evaluate"](spec, inputs, inputs["evaluate"])
             save(inputs["evaluate"] / "evaluation.json", report)
-            seen = _visual_stage(saved, grant, spec, inputs, history, deadline, before=check)
+            seen = _visual_stage(saved, grant, spec, inputs, history, deadline, before=check,
+                                 set_sheet=getattr(model, "set_sheet", None))
             log = _visual_stage(saved, grant, spec, inputs, history, deadline, critique=seen, before=check)
             count += len(seen) + len(log)
             record = manifest(spec, grant, inputs, history, seen, log)

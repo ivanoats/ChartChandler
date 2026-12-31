@@ -298,3 +298,9 @@ The [A6 screen](../fixtures/oracles/agent-trials.md) froze five brief cases and 
 Based on the merge of [PR #36](https://github.com/ivanoats/ChartChandler/pull/36) at `5501980`. [ADR-047](adr/047-local-agent-trials.md) separates local capture permission from the existing replay-only visual grant. The independent [paired screen](local-agent-trials.md) rechecks both selected maps, covers all scheduled slots and keeps failed captures, invalid evidence and abstentions visible.
 
 The public checks use offline doubles. The local report links the selected print artifacts to the paired measurements. Keep operator decisions, local timing and all model outputs outside version control.
+
+## 2026-12-31 · Stream clearance and printed names
+
+After [PR #37](https://github.com/ivanoats/ChartChandler/pull/37), added two invented route sources and a [paired stream comparison](local-agent-trials.md#compare-stream-placement). The optional placement search protects the label backing and keeps safe names in place where possible. A separate local critic transport matches visible names and checks sheet references. [ADR-048](adr/048-stream-clearance.md) describes the intake extension and preserved defaults.
+
+Offline tests exercise target confusion, missing labels, stale images, placement fallback and a partially completed schedule. Independent checks distinguish stream changes within each method from the difference between local and rules jobs. These checks do not establish human preference. Operator decisions, model responses and trial measurements stay local.

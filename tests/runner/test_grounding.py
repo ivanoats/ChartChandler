@@ -1,0 +1,125 @@
+"""The critic sees only the current sheet's printed names and type coordinates."""
+from copy import deepcopy
+from io import BytesIO
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+
+from PIL import Image
+from reportlab.pdfgen.canvas import Canvas
+
+from chart_chandler.agents import local_vision as vision
+from chart_chandler.contracts import canonical, digest, digest_bytes, validator
+
+
+MODEL = dict(provider="ollama", name="fixture:4b", revision="a"*64)
+NAMES = {"stop-1": "Fox Spring", "stop-2": "East Bend", "stop-3": "Twin Peak", "stop-4": "Dry Gulch",
+         "stop-5": "Bend", "stop-6": "Old Mill"}
+ISSUE = dict(finding="serious:stop:Fox Spring", location="Fox Spring",
+             dimension="legibility_and_label_placement", observation="Type covers stream",
+             remedy="Move the type", uncertainty="Fine lines")
+
+
+class Grounding(TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch("chart_chandler.agents.models._local", side_effect=AssertionError("Network call")))
+        self.enterContext(patch.object(vision, "revision", return_value=(MODEL["revision"], MODEL["revision"])))
+        self.runtime = self.enterContext(patch.object(vision.Ollama, "answer", return_value=(MODEL, ISSUE)))
+        self.pdf = self.root / "atlas.pdf"
+        canvas = Canvas(str(self.pdf), pagesize=(400, 200))
+        for name, x, y in [("Fox Spring", 100, 150), ("East Bend", 300, 140),
+                           ("Twin Peak", 90, 80), ("Twin Peak", 310, 80), ("Old Mill", 200, 30)]:
+            canvas.drawCentredString(x, y, name)
+        canvas.showPage()
+        canvas.drawString(90, 75, "Dry Gulch")
+        canvas.save()
+        img = BytesIO()
+        Image.new("RGB", (800, 400)).save(img, "PNG")
+        self.png = img.getvalue()
+        hashes = {"atlas.pdf": digest_bytes(self.pdf.read_bytes()), "page-01.png": digest_bytes(self.png),
+                  "page-02.png": digest_bytes(b"other image")}
+        (self.root / "run.json").write_bytes(canonical(dict(sha256=hashes)))
+        schema = deepcopy(validator("agents/run-manifest-v2").schema["properties"]["findings"]["items"])
+        schema["properties"].pop("sheet")
+        schema["required"].remove("sheet")
+        stops = ["stop-1", "stop-2", "stop-3", "stop-4"]
+        schema["properties"]["feature"] = dict(enum=[None, "sheet", "route", "legend", "title", *stops])
+        self.request = dict(role="critic", input=dict(sheet=1, stops=stops), instructions="Inspect the sheet",
+                            schema=schema, image_sha256=hashes["page-01.png"])
+        self.adapter = vision.LocalVision(MODEL, NAMES, self.root / "calls", 2, lambda: None, grounded=True)
+        self.adapter.set_sheet(1, self.pdf)
+
+    def test_positions_and_exact_target_survive_receipt_recovery(self):
+        original = deepcopy(self.request)
+        identity, answer = self.adapter.answer(self.request, self.png, 123)
+        wire = self.runtime.call_args.args[0]
+        self.assertEqual(self.request, original)
+        self.assertEqual(identity["grounding"], "printed-names-1")
+        self.assertEqual(answer["feature"], "stop-1")
+        self.assertEqual(answer["severity"], "serious")
+        centers = wire["input"]["label_centers_percent"]
+        # Twin Peak is repeated, Dry Gulch is off-sheet and Old Mill isn't granted.
+        self.assertEqual(set(centers), {"Fox Spring", "East Bend"})
+        self.assertAlmostEqual(centers["Fox Spring"][0], 25)
+        self.assertAlmostEqual(centers["Fox Spring"][1], 25, delta=3)
+        self.assertAlmostEqual(centers["East Bend"][0], 75)
+        for excluded in [*NAMES, "Twin Peak", "Old Mill", "Dry Gulch"]:
+            self.assertNotIn(excluded, json.dumps(wire))
+        receipt = json.loads((self.adapter.folder / (digest(self.request) + ".call")).read_bytes())
+        self.assertEqual(receipt["pdf_sha256"], digest_bytes(self.pdf.read_bytes()))
+        self.assertEqual(receipt["wire"], wire)
+        self.assertEqual(identity["transport_sha256"], digest(receipt))
+        self.assertEqual(self.adapter.answer(self.request, self.png, 234), (identity, answer))
+        self.runtime.assert_called_once()
+
+    def test_conflicting_missing_and_off_sheet_mentions_abstain_without_retargeting(self):
+        wire = vision._wire(self.request, NAMES, positions={"Fox Spring": [24, 22], "East Bend": [75, 30]})
+        for changed in (dict(finding="minor:route"), dict(location="East Bend"), dict(location="upper right"),
+                        dict(observation="Also Dry Gulch"), dict(remedy="Move East Bend instead"),
+                        dict(uncertainty="Maybe East Bend"), dict(location="Fox Spring, sheet 02")):
+            with self.subTest(changed=changed):
+                answer = vision._decode(self.request, wire, ISSUE | changed, names=NAMES)
+                self.assertEqual((answer["verdict"], answer["severity"], answer["feature"]), ("abstain", "none", None))
+        for target in ("title", "legend", "sheet", "route"):
+            generic = dict(ISSUE, finding=f"minor:{target}", location="upper edge")
+            self.assertEqual(vision._decode(self.request, wire, generic, names=NAMES)["feature"], target)
+        # 'Bend' is a separate stop elsewhere in the atlas.
+        east = dict(ISSUE, finding="serious:stop:East Bend", location="east bend, west of the trail")
+        self.assertEqual(vision._decode(self.request, wire, east, names=NAMES)["feature"], "stop-2")
+        with self.assertRaisesRegex(ValueError, "Invalid local structured"):
+            vision._decode(self.request, wire, dict(ISSUE, finding="minor:stop:Dry Gulch"), names=NAMES)
+
+    def test_duplicate_catalog_names_are_unselectable(self):
+        names = NAMES | {"stop-2": "Fox Spring"}
+        wire = vision._wire(self.request, names, positions={"Fox Spring": [25, 24]})
+        self.assertNotIn("Fox Spring", json.dumps(wire))
+        self.assertEqual(vision._decode(self.request, wire, dict(ISSUE, finding="abstain"), names=names)["verdict"],
+                         "abstain")
+
+    def test_sheet_pdf_and_image_binding_precedes_dispatch(self):
+        self.adapter.set_sheet(2, self.pdf)
+        with self.assertRaisesRegex(ValueError, "grounded sheet"):
+            self.adapter.answer(self.request, self.png, 123)
+        with self.assertRaisesRegex(ValueError, "grounded sheet"):
+            self.adapter.answer(dict(self.request, input=dict(self.request["input"], sheet=2)), self.png, 123)
+        self.pdf.write_bytes(self.pdf.read_bytes() + b"changed")
+        with self.assertRaisesRegex(ValueError, "PDF changed"):
+            self.adapter.set_sheet(1, self.pdf)
+        with self.assertRaisesRegex(ValueError, "grounded sheet"):
+            self.adapter.answer(self.request, self.png, 123)
+        self.runtime.assert_not_called()
+        self.assertFalse(list(self.adapter.folder.iterdir()))
+
+    def test_grounded_repair_identity_and_legacy_isolation(self):
+        self.runtime.return_value = MODEL, dict(action="stop")
+        request = dict(role="repair", image_sha256=None, input={}, instructions="Choose",
+                       schema=dict(properties=dict(action=dict(enum=["stop"]))))
+        identity, _ = self.adapter.answer(request, None, 123)
+        self.assertEqual(identity["grounding"], "printed-names-1")
+        old = vision.LocalVision(MODEL, NAMES, self.adapter.folder, 2, lambda: None)
+        with self.assertRaisesRegex(ValueError, "reservation"):
+            old.answer(request, None, 123)
+        self.runtime.assert_called_once()
