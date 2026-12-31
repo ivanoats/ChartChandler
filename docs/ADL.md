@@ -158,4 +158,4 @@ The isolated [S9 contract inventory](../spec/v0.3/versions.json) was frozen in `
 
 ## Authorized model access · 2026-12-31
 
-[ADR-045](adr/045-paid-model-access.md) permits paid model subscriptions, optional local inference and comparisons between hosted models on synthetic inputs. The model and budget still need approval before each real run. This changes the paid-model default in [ADR-006](adr/006-local-security.md) and preserves the zero spending limit in [ADR-042](adr/042-agent-jobs.md).
+[ADR-045](adr/045-paid-model-access.md) permits paid model subscriptions, optional local inference and comparisons between hosted models on synthetic inputs. The software user approves the proposed model and budget before each real run. This changes the paid-model default in [ADR-006](adr/006-local-security.md) and preserves the zero spending limit in [ADR-042](adr/042-agent-jobs.md).

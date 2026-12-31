@@ -14,7 +14,8 @@ The owner authorizes paid model access on 2026-12-31 as a product requirement, w
 
 - At least one paid subscription to a frontier model may be used. More than one may be used when a run compares hosted models, including putting Claude against Codex.
 - A local harness such as Ollama may be used instead of or beside a hosted model.
-- Every real call needs an approved model and an approved budget first. Which model phase 7 uses, local or hosted, and any spending limit stay open owner decisions. This record authorizes the capability, not a vendor or an amount.
+- ChartChandler proposes the model and budget for the run. The software user must explicitly approve both before the first real call, including local inference. A changed model or higher spending cap needs fresh approval. A configured provider, suggested value or agent decision never grants permission.
+- Show the unit and scope alongside the proposed cap. Offer Fibonacci presets such as 3, 5, 8, 13, 21, 34, 55, 89 and 144. Keep zero available for replay. The suggestions confer no spending authority and leave existing zero-cost workers unchanged.
 - CI and automated tests use saved answers and make no model calls.
 - Models may only process synthetic inputs. The [San Juan proof](044-san-juan-proof.md) remains isolated from model use. No client data, no online data sources, and never send data off-device automatically.
 
@@ -28,5 +29,5 @@ The owner authorizes paid model access on 2026-12-31 as a product requirement, w
 ## Consequences
 
 - Model identity and cost already have records. [ADR-036](036-advisory-provenance.md) binds advice to a frozen run, and [ADR-042](042-agent-jobs.md) records each turn with its model and cost. Authorized runs use those records rather than a new ledger.
-- The phase 7 entry condition stands unchanged: an approved model and budget before the first real call. This record names the capability that condition guards, not the values it needs.
-- [ADR-003](003-orchestration.md) still says "No paid or hosted service". Read as written, that is about the orchestration engine rather than model access. A broader reading would need its own record.
+- The user chooses the model and amount for a specific run. No provider or spending amount is approved by this record.
+- ADR-045 does not amend [ADR-003](003-orchestration.md). The orchestration engine stays local and unpaid.

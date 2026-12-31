@@ -17,7 +17,7 @@ Use the same fictional trail and reader task throughout. Can walk leaders find e
 
 This experiment is the first working version of [Phase 7](#phase-7--put-agents-to-work-in-the-factory), which stays the plan for normal jobs. A leads to its brief and design agents, B to its review agent, C to its repair agent, and D is step 7.1.
 
-A–C start with opt-in, detached print proofs using a local vision model or an operator-mediated exchange. A shared model with fresh conversations isolates context but can share blind spots. The Copper Vale benchmark pairs Codex and Claude Code through an explicit subscription option. Never send data off-device automatically. Paid model access is authorized as a product requirement in [ADR-045](adr/045-paid-model-access.md), subject to an approved model and budget and never invoked from CI. Keep real datasets and publication out of this milestone. Approval for a changed brief, source, scale, style or feature set requires a new draft.
+A–C start with opt-in, detached print proofs using a local vision model or an operator-mediated exchange. A shared model with fresh conversations isolates context but can share blind spots. The Copper Vale benchmark pairs Codex and Claude Code through an explicit subscription option. Never send data off-device automatically. Paid model access is authorized as a product requirement in [ADR-045](adr/045-paid-model-access.md), subject to the software user’s explicit approval of the proposed model and budget for each run. CI uses replay only. Keep real datasets and publication out of this milestone. Approval for a changed brief, source, scale, style or feature set requires a new draft.
 
 The [first local trial](ai-cartographer.md#first-synthetic-trial) exercised A–C on one synthetic brief. In the [stream visibility trial](ai-cartographer.md#stream-visibility-trial), Codex responded to Claude Code and cleared four labels from streams. The [enlarged crossing trial](ai-cartographer.md#enlarged-crossing-trial) added scale and framing choices. Claude could trace the Pine Flats bend, but flagged another crossing outside the measured candidates. The [paired trial](ai-cartographer.md#paired-crossing-trial) detected the crowded approach east of Gull Point and added a second detail beside Pine Flats. Next, compare location symbols with exact extent boxes at print size, check how walk leaders trace cropped approaches and test critic abstention on unreadable sheets.
 
@@ -39,7 +39,7 @@ Keep safety and recovery fixes moving alongside A–C. Finish worker reliability
 | 6 · First real map | One licensed, pinned dataset through both media | 5, owner review and explicit dataset approval |
 | 7 · Agents | Agents that draft the brief, design the map, review it and repair it, while code draws the geography and a person decides | E4 for the record, E1 and E3 for measurement, and approval of a model and budget before any real call |
 
-Use feature branches from current main, separate commits and pull requests for review. Keep proof files, private rosters and local records out of Git. No deployments, recruitment, human responses or publication of evidence. Paid model calls need an approved model and budget, and never run in CI. Never rewrite historical evidence. Record each changed result with its baseline, reason, tests and limitations. Run the factory suite, type checks, builds and relevant acceptance tests under [CONTRIBUTING](../CONTRIBUTING.md). Treat unavailable coverage explicitly.
+Use feature branches from current main, separate commits and pull requests for review. Keep proof files, private rosters and local records out of Git. No deployments, recruitment, human responses or publication of evidence. Before any real call the software user approves the proposed model and run budget. Offer clearly labeled Fibonacci presets from 3 through 144. CI and automated tests use replay only. Never rewrite historical evidence. Record each changed result with its baseline, reason, tests and limitations. Run the factory suite, type checks, builds and relevant acceptance tests under [CONTRIBUTING](../CONTRIBUTING.md). Treat unavailable coverage explicitly.
 
 ## Phase 1 · Worker reliability
 
@@ -101,7 +101,7 @@ Show per-brief pairwise summaries, the count of candidates with a close neighbor
 
 The [frozen run schema](../spec/v0.3/run-manifest.schema.json) requires a null model. Propose a separate ADR and versioned successor retaining the frozen validator for old evidence. A deterministic record keeps null. Require model identity, immutable revision, prompt or configuration digest and explicit advisory-only status when populated. Document the digest domain, reject incomplete or malformed advice and prevent it from becoming a QA authority. Phase 7 later extends this record to design and repair decisions. Exercise valid, malformed and null examples and replay old fixtures before adoption. No model calls or model conditions are authorized.
 
-The owner approved [ADR-036](adr/036-advisory-provenance.md) on 2026-12-31. The [v0.4 example](../tests/fixtures/provenance/valid.json) shows how to bind advice to frozen evidence. Model access is recorded in [ADR-045](adr/045-paid-model-access.md). The model and its spending limit stay open.
+The owner approved [ADR-036](adr/036-advisory-provenance.md) on 2026-12-31. The [v0.4 example](../tests/fixtures/provenance/valid.json) shows how to bind advice to frozen evidence. Model access is recorded in [ADR-045](adr/045-paid-model-access.md). The software user decides the model and spending limit for each run.
 
 A–C keep separate, advisory-only records for model identity, request and response, candidate and evidence. External handoffs carry unverified attribution. Reject malformed replies before acting. For D, review a successor schema, preserve old validators and replay historical fixtures before enabling model-assisted jobs in the ledger.
 
@@ -295,7 +295,7 @@ The local AI experiment can proceed independently. The [launch checklist](launch
 - [ ] Decide whether to expand the bundled typeface set for optional study editions. The standard atlas already uses Liberation.
 - [ ] Say whether selected proof files may be published. Phase 3 will summarize them in the docs unless you approve publishing.
 - Preserve the four synthetic job versions alongside the isolated public proof. Revisit retirement when a workflow has a replacement.
-- [ ] Choose a local or hosted model for Phase 7, and a spending limit if hosted. A hosted model receives the request text and map images. The first step of Phase 7 does not need this.
+- [ ] Review the proposed model and budget as the software user before any real Phase 7 run. A hosted model receives the request text and map images. The first step of Phase 7 does not need this.
 
 ## What was checked
 
