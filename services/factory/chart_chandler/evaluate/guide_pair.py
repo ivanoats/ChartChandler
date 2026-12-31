@@ -22,7 +22,7 @@ class _Ledger(Runner):
         self.runs, self.db = directory, db
 
     @contextmanager
-    def _transaction(self):
+    def _read(self):
         yield self.db
 
 
