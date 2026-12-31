@@ -2,6 +2,14 @@
 
 > Names that start with `runs/` refer to proofs on the maintainer's Mac. They are not in this repository. Commit ids refer to private history from before the public release.
 
+2026-12-31 · [San Juan Islands](salish-sources.md) · local proof
+
+The owner approved the pinned Census subset and terms. A6 froze 29 crossing edges, four terminal positions and 770 land and water samples from the original archives before rendering. A second import matched both files byte for byte. The first independent design critique found cramped shoreline labels, ambiguous island names and small phone text. The revision moves Orcas and Shaw inland, spells out island names, enlarges terminal text on small screens and zooms to selected landings.
+
+Two jobs per medium produced identical renders. Independent tests rejected changed source coordinates, label swaps, hidden credit, altered pixels and displaced crossings. Killing the process immediately before and after the render rename in both media preserved the clean output and evaluation on recovery. The individual reports leave RUN-01 and VIS-01 open.
+
+The owner requested a revision after reviewing both media. The Census spur alone gives the wrong impression for the direct trip from Orcas to Friday Harbor. The revised edition shows a westward schematic arrow and preserves the southeast branch. The first receipt stays with the original files. It has no authority over the revision. The owner then reviewed and approved both revised local proofs. The decision is bound to the exact review digest and kept outside Git. The geographic check now rejects a reversed, invisible, detached or overland arrow and a missing schematic legend.
+
 2026-12-30 Pacific time · macOS 27.3 arm64 · synthetic work only
 
 **Visual diversity measured within each brief.** The [operator supplement](s13-pilot.md#compare-design-diversity) compared 48 final maps across 12 tasks in a fresh synthetic rehearsal. The four practice maps were excluded. Each task had four distinct ordered sheet sets and four effective designs under [ADR-035](adr/035-visual-convergence.md). None of the 72 pairs fell inside every limit. Each pair differed in palette, frame or symbol shape enough to separate it even without comparing labels. Sixteen pairs had label distances within the provisional limit. These counts cannot establish that readers perceive the editions as different.

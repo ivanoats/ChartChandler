@@ -1,4 +1,4 @@
-# ADR-044 · Authorize paid model access as a product requirement
+# ADR-045 · Authorize paid model access as a product requirement
 
 2026-12-31 · Accepted on the owner's decision · Changes [ADR-006](006-local-security.md) for model access, leaves [ADR-042](042-agent-jobs.md) in place
 
@@ -15,8 +15,8 @@ The owner authorizes paid model access on 2026-12-31 as a product requirement, w
 - At least one paid subscription to a frontier model may be used. More than one may be used when a run compares hosted models, including putting Claude against Codex.
 - A local harness such as Ollama may be used instead of or beside a hosted model.
 - Every real call needs an approved model and an approved budget first. Which model phase 7 uses, local or hosted, and any spending limit stay open owner decisions. This record authorizes the capability, not a vendor or an amount.
-- Nothing runs in CI or automated tests, which stay synthetic and uncharged.
-- Synthetic data only stands. No client data, no online data sources, and never send data off-device automatically.
+- CI and automated tests use saved answers and make no model calls.
+- Models may only process synthetic inputs. The [San Juan proof](044-san-juan-proof.md) remains isolated from model use. No client data, no online data sources, and never send data off-device automatically.
 
 ## What this does not change
 

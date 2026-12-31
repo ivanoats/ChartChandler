@@ -17,7 +17,7 @@ Use the same fictional trail and reader task throughout. Can walk leaders find e
 
 This experiment is the first working version of [Phase 7](#phase-7--put-agents-to-work-in-the-factory), which stays the plan for normal jobs. A leads to its brief and design agents, B to its review agent, C to its repair agent, and D is step 7.1.
 
-A–C start with opt-in, detached print proofs using a local vision model or an operator-mediated exchange. A shared model with fresh conversations isolates context but can share blind spots. The Copper Vale benchmark pairs Codex and Claude Code through an explicit subscription option. Never send data off-device automatically. Paid model access is authorized as a product requirement in [ADR-044](adr/044-paid-model-access.md), subject to an approved model and budget and never invoked from CI; keep real datasets and publication out of this milestone. Approval for a changed brief, source, scale, style or feature set requires a new draft.
+A–C start with opt-in, detached print proofs using a local vision model or an operator-mediated exchange. A shared model with fresh conversations isolates context but can share blind spots. The Copper Vale benchmark pairs Codex and Claude Code through an explicit subscription option. Never send data off-device automatically. Paid model access is authorized as a product requirement in [ADR-045](adr/045-paid-model-access.md), subject to an approved model and budget and never invoked from CI. Keep real datasets and publication out of this milestone. Approval for a changed brief, source, scale, style or feature set requires a new draft.
 
 The [first local trial](ai-cartographer.md#first-synthetic-trial) exercised A–C on one synthetic brief. In the [stream visibility trial](ai-cartographer.md#stream-visibility-trial), Codex responded to Claude Code and cleared four labels from streams. The [enlarged crossing trial](ai-cartographer.md#enlarged-crossing-trial) added scale and framing choices. Claude could trace the Pine Flats bend, but flagged another crossing outside the measured candidates. The [paired trial](ai-cartographer.md#paired-crossing-trial) detected the crowded approach east of Gull Point and added a second detail beside Pine Flats. Next, compare location symbols with exact extent boxes at print size, check how walk leaders trace cropped approaches and test critic abstention on unreadable sheets.
 
@@ -101,7 +101,7 @@ Show per-brief pairwise summaries, the count of candidates with a close neighbor
 
 The [frozen run schema](../spec/v0.3/run-manifest.schema.json) requires a null model. Propose a separate ADR and versioned successor retaining the frozen validator for old evidence. A deterministic record keeps null. Require model identity, immutable revision, prompt or configuration digest and explicit advisory-only status when populated. Document the digest domain, reject incomplete or malformed advice and prevent it from becoming a QA authority. Phase 7 later extends this record to design and repair decisions. Exercise valid, malformed and null examples and replay old fixtures before adoption. No model calls or model conditions are authorized.
 
-The owner approved [ADR-036](adr/036-advisory-provenance.md) on 2026-12-31. The [v0.4 example](../tests/fixtures/provenance/valid.json) shows how to bind advice to frozen evidence. Model access is recorded in [ADR-044](adr/044-paid-model-access.md); the model and its spending limit stay open.
+The owner approved [ADR-036](adr/036-advisory-provenance.md) on 2026-12-31. The [v0.4 example](../tests/fixtures/provenance/valid.json) shows how to bind advice to frozen evidence. Model access is recorded in [ADR-045](adr/045-paid-model-access.md). The model and its spending limit stay open.
 
 A–C keep separate, advisory-only records for model identity, request and response, candidate and evidence. External handoffs carry unverified attribution. Reject malformed replies before acting. For D, review a successor schema, preserve old validators and replay historical fixtures before enabling model-assisted jobs in the ledger.
 
@@ -147,7 +147,7 @@ New Studio and CLI drafts carry the reviewed proposal in [MapSpec 0.2](adr/043-r
 
 ## Phase 6 · First real map
 
-The factory can currently draw only the fictional places built into it. Start with one small public dataset after approval.
+The owner approved the [San Juan subset and its terms](salish-sources.md) on 2026-12-31. [ADR-044](adr/044-san-juan-proof.md) scopes the first map to a local orientation proof. Human review of the synthetic pair remains a separate open gate.
 
 1. Choose a dataset with a clear open license, and record its source, date, license, required credit and hash.
 2. Import it as a pinned local file. Do not add live downloads yet.
@@ -155,7 +155,7 @@ The factory can currently draw only the fictional places built into it. Start wi
 4. Write the evaluator’s expected results from the original data, before looking at the rendered map.
 5. Produce print and web versions, then have someone other than the author review them.
 
-The runner refuses anything not marked synthetic. Relax that check only for the approved dataset, through a decision record.
+The public worker accepts only these two drafts. The ordinary runner policies still require synthetic inputs.
 
 **Done when** both versions pass the independent checks, show the right credit and have a recorded human decision.
 
@@ -286,13 +286,15 @@ Out of scope: an agent that draws geography, writes drawing code, finds data, ap
 
 ## Remaining owner decisions
 
-The local AI experiment can proceed independently. The [launch checklist](launch-checklist.md) already holds the first two open.
+The local AI experiment can proceed independently. The [launch checklist](launch-checklist.md) tracks the remaining release gates.
 
-- [ ] Review the synthetic print and web pair, and record a decision. This opens Phase 6.
-- [ ] Choose the first public dataset and approve its license. This also opens Phase 6.
+- [ ] Review the synthetic print and web pair, and record a decision before benchmark promotion.
+- [x] Approve the San Juan County 2025 Census subset and terms.
+- [x] Record a local decision on the first pair. The reviewer requested a revision.
+- [x] Review the revised San Juan pair. The owner approved both local proofs on 2026-12-31.
 - [ ] Decide whether to expand the bundled typeface set for optional study editions. The standard atlas already uses Liberation.
 - [ ] Say whether selected proof files may be published. Phase 3 will summarize them in the docs unless you approve publishing.
-- Keep the four active job versions in service. Revisit retirement when a workflow has a replacement.
+- Preserve the four synthetic job versions alongside the isolated public proof. Revisit retirement when a workflow has a replacement.
 - [ ] Choose a local or hosted model for Phase 7, and a spending limit if hosted. A hosted model receives the request text and map images. The first step of Phase 7 does not need this.
 
 ## What was checked

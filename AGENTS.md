@@ -5,9 +5,10 @@ Read [PRODUCT.md](PRODUCT.md), the [architecture](docs/architecture.md), the [cu
 ## Rules
 
 - Work on a feature branch and open a pull request. The maintainer reviews and merges it. Never push to `main`, rewrite its history or merge your own change.
-- Use synthetic data only. Do not add client data or online data sources, and do not publish a package or map. Paid model access is permitted as a product requirement, recorded in [ADR-044](docs/adr/044-paid-model-access.md): a paid subscription to at least one frontier model, an optional local harness such as Ollama, and comparative runs that put one hosted model against another. Never send data off-device automatically, never call a paid service from CI or automated tests, and obtain an approved model and budget before any real call. The [Copper Vale comparison script](docs/ai-cartographer.md#repeat-copper-vale-with-codex-and-claude-code) remains the person-run example.
+- Use synthetic data except for the two pinned [San Juan proof drafts](docs/adr/044-san-juan-proof.md). Do not add client data, online data sources or other paid services. Do not publish a package or map.
+- [ADR-045](docs/adr/045-paid-model-access.md) permits a frontier model subscription, optional local harnesses such as Ollama and comparisons between hosted models. Use only synthetic inputs for agents. Obtain an approved model and budget before any real call. Never send data off-device automatically or call a model in CI or automated tests. The [Copper Vale comparison script](docs/ai-cartographer.md#repeat-copper-vale-with-codex-and-claude-code) remains a person-run example.
 - Pushing to `main` publishes the public website through Netlify. Treat changes under `apps/site/` as public.
-- Never supply a human approval, visual judgment or review decision from code or an agent. Test approvals stay in throwaway registries.
+- Never supply a human approval, visual judgment or review decision from code or an agent. Only record a decision explicitly provided by a person for that exact candidate. Test approvals stay in throwaway registries.
 - Keep generated proofs, job ledgers, credentials, caches and the private S13 material out of commits, issues and CI logs.
 - A6 alone changes expected results in `tests/acceptance/` and `fixtures/oracles/`. Never weaken a check so that a renderer passes.
 - The schemas in `spec/` are frozen. Changing one needs a decision record.

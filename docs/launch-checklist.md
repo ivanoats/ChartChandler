@@ -13,7 +13,9 @@
 - [x] Measure stop label collisions, retain every attempt, recheck bounded repairs and compare interrupted runs against clean runs.
 - [ ] Complete independent human review and owner decision for the synthetic pair.
 - [ ] Calibrate the rubric with accountable reader feedback.
-- [ ] After synthetic acceptance and data permission, add an unrelated generic public-data benchmark.
+- [x] Obtain permission for the [San Juan subset](salish-sources.md) and build a local pair.
+- [x] Record the owner’s decision on the revised San Juan print and web pair.
+- [ ] Complete synthetic acceptance before considering benchmark promotion.
 - [ ] Revisit licensing, model provider, nonzero budgets or expansion beyond loopback only with owner direction.
 
 ## v0.3 integration
