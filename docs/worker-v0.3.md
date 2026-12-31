@@ -1,6 +1,8 @@
 # Active Meridian Reach worker
 
-Open the [diagnostic proof](../runs/candidate-6a3ed72a51/review.html). Expand **Worker evidence** to see the resumed and uninterrupted jobs for each medium. Follow **Independent QA** for each job's own findings. The [paired report](../runs/candidate-6a3ed72a51/evidence.json) answers questions that require both media or multiple runs. The form downloads notes locally. It cannot approve a job.
+> Names that start with `runs/` refer to proofs on the maintainer's Mac. They are not in this repository.
+
+Open `review.html` in the diagnostic proof (`runs/candidate-6a3ed72a51`). Expand **Worker evidence** to see the resumed and uninterrupted jobs for each medium. Follow **Independent QA** for each job's own findings. The paired report answers questions that require both media or multiple runs. The form downloads notes locally. It cannot approve a job.
 
 ## What the worker ran
 
@@ -46,8 +48,8 @@ CHART_CHANDLER_NATIVE=1 python -m unittest discover -s tests -v
 
 Each medium had one interrupted and one uninterrupted render. Both interrupted jobs resumed without rerendering. Repeated print pixels and web files matched. All five shared positions agreed with zero measured error and the two print crossings were within 0.17 m of the browser crossing. Individual reports retain RUN-01 and VIS-01 as unverified, plus GEO-03 on web. The comparison resolved RUN-01, GEO-02 and GEO-03. VIS-01 remains open.
 
-The [record export](../runs/pending-d7dr76uj/manifest.json) and proof folder hold the same eight records and style reference per job. The export identifies its origin as `worker`. The retrospective export path remains available for old jobs. The browser fallback fonts remain unpinned.
+The record export (`runs/pending-d7dr76uj`) and proof folder hold the same eight records and style reference per job. The export identifies its origin as `worker`. The retrospective export path remains available for old jobs. The browser fallback fonts remain unpinned.
 
-Seven [real browser job interruptions](../runs/worker-faults-j54dsr5m/results.json) covered four recoveries after directory rename, cancellation, a changed design and a ten-byte partial GeoJSON write. Only the partial write needed a retry. The abandoned bytes remain isolated in staging. The separate runner tests injected exits during all five callbacks from selection onward and before and after each rename. Neither an expired budget nor a stale approval could authorize a retry.
+Seven real browser job interruptions (`runs/worker-faults-j54dsr5m`) covered four recoveries after directory rename, cancellation, a changed design and a ten-byte partial GeoJSON write. Only the partial write needed a retry. The abandoned bytes remain isolated in staging. The separate runner tests injected exits during all five callbacks from selection onward and before and after each rename. Neither an expired budget nor a stale approval could authorize a retry.
 
 The comparison accepts only the fixed four-job trial. Fault exercises use separate ledgers. No human identity was simulated for final approval. Live reviewer authentication and decision recovery remain open under [ADR-018](adr/018-pending-worker.md).

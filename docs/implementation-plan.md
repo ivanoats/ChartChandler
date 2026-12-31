@@ -2,7 +2,7 @@
 
 Revised 2026-12-30 · Local working plan based on the supplied Linux review and four evaluation findings
 
-This plan reconciles the original Linux review at `0c65b58` with [issue #2](https://github.com/ivanoats/ChartChandler/issues/2) and the work merged through `604be9d`. Prioritize the remaining ledger and lease risks while completing the S13 synthetic rehearsal. The four evaluation findings add a parallel workstream. They leave release policy unchanged.
+This plan reconciles the original Linux review at `0c65b58` with [issue #2](https://github.com/ivanoats/ChartChandler/issues/2) and the work merged through `042ae73`. Prioritize the remaining ledger and lease risks while completing the S13 synthetic rehearsal. The four evaluation findings add a parallel workstream. They leave release policy unchanged.
 
 ## Order of work
 
@@ -14,7 +14,7 @@ This plan reconciles the original Linux review at `0c65b58` with [issue #2](http
 | E3 · Diversity | Within-brief comparisons in the operator report | E2 |
 | E4 · Provenance | Review a nullable advisory record in isolation | Separate schema decision before adoption |
 | 2 · Portability | Font reproducibility, Linux tests, local CI-equivalent checks | Verify remaining gaps after PR #6 |
-| 3 · Documentation | Current instructions, architecture, status and portable evidence | Can proceed alongside 1 and 2 |
+| 3 · Documentation | Repository rules and link checks landed in [PR #7](https://github.com/ivanoats/ChartChandler/pull/7) | Verify the Linux quickstart |
 | 4 · Studio | Helpful errors, isolation, live status and correct coordinates | Live status depends on 1 |
 | 5 · Simplification | Validated catalog and compatible job policies | 2 and a retirement decision |
 | 6 · First real map | One licensed, pinned dataset through both media | 5, owner review and explicit dataset approval |
@@ -92,15 +92,9 @@ The [frozen run schema](../spec/v0.3/run-manifest.schema.json) requires a null m
 
 ## Phase 3 · Documentation and repository rules
 
-Reconcile the documentation with the current public branch and keep project-specific approval boundaries clear.
+[PR #7](https://github.com/ivanoats/ChartChandler/pull/7) merged the updated [agent instructions](../AGENTS.md), [architecture](architecture.md) and [status page](status.md). It separated local proof references from repository links and added a CI check for Markdown targets and headings. Keep those checks and the distinction between status and dated evidence.
 
-1. **Correct [AGENTS.md](../AGENTS.md).** Keep the local-only rules in force. Clarify that the QGIS adapter lives in `adapters/qgis/` while atlas print rendering remains in the core. A remote name conveys no authorization to publish. Keep the rules on client data, paid services and the independent evaluator.
-2. **Rewrite [architecture.md](../docs/architecture.md) as the current state.** It is titled v0.2 and still lists finished work as planned. Add one diagram of the pipeline and the three job versions.
-3. **Fix links that only work on your Mac.** The review counted 161 Markdown links into `runs/`, which Git ignores, and about 29 references to commits outside the public history. Recount before editing. Keep local evidence references in the historical log, provide portable summaries and distinguish workspace-only links in the link checker. Publication remains separately gated.
-4. **Check the updated quickstart in [README.md](../README.md).** Verify the minimum uv version on clean machines. The reported 0.11.32 failure alone does not establish a minimum. Give Linux steps and one command that proves the setup works.
-5. **Split history from status.** Keep `progress.md` as the log and add a short status page with what works, what is experimental and what is next.
-
-**Done when** a link check runs in CI with no broken links, and the README steps work on a clean Linux machine.
+**Remaining work.** Reproduce the [quickstart](../README.md) on a clean Linux machine, verify the minimum supported uv version and document one command that proves the setup works. The reported 0.11.32 failure alone does not establish a minimum.
 
 ## Phase 4 · Studio and web map
 

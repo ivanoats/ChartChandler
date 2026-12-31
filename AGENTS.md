@@ -1,24 +1,38 @@
-# Independent agent work orders
-Read PRODUCT.md, docs/architecture.md, docs/ADL.md, docs/spikes.md, docs/quality.md and spec/mapspec.schema.json. No remote repositories, client data, paid APIs, external publishing or destructive changes. Work in separately scoped local copies/worktrees only after local repo setup is authorized; otherwise exchange patches. A0 freezes boundary contracts before integration. Do not overwrite files outside owned paths without integration lead approval. A6 owns independent acceptance checks and producers cannot edit oracle expectations.
+# Working in this repository
 
-| Agent | Owns paths and deliverables | Dependencies | Acceptance and handoff |
-|---|---|---|---|
-| A0 Foundation | spec/, root manifests, services/factory/chart_chandler/api.py, docs/ADL.md; dependency locks, schema/approval contracts, CLI entry point | existing baseline | S1/S2; contract corpus, typed API and version manifest |
-| A1 Intake | services/factory/chart_chandler/intake/, tests/intake/; structured interview, medium decision, draft revisions | A0 contracts (can mock) | S8 script cases, ambiguous cases blocked, no automatic approval |
-| A2 Data | services/factory/chart_chandler/data/, tests/data/; sources, license/provenance, CRS, geometry and cache | A0 source manifest | S7 and frozen dataset, unknown rights/traversal denied |
-| A3 Cartography | services/factory/chart_chandler/design/, tests/design/; style profiles, hierarchy, layer omission, generalization and layout intents | A0 + A2 metadata interface | S8 design plans, required semantics preserved, documented choices |
-| A4 Print/GIS | services/factory/chart_chandler/renderers/print/, tests/renderers/print/; isolated PyQGIS runner | A0/A2/A3 interfaces | S4 PDF/PNG/QGZ/GPKG and actual metrics |
-| A5 Web/studio | apps/studio/, apps/map-export/, tests/renderers/web/; preview, static web bundle, accessibility | A0/A2/A3 interfaces | S1/S5 build, browser, offline and parity evidence |
-| A6 Independent evaluator | tests/acceptance/, fixtures/oracles/, services/factory/chart_chandler/evaluate/; QAReport and human-review protocol | A0 contracts only; can build before renderers | S2/S6 adversarial rejection, separate evidence, no producer oracle edits |
-| A7 Orchestration | services/factory/chart_chandler/runner/, tests/runner/, docs/orchestration-results.md; job lifecycle and worker bridge | A0 and A6 report contracts | S3/S7 interruption/restart, classification, limits, cancellation, no QA bypass |
-| A8 Research | docs/research-*, docs/adr/ proposed amendments; benchmark selection | none | primary docs, versions, limitations; no external resources without approval |
+Read [PRODUCT.md](PRODUCT.md), the [architecture](docs/architecture.md), the [current status](docs/status.md), the [decision log](docs/ADL.md) and the [quality rules](docs/quality.md) before changing code.
 
-## Integration sequence
-A0 starts from code in this package. A1/A2/A3/A6/A8 prepare independent tests and interface proposals concurrently. A7 develops state machine against fake stage adapters. A4/A5 use agreed input and output artifacts, not shared mutable code. A0 integrates reviewed patches in dependency order. A6 alone owns oracle changes; integration lead refuses any changes that weaken tests to pass a renderer. Compare both output media against shared independent input semantics. Only after synthetic acceptance choose unrelated generic public data with approved license. No client dependencies.
+## Rules
 
-## Local Git milestones
+- Work on a feature branch and open a pull request. The maintainer reviews and merges it. Never push to `main`, rewrite its history or merge your own change.
+- Use synthetic data only. Do not add client data, paid services or online data sources, and do not publish a package or map.
+- Pushing to `main` publishes the public website through Netlify. Treat changes under `apps/site/` as public.
+- Never supply a human approval, visual judgment or review decision from code or an agent. Test approvals stay in throwaway registries.
+- Keep generated proofs, job ledgers, credentials, caches and the private S13 material out of commits, issues and CI logs.
+- A6 alone changes expected results in `tests/acceptance/` and `fixtures/oracles/`. Never weaken a check so that a renderer passes.
+- The schemas in `spec/` are frozen. Changing one needs a decision record.
+- Do not add font, data or artwork files without redistribution rights. Record their source and license.
 
-Commit completed, verified milestones locally. The integration lead reviews the staged changes and records the checks run. Use a local feature branch for new work. Keep generated proofs, job ledgers, credentials, caches and unrelated edits out of commits. Do not create a GitHub repository, add a remote, push or publish.
+Run the [local checks](CONTRIBUTING.md) before opening a pull request, and say which ones you skipped.
 
-## Handoff template
-Agent ID, base revision (or file hash if no git), changed paths, decision/ADR references, interface version, commands run, observed test results, artifact hashes, unresolved assumptions/failures, dependency readiness, explicit next owner. Never invent test results. Report blocked rather than silently substitute. ADRs in docs/adr/, update docs/ADL.md for a reviewed decision.
+## Owned paths
+
+One agent may take several roles, except that A6 stays independent of the code it judges. Agree with A0 before editing outside your paths.
+
+| Role | Owns | Evidence to hand over |
+|---|---|---|
+| A0 Foundation | `spec/`, root manifests and locks, `scripts/`, `.github/`, `docs/ADL.md`, and the `chart_chandler` API, CLI, contracts, approval, store and workflow modules | Schema parity, types and distribution checks |
+| A1 Intake | `chart_chandler/intake/`, `tests/intake/` | Script cases, with ambiguous briefs blocked and nothing approved automatically |
+| A2 Data | `chart_chandler/data/`, source files in `fixtures/` | License, hash, CRS and geometry checks. Unknown rights and path escapes refused |
+| A3 Cartography | `chart_chandler/design/`, `tests/design/` | Design plans that keep the required features and explain choices |
+| A4 Print and GIS | `chart_chandler/renderers/`, `assets/fonts/`, `adapters/qgis/`, `tests/renderers/` except `web/` | PDF, PNG, QGZ and GeoPackage with measured dimensions |
+| A5 Web | `apps/`, `tests/renderers/web/` | Build, browser, offline and accessibility checks |
+| A6 Independent evaluator | `chart_chandler/evaluate/`, `tests/acceptance/`, `fixtures/oracles/` | Rejection of seeded faults, separate from renderer evidence |
+| A7 Orchestration | `chart_chandler/runner/`, `tests/runner/` | Interruption, retry, limit and cancellation tests |
+| A8 Research | `docs/research-*`, proposed decision records | Primary sources, versions and limits |
+
+`chart_chandler/` is short for `services/factory/chart_chandler/`. Native QGIS drawing lives only in `adapters/qgis/`, under its own GPL license. The factory must never import it.
+
+## Handoff
+
+State the base commit, changed paths, decision records, commands run with their results, skipped checks, open problems and the next owner. Never invent a test result. Report a blocked step instead of substituting another. Record a reviewed decision in `docs/adr/` and list it in `docs/ADL.md`.

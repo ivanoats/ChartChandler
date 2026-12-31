@@ -12,6 +12,7 @@ import unittest
 from chart_chandler.runner import Blocked, Busy, Runner, TransientError, wait_process
 
 ROOT = Path(__file__).resolve().parents[2]
+LEASE = 3  # A shorter lease can lapse before the planned crash on a busy machine.
 APPROVAL = {"test_double": "owner decision", "max_cost_usd": 0}
 
 
@@ -49,7 +50,7 @@ def crash_worker(root, job, moment):
         return original(source, target)
 
     Path.rename = crash_at_rename
-    Runner(root, lease_seconds=0.3).run(job, stages(render=render), verify=verify)
+    Runner(root, lease_seconds=LEASE).run(job, stages(render=render), verify=verify)
 
 
 class RunnerTests(unittest.TestCase):
@@ -223,11 +224,11 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(result["outputs"], {})
 
     def test_heartbeat_keeps_claim(self):
-        self.worker = Runner(self.root, lease_seconds=0.3)
+        self.worker = Runner(self.root, lease_seconds=1)
         job = self.enqueue()
 
         def slow(*args):
-            time.sleep(0.5)
+            time.sleep(1.5)
             with self.assertRaises(Busy):
                 Runner(self.root).run(job, stages(), verify=verify)
             stage(*args)
@@ -236,10 +237,10 @@ class RunnerTests(unittest.TestCase):
     def crash(self, moment):
         job = self.enqueue()
         env = {**os.environ, "PYTHONPATH": str(ROOT / "services/factory")}
-        result = subprocess.run([sys.executable, __file__, str(self.root), job, moment], env=env, timeout=10)
+        result = subprocess.run([sys.executable, __file__, str(self.root), job, moment], env=env, timeout=30)
         self.assertEqual(result.returncode, 42)
         self.assertEqual(self.worker.status(job)["state"], "RENDERING")
-        time.sleep(0.35)
+        time.sleep(LEASE + .05)
         return job
 
     def test_exit_after_rename(self):
