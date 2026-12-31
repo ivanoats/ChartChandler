@@ -19,16 +19,19 @@ Last checked 2026-12-31. Update this page when a capability or gate changes, and
 
 Pull requests run the [public portability checks](portability.md) on Linux, including atlas font verification, browser tests, recovery and review. The QGIS tests and the private S13 rehearsal run only on the maintainer's Mac.
 
+## First public geography
+
+The [San Juan proof](salish-sources.md) draws four ferry terminals and their interisland crossings using the approved 2025 Census subset. It runs locally from the checkout and stops for review. The owner approved the revised local pair after checking the westbound departure from Orcas. Every new pair requires its own decision.
+
 ## Waiting on a person
 
-- An owner decision on the synthetic print and web pair. No map has been accepted yet.
+- An owner decision on the synthetic print and web pair. The synthetic benchmark remains open.
 - Calibration of the visual rubric with readers.
-- Approval of a first real public dataset, after the synthetic pair is accepted.
 - Separate authorization for any study with human participants.
 
 ## Not built
 
-- Maps from real data, arbitrary uploads or live sources.
+- Arbitrary uploads, other public datasets or live sources.
 - Native print rendering on Linux.
 - Hosting, user accounts or publication from the factory.
 

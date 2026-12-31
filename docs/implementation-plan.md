@@ -147,7 +147,7 @@ New Studio and CLI drafts carry the reviewed proposal in [MapSpec 0.2](adr/043-r
 
 ## Phase 6 · First real map
 
-The factory can currently draw only the fictional places built into it. Start with one small public dataset after approval.
+The owner approved the [San Juan subset and its terms](salish-sources.md) on 2026-12-31. [ADR-044](adr/044-san-juan-proof.md) scopes the first map to a local orientation proof. Human review of the synthetic pair remains a separate open gate.
 
 1. Choose a dataset with a clear open license, and record its source, date, license, required credit and hash.
 2. Import it as a pinned local file. Do not add live downloads yet.
@@ -155,7 +155,7 @@ The factory can currently draw only the fictional places built into it. Start wi
 4. Write the evaluator’s expected results from the original data, before looking at the rendered map.
 5. Produce print and web versions, then have someone other than the author review them.
 
-The runner refuses anything not marked synthetic. Relax that check only for the approved dataset, through a decision record.
+The public worker accepts only these two drafts. The ordinary runner policies still require synthetic inputs.
 
 **Done when** both versions pass the independent checks, show the right credit and have a recorded human decision.
 
@@ -286,13 +286,15 @@ Out of scope: an agent that draws geography, writes drawing code, finds data, ap
 
 ## Remaining owner decisions
 
-The local AI experiment can proceed independently. The [launch checklist](launch-checklist.md) already holds the first two open.
+The local AI experiment can proceed independently. The [launch checklist](launch-checklist.md) tracks the remaining release gates.
 
-- [ ] Review the synthetic print and web pair, and record a decision. This opens Phase 6.
-- [ ] Choose the first public dataset and approve its license. This also opens Phase 6.
+- [ ] Review the synthetic print and web pair, and record a decision before benchmark promotion.
+- [x] Approve the San Juan County 2025 Census subset and terms.
+- [x] Record a local decision on the first pair. The reviewer requested a revision.
+- [x] Review the revised San Juan pair. The owner approved both local proofs on 2026-12-31.
 - [ ] Decide whether to expand the bundled typeface set for optional study editions. The standard atlas already uses Liberation.
 - [ ] Say whether selected proof files may be published. Phase 3 will summarize them in the docs unless you approve publishing.
-- Keep the four active job versions in service. Revisit retirement when a workflow has a replacement.
+- Preserve the four synthetic job versions alongside the isolated public proof. Revisit retirement when a workflow has a replacement.
 - [ ] Choose a local or hosted model for Phase 7, and a spending limit if hosted. A hosted model receives the request text and map images. The first step of Phase 7 does not need this.
 
 ## What was checked

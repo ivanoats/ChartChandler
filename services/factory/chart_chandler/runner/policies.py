@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from functools import partial
 
 STAGES = {"source": "SOURCING", "design": "DESIGNING", "render": "RENDERING", "evaluate": "EVALUATING"}
+SALISH_REVIEW = "public proof awaits human review"
+SALISH_VERSION = "factory-0.3.1-salish-proof"
 PLANNED_VERSION = "factory-0.3.1-planned"
 ATTEMPT = ("render", "candidate", "evaluate", "evidence")
 PENDING_VERSION = "factory-0.3.1-pending"
@@ -77,6 +79,7 @@ class WorkerPolicy:
 
 CLASSIC = WorkerPolicy(STAGES, ("render", "evaluate"), recording=False, allows_repair=True)
 EVIDENCE = {
+    SALISH_VERSION: WorkerPolicy(STAGES, ("render", "evaluate"), recording=True, allows_repair=False),
     PENDING_VERSION: WorkerPolicy(PENDING_STAGES, ATTEMPT, recording=True, allows_repair=False),
     PLANNED_VERSION: WorkerPolicy(PENDING_STAGES, ATTEMPT, recording=True, allows_repair=True),
     AGENT_VERSION: WorkerPolicy(AGENT_STAGES, AGENT_ATTEMPT, recording=True, allows_repair=True, agents=True),

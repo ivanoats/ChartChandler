@@ -99,6 +99,29 @@ def recheck_files(factory, db, current):
     _authority(factory, base, row)
 
 
+def checked_checkpoint(jobs, row, attempts, name, item, manifests, history=()):
+    """Authenticate a checkpoint against its job, predecessors and archived bytes."""
+    job, version = row["id"], row["version"]
+    stage, _, suffix = name.partition("-")
+    fields = {"key", "manifest"}
+    if stage == "evaluate" and suffix:
+        fields.add("decision")
+    identity = [job, row["spec_hash"], row["approval_hash"], stage, version, manifests]
+    if stage == "render" and history:
+        identity.append(history)
+    key = digest(identity)
+    if set(item) != fields or item["key"] != key:
+        raise Blocked("unbound review checkpoint")
+    folder = _checked(attempts / key)
+    manifest = _read(folder / "manifest.json", item["manifest"])
+    if manifest != dict(key=key, stage=stage, version=version,
+                        spec_sha256=row["spec_hash"], files=manifest["files"]):
+        raise Blocked("invalid review manifest")
+    jobs._validate(folder, key, item)
+    manifests[stage] = item["manifest"]
+    return folder / "artifacts"
+
+
 def _verify(factory, job, db):
     from ..workflow import repair_labels
 
@@ -126,25 +149,7 @@ def _verify(factory, job, db):
     required = set(spec["acceptance_checks"])
 
     def checkpoint(name, manifests):
-        stage, _, suffix = name.partition("-")
-        item = done[name]
-        fields = {"key", "manifest"}
-        if stage == "evaluate" and suffix:
-            fields.add("decision")
-        identity = [job, row["spec_hash"], row["approval_hash"], stage, version, manifests]
-        if stage == "render" and history:
-            identity.append(history)
-        key = digest(identity)
-        if set(item) != fields or item["key"] != key:
-            raise Blocked("unbound review checkpoint")
-        folder = _checked(attempts / key)
-        manifest = _read(folder / "manifest.json", item["manifest"])
-        if manifest != dict(key=key, stage=stage, version=version,
-                            spec_sha256=row["spec_hash"], files=manifest["files"]):
-            raise Blocked("invalid review manifest")
-        factory.jobs._validate(folder, key, item)
-        manifests[stage] = item["manifest"]
-        return folder / "artifacts"
+        return checked_checkpoint(factory.jobs, row, attempts, name, done[name], manifests, history)
 
     common = {}
     upstream = {name: checkpoint(name, common) for name in shared}
