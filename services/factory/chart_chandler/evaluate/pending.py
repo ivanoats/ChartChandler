@@ -14,15 +14,21 @@ def pending_report(spec, candidate, original, *, created_at):
     """
     validate("mapspec", spec)
     from .atlas import trial
+    adapter = "reportlab" if spec["medium"] == "print" else "svg"
     if spec["id"].startswith("planned-"):
         from .planned import binding
         brief = binding(spec)
+        adapter = brief["answers"].get("pipeline", adapter)
     else:
         brief = trial(spec)
     validate("v0.3-atlas/candidate-manifest" if brief else "v0.3/candidate-manifest", candidate)
     if brief:
-        _require(candidate["adapter"] == ("reportlab" if spec["medium"] == "print" else "svg"),
-                 "Wrong atlas adapter")
+        _require(candidate["adapter"] == adapter, "Wrong atlas adapter")
+        if isinstance(brief, dict):
+            from .print_stages import check_versions
+            tools = {t["id"]: t["revision"] for t in candidate["tools"]}
+            _require(len(tools) == len(candidate["tools"]), "Repeated tool identity")
+            check_versions(brief["answers"], tools)
     validate("qa-report", original)
     _require(spec["synthetic"] and (brief or spec["title"] == "Meridian Reach") and
              spec["medium"] == candidate["medium"] and digest(spec) == candidate["approved_spec_hash"],

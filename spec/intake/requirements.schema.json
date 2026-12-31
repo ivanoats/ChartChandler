@@ -14,13 +14,24 @@
     "geography": {
       "oneOf":[
         {"type":"object","required":["source"],"additionalProperties":false,
-         "properties":{"source":{"enum":["copper-vale","juniper-wash"]}}},
+         "properties":{"source":{"enum":["copper-vale","juniper-wash",
+            "reed-fen","basalt-cut","willow-sound","mica-pass","tarn-bowl","linden-park","salt-marsh","granite-spur","silver-braid","cedar-bench","frost-lakes","elm-hills",
+            "fox-reach","opal-glen","pine-inlet","birch-beck"]}}},
         {"type":"object","required":["bbox"],"additionalProperties":false,
          "properties":{"bbox":{"type":"array","minItems":4,"maxItems":4,"items":{"type":"number"}}}}
       ]
     },
     "page_budget": {"type":"integer","minimum":1,"maximum":6},
     "medium": {"enum":["auto","print","web","both"],"default":"auto"},
+    "preparation": {"enum":["atlas","survey"]},
+    "lettering": {"enum":["classic","compositor"]},
+    "rasterizer": {"enum":["pdfium","poppler"]},
+    "pipeline": {"enum":["reportlab","press"]},
+    "inks": {"enum":["standard","alternative"]},
+    "symbols": {"enum":["round","diamond"]},
+    "composition": {"enum":["folio","frieze"]},
+    "edition": {"enum":["field","classic","transit","alpine"]},
+    "imprint": {"const":"neutral"},
     "layout": {"enum":["auto","series","overview"],"default":"auto"},
     "priority": {"enum":["detail","fewest_pages"],"default":"detail"},
     "max_denominator": {"type":"integer","minimum":1,"default":50000},

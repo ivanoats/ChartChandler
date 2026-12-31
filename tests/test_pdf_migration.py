@@ -52,4 +52,6 @@ class MigrationTests(TestCase):
     def test_new_profile_identifies_actual_renderer(self):
         fields = validator("v0.3-atlas/candidate-manifest").schema["properties"]
         self.assertEqual(fields["contract_profile"]["const"], "atlas-2")
-        self.assertEqual(fields["adapter"]["enum"], ["reportlab", "svg"])
+        self.assertEqual(fields["adapter"]["enum"], ["reportlab", "svg", "press"])
+        frozen = validator("v0.3/candidate-manifest").schema["properties"]
+        self.assertEqual(frozen["adapter"]["enum"], ["pyqgis", "maplibre"])

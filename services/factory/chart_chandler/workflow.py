@@ -113,7 +113,8 @@ def stages(decision):
             versions = render_atlas(spec, atlas, output, repair=repair)
             versions["placement"] = repair["placement"] if repair else (
                 "leaders" if is_trial(spec) else "preferred")
-            versions["pyproj"] = version("pyproj")
+            if versions.get("preparation") != "survey":
+                versions["pyproj"] = version("pyproj")
         elif repair is not None:
             raise ValueError("Unsupported repair")
         elif design_plan["profile"] in GUIDES:

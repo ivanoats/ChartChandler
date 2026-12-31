@@ -35,7 +35,12 @@
 - [x] Exercise the local owner receipt and successor draft transactions with process exits, conflicting submissions and simulated decisions in disposable registries.
 - [ ] Verify recovery during a real reviewer decision.
 - [x] Run the [S13 software rehearsal](s13-pilot.md) on twelve new reading tasks and audit the delivered sheets, randomized orders and simulated measurement controls.
-- [ ] Review margins, learning effects, accessibility, consent, privacy and retention before seeking separate human-study authorization.
+- [x] Verify one distinct landscape per S13 task, balanced order positions and [unbranded print and viewer output](adr/028-masked-pilot.md).
+- [ ] Review margins, residual practice and style recognition, accessibility, consent, privacy and retention before seeking separate human-study authorization.
+- [x] Verify [print style rotation and worked examples](adr/029-guided-pilot.md) on separate areas with no practice answers in the scored controls.
+- [x] Cross independently designed [print compositions](adr/030-independent-print-layouts.md) with the four editions, verify the rendered marks and keep operator proofs out of the reader sets.
+- [x] Verify the [two print renderers, palette choices and symbol sets](adr/031-independent-pipelines.md) in the S13 schedule and on matched non-study proofs.
+- [x] Verify [independent preparation, placement and rasterization](adr/032-independent-stages.md) with both writers, separate matched proofs and a balanced rehearsal.
 - [ ] Obtain accountable synthetic benchmark review. Keep S13 recruitment and external data under separate approval.
 
 See the [progress report](progress.md) for scope and limitations. All artifacts are local test candidates.

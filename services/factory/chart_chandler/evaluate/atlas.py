@@ -8,6 +8,7 @@ import re
 import subprocess
 
 from PIL import Image
+from pypdf import PdfReader
 from . import pdf
 from pyproj import Transformer
 from shapely.affinity import affine_transform
@@ -18,7 +19,29 @@ from chart_chandler.contracts import ROOT, digest as canonical_hash, validate
 from chart_chandler.evaluate import digest, local, paper
 
 # Independently pinned before examining renderer output. Read approved inputs only.
+PILOT_PINS = {
+    "fixtures/reed-fen.geojson": "16a7601d72cf6b1689a82c1590bc0b7cefb42ddcf18a714a27b89ff820c7b1d1",
+    "fixtures/basalt-cut.geojson": "d20c79c88c249b3e633898c9f7d9f6a4a82f65be92ae923e271934947db5fd48",
+    "fixtures/willow-sound.geojson": "f9c0c534bcba773665c161f41a43d51b1174c3f2255a40d50efbbeb70d9fbf0b",
+    "fixtures/mica-pass.geojson": "721d52142604788363698a2895bade3c539bb11ac62b3fbea2b6a89c3172aaea",
+    "fixtures/tarn-bowl.geojson": "1ddb3c5337b21d52ebc51b3a4bfbbf02207aed36b61c13ad35154b493772350c",
+    "fixtures/linden-park.geojson": "9c1b2b5366f6de1408035fc8f25fba19194b53c23621eb7dce714265ed0d544e",
+    "fixtures/salt-marsh.geojson": "412ee68777bd5cd7b953d9133f57a84dff7f7a942c0e00e71de1c69fe3db43ed",
+    "fixtures/granite-spur.geojson": "2040e256bc23c026201d8a84eb8287141f545d93add807de0436832805b81528",
+    "fixtures/silver-braid.geojson": "394a8dd32db79623a334297e654c8a7f240bca4ae8cbe8256fee4b72e76caecb",
+    "fixtures/cedar-bench.geojson": "7cdf60a975b20873df7e4f5bb1533363616b159a649748b74c313e99330ea1b0",
+    "fixtures/frost-lakes.geojson": "0a6a04edd9d0c77678a31fe9a95bc860ea59ed433f2272f72e20bbbb6fb159f4",
+    "fixtures/elm-hills.geojson": "a4d272e60c2f19c3b147c3c87d62a72f16811cba59e83365287fb51dc01fb553",
+}
+PRACTICE_PINS = {
+    "fixtures/fox-reach.geojson": "0298d8728edcd8187e05b3d7c11b4908ff45b2f1fb71dc96d32b85aa262f1bb5",
+    "fixtures/opal-glen.geojson": "6069e7949683137b8e4e4ac131c54b700cf5d1079b32659798895ae6d41e77ce",
+    "fixtures/pine-inlet.geojson": "6eccf99410fe2dc6a2ffa26d70fc5036bf93c4453bddc3049155c0562e6c8988",
+    "fixtures/birch-beck.geojson": "e4720f967e3a6998e1d26cd61721fb153be22f8f9fed9e80f6f2667f30d7e0ba",
+}
 PINS = {
+    **PRACTICE_PINS,
+    **PILOT_PINS,
     "fixtures/copper-vale.geojson": "28dac7e59e98efc70f7c4adf26556a85ed6d453382e396a1237dbe15ad59a961",
     "fixtures/juniper-wash.geojson": "6b3b6a722efb77b067c989e640f795c02d7d3f0e6a2a2dc652816f652ab9f5cc",
 }
@@ -81,10 +104,17 @@ def read(folder, name):
     return json.loads(local(folder, name).read_bytes())
 
 
+def registered(spec, uri):
+    """The additional synthetic areas only support reviewed print proposals."""
+    if uri in PILOT_PINS or uri in PRACTICE_PINS:
+        return spec["id"].startswith("planned-") and spec["medium"] == "print"
+    return uri in PINS
+
+
 def provenance(spec, art, source):
     item, = spec["sources"]
     uri = item["uri"]
-    require(uri in PINS and spec["synthetic"] and item["id"] == "synthetic"
+    require(registered(spec, uri) and spec["synthetic"] and item["id"] == "synthetic"
             and item["license"] == "Synthetic test data, permitted for project testing"
             and item["approval"] == "approved" and item["snapshot"] == "atlas-v1"
             and all(layer["source_id"] == item["id"] for layer in spec["layers"]), "Unapproved source")
@@ -107,6 +137,10 @@ def provenance(spec, art, source):
 def delivery(spec, art):
     run = validate("run-manifest", read(art, "run.json"))
     require(run["spec_sha256"] == canonical_hash(spec), "Changed specification")
+    if spec.get("id", "").startswith("planned-"):
+        from .planned import binding
+        from .print_stages import check_versions
+        check_versions(binding(spec)["answers"], run["versions"])
     names = {"data.geojson", "atlas.json"}
     if spec["medium"] == "print":
         names.add("atlas.pdf")
@@ -126,7 +160,7 @@ def controls(spec, art, source):
     require(geo["crs"] == manifest["crs"] == "EPSG:4326" and geo["extent"] == manifest["extent"]
             and 0 < geo["tolerance_m"] <= 1 and atlas["crs"] == "EPSG:32626", "Incorrect CRS or tolerance")
     uri = spec["sources"][0]["uri"]
-    require(uri in PINS, "No independent atlas controls")
+    require(registered(spec, uri), "No independent atlas controls")
     features = read(ROOT / "fixtures", Path(uri).name)["features"]
     require(list(GeometryCollection([shape(f["geometry"]) for f in features]).bounds) == geo["extent"],
             "Extent differs from fixture bounds")
@@ -194,6 +228,21 @@ def controls(spec, art, source):
         sheets.append(dict(stops=required, objects=objects, unit=unit, scale=page["scale"], frame=(0, 0, width, height)))
         if request:
             sheets[-1].update(request=request, phase=((y1-x0)*unit) % 8)
+            if request["answers"].get("composition") and request["family"] == "overview":
+                route = geometries["route"][1]
+                order = sorted((route.project(geometries[key][1]), name) for key, name in stops.items())
+                require(len(order) >= 2 and order[0][0] < order[1][0] and order[-2][0] < order[-1][0],
+                        "Ambiguous trail endpoint")
+                sheets[-1]["endpoints"] = order[0][1], order[-1][1]
+            if request["answers"].get("symbols") == "diamond":
+                sheets[-1]["contours"] = [
+                    affine_transform(geom, (unit, 0, 0, -unit, -x0*unit, y1*unit))
+                    for key, (kind, geom) in geometries.items() if key in objects and kind == "contour"]
+            if request["answers"].get("edition") == "classic":
+                sheets[-1]["full_route"] = affine_transform(
+                    geometries["route"][1], (unit, 0, 0, -unit, -x0*unit, y1*unit))
+            if request["answers"].get("edition") == "alpine":
+                sheets[-1]["grid"] = ((-x0*unit) % 15, (y1*unit) % 15)
     require(labeled == set(stops), "Incomplete stop coverage")
     whole = box(pages[0]["extent"][0], pages[0]["extent"][1], *pages[-1]["extent"][2:])
     route = geometries["route"][1]
@@ -233,9 +282,18 @@ def check_marks(sheets, controls, palette):
         n = sheet["page"]
         check = controls[n-1]
         required = check["stops"]
+        if "contours" in check:
+            from .pipelines import registration
+            registration(sheet, check)
+        if "endpoints" in check:
+            from .compositions import endpoints
+            endpoints(sheet["text"], *check["endpoints"])
         if "request" in check:
             from .planned import treatment
             treatment(sheet, check, palette)
+            if "edition" in check["request"]["answers"]:
+                from .editions import check_registration
+                check_registration(sheet, check)
         require(math.dist(sheet["frame"], check.get("frame", FRAME)) <= .05, f"Sheet {n} distorted map frame")
         require(Counter(a["name"] for a in sheet["labels"]) == Counter(s[0] for s in required.values()),
                 f"Sheet {n} missing or unexpected name")
@@ -279,8 +337,18 @@ def check_marks(sheets, controls, palette):
 
 
 def print_sheets(art, spec, count):
-    bottom = 92 + dimensions(spec)[1]
+    from .compositions import placement
+    from . import pipelines
     colors = spec["style"]["palette"]
+    answers = {}
+    if spec.get("id", "").startswith("planned-"):
+        from .planned import binding
+        answers = binding(spec)["answers"]
+    edition, composition = answers.get("edition"), answers.get("composition")
+    width, height = dimensions(spec)
+    position = placement(composition, width, height)
+    top = position.top
+    bottom = top + height
     kinds = {"route": 2.5, "road": 1.5, "stream": 1.1, "contour": .4}
     sheets = []
 
@@ -294,16 +362,28 @@ def print_sheets(art, spec, count):
 
             def offset(rect):
                 x, y, a, b = rect
-                return (x-left, y-92, a-left, b-92)
+                return (x-left, y-top, a-left, b-top)
 
             sheet = dict(page=n, frame=(), labels=[], symbols=[], layers={}, bars=[], words=[], text=[])
             sheet.update(hatches=[], hatched_key=False)
+            symbols = answers.get("symbols")
+            if symbols:
+                pipelines.check_colors(page, colors, (left, top, left+width, bottom))
+                sheet["contours"] = []
+            if composition:
+                from .compositions import verify
+                verify(page, position, left, width, height, colors, n, count, spec["title"], symbols)
+                sheet["composition"] = composition
+            if edition:
+                from .editions import check
+                sheet["edition"] = check(page, edition, spec["title"], bottom, left, colors, position,
+                                         answers.get("pipeline"), symbols)
             for span in (s for block in page.get_text("dict", flags=pdf.TEXT_PRESERVE_SPANS)["blocks"]
                          for line in block["lines"] for s in line["spans"]):
                 name = " ".join(span["text"].split())
                 if name and span.get("alpha", 255) and not span.get("char_flags",0) & 32:
                     sheet["text"].append(name)
-                    if 92 < span["origin"][1] < bottom:
+                    if top < span["origin"][1] < bottom:
                         sheet["labels"].append(dict(name=name, box=offset(span["bbox"]), size=span["size"],
                                                     color=span["color"]))
                     else:
@@ -311,26 +391,33 @@ def print_sheets(art, spec, count):
             for d in page.get_drawings():
                 r = d["rect"]
                 items = d["items"]
-                if abs(r.y0-(bottom+21)) < .1 and r.y0 == r.y1 and d["stroke_opacity"]:
+                if abs(r.y0-position.bar) < .1 and r.y0 == r.y1 and d["stroke_opacity"]:
+                    if composition:
+                        require(matches("ink", d["color"]) and abs(d["width"]-2) < .01
+                                and abs(r.x0-left) < .05 and d["stroke_opacity"] == 1,
+                                "Incorrect scale bar ink, thickness or position")
                     sheet["bars"].append(r.width)
                 if (items[0][0] == "l" and d["stroke_opacity"] and abs(d["width"]-.35) < .01
                         and matches("stream", d["color"])):
-                    if bottom + 37.99 <= r.y0 <= r.y1 <= bottom + 47.01:
+                    if position.wood - 4.51 <= r.y0 <= r.y1 <= position.wood + 4.51:
                         sheet["hatched_key"] = True
                     else:
-                        sheet["hatches"].append([(p.x-left, p.y-92) for p in items[0][1:]])
-                if r.y0 < 91.99 or r.y1 > bottom+.01:
+                        sheet["hatches"].append([(p.x-left, p.y-top) for p in items[0][1:]])
+                if r.y0 < top-.01 or r.y1 > bottom+.01:
                     continue
                 if items[0][0] == "re" and d["stroke_opacity"] and r.width > 300:
                     sheet["frame"] = offset(r)
-                if items[0][0] == "c" and d["fill_opacity"] and matches("ink", d["fill"]):
+                if pipelines.stop_candidate(d) and d["fill_opacity"] and matches("ink", d["fill"]):
                     sheet["symbols"].append(dict(box=offset(r)))
                 if items[0][0] != "l":
                     continue
-                coords = [(p.x-left, p.y-92) for p in [items[0][1], *(item[2] for item in items)]]
+                coords = [(p.x-left, p.y-top) for p in [items[0][1], *(item[2] for item in items)]]
                 if d["stroke_opacity"]:
-                    for kind, width in kinds.items():
-                        if abs(d["width"]-width) < .01 and matches(kind, d["color"]):
+                    for kind, stroke_width in kinds.items():
+                        if abs(d["width"]-stroke_width) < .01 and matches(kind, d["color"]):
+                            if kind == "contour" and symbols:
+                                phase = pipelines.contour(d, symbols)
+                                sheet["contours"].append((coords[0], phase))
                             sheet["layers"].setdefault(kind, []).append(coords)
                 if d["fill_opacity"]:
                     for kind in ("woodland", "water"):
@@ -351,20 +438,62 @@ def boxes(art, spec=None):
     return "9 × 7.25 inch trim with ⅛ inch bleed" if overview else "All 6 × 9 inch trims with ⅛ inch bleed"
 
 
-def rasters(art, settings):
+def rasters(art, settings, spec=None):
+    poppler = False
+    if spec and spec.get("id", "").startswith("planned-"):
+        from .planned import binding
+        poppler = binding(spec)["answers"].get("rasterizer") == "poppler"
     with pdf.open(local(art, "atlas.pdf")) as doc:
         for n, page in enumerate(doc, 1):
             path = local(art, f"page-{n:02}.png")
             paper.raster(path, settings)
             with Image.open(path) as im:
-                require(im.convert("RGB").tobytes() == page.get_pixmap(dpi=settings["dpi"]).samples,
+                if poppler:
+                    from .print_stages import poppler_samples
+                    expected = poppler_samples(page, settings["dpi"], im.size)
+                else:
+                    expected = page.get_pixmap(dpi=settings["dpi"]).samples
+                require(im.convert("RGB").tobytes() == expected,
                         f"Page {n} PNG differs from the PDF")
     return "All page rasters match the PDF at approved DPI"
+
+
+def check_imprint(art, sheets, title, family):
+    """Check what a reader sees and the identity fields exposed by local viewers."""
+    path = local(art, "atlas.pdf")
+    reader = PdfReader(path)
+    fields = reader.metadata or {}
+    allowed = {"/Title", "/Subject", "/Author", "/Producer", "/Creator", "/Keywords",
+               "/CreationDate", "/ModDate", "/Trapped"}
+    require(set(fields) <= allowed and fields.get("/Title") == title
+            and fields.get("/Subject", "") in {"", "unspecified"}
+            and all(not fields.get(k) for k in ("/Author", "/Producer", "/Creator", "/Keywords"))
+            and not reader.xmp_metadata and not reader.outline and not reader.attachments
+            and all(not page.get("/Annots") and not page.get("/Metadata") for page in reader.pages),
+            "Identifying PDF metadata")
+    header = "ROUTE OVERVIEW" if family == "overview" else "ROUTE ATLAS"
+    require(not re.search(rb"chart[\W_]*chandler|reportlab|pypdf", path.read_bytes(), re.I),
+            "Producer mark in PDF objects")
+    for sheet in sheets:
+        texts = sheet["text"]
+        require((sheet.get("composition") or texts[:1] == [header]) and "Synthetic test data" in texts
+                and "Fictional geography / Not for navigation" in texts,
+                "Missing neutral heading, credit or navigation warning")
+        require(not re.search(r"chart[\W_]*chandler|reportlab|pypdf|deterministic", " ".join(texts), re.I),
+                "Producer mark in printed text")
+        with Image.open(local(art, f"page-{sheet['page']:02}.png")) as image:
+            image.load()  # PNG text chunks may follow pixel data.
+            require(set(image.info) <= {"dpi"}, "Unexpected PNG metadata")
 
 
 def layout(spec, art, count):
     sheets = print_sheets(art, spec, count)
     width, height = dimensions(spec)
+    if spec.get("id", "").startswith("planned-"):
+        from .planned import binding
+        request = binding(spec)
+        if request["answers"].get("imprint") == "neutral":
+            check_imprint(art, sheets, spec["title"], request["family"])
     for sheet in sheets:
         left = 63 if sheet["page"] % 2 else 36
         safe = pdf.Rect(left-.5, 35.5, left+width+9.5, height+162.5)
@@ -437,7 +566,7 @@ def inspect_atlas(spec, artifacts: Path, source: Path):
     if printed:
         probe("PRT-01", "Approved trim and bleed", evidence, lambda: boxes(artifacts, spec), "0.5 pt")
         probe("PRT-02", "Raster resolution and PDF parity", "page PNGs",
-              lambda: rasters(artifacts, spec["print"]))
+              lambda: rasters(artifacts, spec["print"], spec))
         sheets = probe("PRT-03", "Safe margins with alternating binding", evidence,
                        (lambda: layout(spec, artifacts, len(plan))) if available else None)
     else:

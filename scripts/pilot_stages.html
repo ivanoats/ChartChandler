@@ -1,0 +1,119 @@
+<!doctype html><html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src 'self' file:;style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none'">
+<title>Copper Vale · Production proofs</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:24px 3vw;max-width:1760px;color:#183435;background:#f5f4ef;font:16px/1.5 system-ui}
+header,nav,footer,.heading,.tools{display:flex;align-items:center;justify-content:space-between;gap:8px 18px;flex-wrap:wrap}
+header,footer{font-size:14px}
+h1,h2{font:normal clamp(36px,4vw,56px)/1.16 Georgia,serif;letter-spacing:-.03em;margin:0}
+h2{font-size:30px}
+nav{justify-content:start;border-block:1px solid #77908b;padding:12px 0 15px;margin-top:18px}
+label{font-size:13px;font-weight:650}
+select,button{font:normal 16px system-ui;background:white;color:inherit;padding:9px 12px;border:1px solid #50726b;border-radius:3px;max-width:100%}
+select{display:block;margin-top:4px;min-width:148px}
+button{cursor:pointer}
+button[aria-pressed=true]{background:#1f5049;color:white}
+:focus-visible{outline:3px solid #b5460e;outline-offset:3px}
+a{color:#145647;text-underline-offset:4px}
+.tools{margin:16px 0}
+p{margin:0;max-width:86ch}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2vw}
+article{border-top:1px solid #91a19b;padding:10px 0 20px}
+article p,aside{font-size:14px;margin:4px 0 12px}
+.window{position:relative;overflow:hidden;box-shadow:0 2px 6px #15353022;background:white;padding:0;width:100%;border:none;display:block;cursor:zoom-in}
+img{display:block;width:100%;pointer-events:none}
+.detail .window{cursor:crosshair;aspect-ratio:1.54}
+.detail img{width:var(--width);position:absolute;left:var(--x);top:var(--y)}
+[hidden]{display:none}
+@media(max-width:760px){section{grid-template-columns:1fr}body{padding:15px}nav{gap:8px}select{min-width:132px}}
+</style>
+<header><h1>Copper Vale</h1><span>Operator proofs · Synthetic geography · Field / Folio</span></header>
+<nav aria-label="Production choices">
+<label>Compare<select id="axis">
+<option value="lettering">Label placement</option><option value="preparation">Geographic preparation</option>
+<option value="rasterizer">Rasterization</option></select></label>
+<label>Sheet<select id="sheet"><option value="overview-01">Overview · ReportLab</option>
+<option value="series-01">West · Press</option><option value="series-02">East · Press</option></select></label>
+<label>Preparation<select id="preparation"><option value="atlas">Atlas</option><option value="survey" selected>Survey</option></select></label>
+<label>Label placement<select id="lettering"><option value="classic">Classic</option><option value="compositor" selected>Compositor</option></select></label>
+<label>Rasterization<select id="rasterizer"><option value="pdfium">PDFium</option><option value="poppler">Poppler</option></select></label>
+</nav>
+<div class="tools"><p id="hint"></p><button id="detail" aria-pressed="false">Inspect detail</button></div>
+<aside id="help">Select a location on either map to magnify both. Use the arrow keys to pan or Escape to reset.</aside>
+<section aria-live="polite" aria-label="Matched proof sheets"></section>
+<footer>Fictional route · Review pending<a href="evidence.json">Factory evidence</a></footer>
+<script>
+const proofs=__PROOFS__;
+const notes={
+  preparation:"Both methods preserve the approved geography. Compare the trail at the frame edge and the stop positions. Survey uses a separate projection, sheet plan and clipping algorithm.",
+  lettering:"Look at the names near Copper Ford. Classic tries individual offsets first. Compositor compares groups of labels and scores how much of the trail, streams and roads they hide.",
+  rasterizer:"These images come from identical PDF bytes. Inspect detail to compare the edges of lettering, fine contours and diamond stops at the original pixel size."
+};
+const field=id=>document.getElementById(id);
+const axes=["preparation","lettering","rasterizer"];
+const panel=document.querySelector("section");
+let detail=false,x=.5,y=.5;
+function zoom(active){
+  detail=active;
+  field("detail").setAttribute("aria-pressed",String(active));
+  field("detail").textContent=active?"Fit sheets":"Inspect detail";
+  panel.classList.toggle("detail",active);
+  for(const win of panel.querySelectorAll(".window")){
+    const img=win.firstChild;
+    if(!active || !img.naturalWidth)continue;
+    const w=img.naturalWidth,h=img.naturalHeight;
+    win.style.setProperty("--width",w+"px");
+    win.style.setProperty("--x",Math.round(Math.min(0,Math.max(win.clientWidth-w,win.clientWidth/2-w*x)))+"px");
+    win.style.setProperty("--y",Math.round(Math.min(0,Math.max(win.clientHeight-h,win.clientHeight/2-h*y)))+"px");
+  }
+}
+function show(){
+  const axis=field("axis").value;
+  const [family,page]=field("sheet").value.split("-");
+  for(const key of axes)field(key).parentElement.hidden=key===axis;
+  field("hint").textContent=notes[axis];
+  panel.replaceChildren();
+  for(const option of field(axis).options){
+    const key=[family,...axes.map(k=>k===axis?option.value:field(k).value)].join("-");
+    const item=proofs[key], folder=item.folder;
+    const card=document.createElement("article");
+    card.innerHTML='<div class="heading"><h2></h2><span><a>PNG ↗</a> &nbsp; <a>PDF ↗</a></span></div><p></p><button class="window" aria-describedby="help"><img></button>';
+    card.querySelector("h2").textContent=option.text;
+    const [full,pdf]=card.querySelectorAll("a"), win=card.querySelector("button"), img=win.firstChild;
+    const scale="1:"+item.scale.toLocaleString("en-US");
+    card.querySelector("p").textContent=scale+" · "+item.attempts+(item.attempts===1?" attempt":" attempts");
+    img.alt=option.text+" · "+field("sheet").selectedOptions[0].text+" · "+scale;
+    img.onload=()=>zoom(detail);
+    img.src=full.href=folder+"page-"+page+".png";
+    pdf.href=folder+"atlas.pdf";
+    win.onclick=event=>{
+      if(event.detail){
+        const r=img.getBoundingClientRect();
+        x=(event.clientX-r.left)/r.width;y=(event.clientY-r.top)/r.height;
+      }
+      zoom(true);
+    };
+    panel.append(card);
+  }
+  zoom(detail);
+}
+for(const input of document.querySelectorAll("select"))input.onchange=()=>{
+  if(input.id==="sheet")x=y=.5;
+  show();
+};
+field("detail").onclick=()=>zoom(!detail);
+window.addEventListener("resize",()=>zoom(detail));
+document.addEventListener("keydown",event=>{
+  if(!detail)return;
+  if(event.key==="Escape"){zoom(false);return}
+  if(event.target.tagName==="SELECT" || !["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(event.key))return;
+  event.preventDefault();
+  x=Math.max(0,Math.min(1,x+.05*((event.key==="ArrowRight")-(event.key==="ArrowLeft"))));
+  y=Math.max(0,Math.min(1,y+.05*((event.key==="ArrowDown")-(event.key==="ArrowUp"))));
+  zoom(true);
+});
+show();
+</script></html>

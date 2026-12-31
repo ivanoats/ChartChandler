@@ -28,7 +28,7 @@ class Font:
 class Sheets:
     """Fixed trim and bleed for a book of equally sized synthetic sheets."""
 
-    def __init__(self, path, title, initial_font, size=(450, 666)):
+    def __init__(self, path, title, initial_font, size=(450, 666), *, neutral=False):
         self.path = path
         width, self.height = size
         self.rect = (0, 0, width, self.height)
@@ -36,8 +36,11 @@ class Sheets:
                              initialFontName=initial_font.name, bleedBox=self.rect,
                              trimBox=(9, 9, width-9, self.height-9))
         self.canvas.setTitle(title)
-        self.canvas.setAuthor("Chart Chandler")
-        self.canvas.setCreator("Chart Chandler")
+        self.neutral = neutral
+        self.canvas.setAuthor("" if neutral else "Chart Chandler")
+        self.canvas.setCreator("" if neutral else "Chart Chandler")
+        if neutral:
+            self.canvas.setProducer("")
         self.count = 0
 
     def start(self, heading=None):
@@ -50,11 +53,18 @@ class Sheets:
             self.canvas.addOutlineEntry(heading, key)
         return self.count
 
-    def save(self):
+    def save(self, *, rasterize=None):
         self.canvas.save()
+        if self.neutral:
+            # Serialize a clean document to omit library comments outside the PDF objects.
+            # Preserve the original page objects, embedded type, boxes and non-identifying title.
+            from pypdf import PdfWriter
+            from io import BytesIO
+            writer = PdfWriter(clone_from=BytesIO(self.path.read_bytes()))
+            writer.write(self.path)
         raw = self.path.read_bytes()
         for index in range(self.count):
-            image = raster(raw, index, 300)
+            image = (rasterize or raster)(raw, index, 300)
             image.save(self.path.with_name(f"page-{index+1:02}.png"), dpi=(300, 300))
 
     def text(self, x, y, label, font, size, color):

@@ -7,10 +7,31 @@ from shapely.geometry import GeometryCollection, shape
 
 from ..contracts import BASE_CHECKS, EXTRA_CHECKS, ROOT, validate
 
+PILOT_CATALOG = {
+    "reed-fen": "16a7601d72cf6b1689a82c1590bc0b7cefb42ddcf18a714a27b89ff820c7b1d1",
+    "basalt-cut": "d20c79c88c249b3e633898c9f7d9f6a4a82f65be92ae923e271934947db5fd48",
+    "willow-sound": "f9c0c534bcba773665c161f41a43d51b1174c3f2255a40d50efbbeb70d9fbf0b",
+    "mica-pass": "721d52142604788363698a2895bade3c539bb11ac62b3fbea2b6a89c3172aaea",
+    "tarn-bowl": "1ddb3c5337b21d52ebc51b3a4bfbbf02207aed36b61c13ad35154b493772350c",
+    "linden-park": "9c1b2b5366f6de1408035fc8f25fba19194b53c23621eb7dce714265ed0d544e",
+    "salt-marsh": "412ee68777bd5cd7b953d9133f57a84dff7f7a942c0e00e71de1c69fe3db43ed",
+    "granite-spur": "2040e256bc23c026201d8a84eb8287141f545d93add807de0436832805b81528",
+    "silver-braid": "394a8dd32db79623a334297e654c8a7f240bca4ae8cbe8256fee4b72e76caecb",
+    "cedar-bench": "7cdf60a975b20873df7e4f5bb1533363616b159a649748b74c313e99330ea1b0",
+    "frost-lakes": "0a6a04edd9d0c77678a31fe9a95bc860ea59ed433f2272f72e20bbbb6fb159f4",
+    "elm-hills": "a4d272e60c2f19c3b147c3c87d62a72f16811cba59e83365287fb51dc01fb553",
+}
 CATALOG = {
     "copper-vale": "28dac7e59e98efc70f7c4adf26556a85ed6d453382e396a1237dbe15ad59a961",
     "juniper-wash": "6b3b6a722efb77b067c989e640f795c02d7d3f0e6a2a2dc652816f652ab9f5cc",
 }
+PRACTICE_CATALOG = {
+    "fox-reach": "0298d8728edcd8187e05b3d7c11b4908ff45b2f1fb71dc96d32b85aa262f1bb5",
+    "opal-glen": "6069e7949683137b8e4e4ac131c54b700cf5d1079b32659798895ae6d41e77ce",
+    "pine-inlet": "6eccf99410fe2dc6a2ffa26d70fc5036bf93c4453bddc3049155c0562e6c8988",
+    "birch-beck": "e4720f967e3a6998e1d26cd61721fb153be22f8f9fed9e80f6f2667f30d7e0ba",
+}
+PLANNED_CATALOG = {**CATALOG, **PILOT_CATALOG, **PRACTICE_CATALOG}
 PROFILES = {
     "atlas-survey-v1": dict(paper="#FBF9EE", ink="#183C35", water="#A6D8E0", land="#F4EEDC",
                             route="#B5361D", road="#FFF9E7", stream="#327D96",
@@ -61,13 +82,13 @@ def inventory(data):
 
 def read(slug, root):
     from . import safe_read
-    if slug not in CATALOG:
+    if slug not in PLANNED_CATALOG:
         raise ValueError("Unknown atlas source")
     try:
         raw = safe_read(root, slug+".geojson")
     except OSError as exc:
         raise ValueError("Cannot open atlas source safely") from exc
-    if hashlib.sha256(raw).hexdigest() != CATALOG[slug]:
+    if hashlib.sha256(raw).hexdigest() != PLANNED_CATALOG[slug]:
         raise ValueError("Wrong atlas digest")
     return raw
 
@@ -82,7 +103,7 @@ def _draft(slug, medium, profile, raw):
         raise ValueError("Invalid atlas treatment")
     layers, extent = inventory(json.loads(raw))
     source = dict(id="synthetic", uri=f"fixtures/{slug}.geojson", license=LICENSE,
-                  snapshot="atlas-v1", sha256=CATALOG[slug], approval="approved")
+                  snapshot="atlas-v1", sha256=PLANNED_CATALOG[slug], approval="approved")
     print_job = medium == "print"
     spec = dict(version="0.1", id=f"{slug}-{profile}-{medium}", title=slug.replace("-", " ").title(),
                 status="draft", synthetic=True, medium=medium,
@@ -120,8 +141,10 @@ def has_atlas_records(spec):
 
 
 def atlas_snapshot(spec, root):
-    slug = next((s for s in CATALOG if spec["sources"][0]["uri"] == f"fixtures/{s}.geojson"), None)
+    slug = next((s for s in PLANNED_CATALOG if spec["sources"][0]["uri"] == f"fixtures/{s}.geojson"), None)
     raw = read(slug, root)
+    if slug not in CATALOG and (not is_planned(spec) or spec["medium"] != "print"):
+        raise ValueError("Pilot sources require a planned print specification")
     if is_planned(spec):
         from ..intake.bridge import resolve
         resolve(spec, root=root)

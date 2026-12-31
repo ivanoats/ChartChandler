@@ -7,8 +7,8 @@ import json
 import re
 
 from chart_chandler.contracts import canonical, digest, validate
-from .atlas import PINS, require
-from .registry import _palette
+from .atlas import PILOT_PINS, PRACTICE_PINS, PINS, registered, require
+from .pipelines import palette
 
 FRAMES = {"overview": [540, 342], "series": [342, 468]}
 
@@ -21,6 +21,8 @@ def binding(spec):
                                   "scale", "page_count", "frame_pt", "label_pt", "hatch"}
             and re.fullmatch(r"[0-9a-f]{64}", request["proposal_sha256"]), "Invalid proposal binding")
     answers = validate("intake/requirements", request["answers"])
+    from .print_stages import check_request
+    check_request(answers)
     key = digest(answers)
     medium = spec["medium"]
     require(request["answers_sha256"] == key and spec["id"] == f"planned-{key}-{medium}"
@@ -28,18 +30,26 @@ def binding(spec):
             "Wrong reader task or answer hash")
     uri = f'fixtures/{answers["geography"].get("source")}.geojson'
     source, = spec["sources"]
-    require(uri in PINS and source["uri"] == uri and source["sha256"] == PINS[uri],
+    require(registered(spec, uri) and source["uri"] == uri and source["sha256"] == PINS[uri],
             "Requested geography differs from the pinned source")
     needs = set(answers["needs"])
     delivery = answers.get("medium", "auto")
     if delivery == "auto":
         delivery = "print" if "interactive" not in needs else "both" if "paper" in needs else "web"
+    if "composition" in answers:
+        require(answers["composition"] in {"folio", "frieze"} and "edition" in answers,
+                "Unknown composition or missing edition")
+    if "edition" in answers:
+        require(answers["edition"] in {"field", "classic", "transit", "alpine"}
+                and answers.get("imprint") == "neutral", "Edition requires a neutral print request")
+    if uri in PILOT_PINS or uri in PRACTICE_PINS or answers.get("imprint") == "neutral":
+        require(delivery == medium == "print", "Pilot areas and neutral imprints require print only")
     require(medium in {"print", "web"} and delivery in {medium, "both"}
             and not (delivery == "web" and "paper" in needs or delivery == "print" and "interactive" in needs),
             "Wrong delivery for reader")
     profile = ("atlas-ink-v1" if "monochrome" in needs else
                "atlas-heath-v1" if "woodland" in needs else "atlas-survey-v1")
-    require(spec["style"]["profile_id"] == profile and spec["style"]["palette"] == _palette(profile)
+    require(spec["style"]["profile_id"] == profile and spec["style"]["palette"] == palette(answers, profile)
             and request["label_pt"] == (14 if "large_type" in needs else 11)
             and request["hatch"] is ({"monochrome", "woodland"} <= needs),
             "Wrong treatment for reader")

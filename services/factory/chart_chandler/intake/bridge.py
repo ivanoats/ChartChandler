@@ -2,7 +2,7 @@
 import json
 
 from ..contracts import ROOT, canonical, digest, validate
-from ..data.atlas import CATALOG, draft
+from ..data.atlas import PLANNED_CATALOG, draft
 from . import propose
 
 
@@ -18,7 +18,7 @@ def _eligible(proposal):
         raise ValueError("Resolve all intake questions before preparing MapSpecs")
     design = proposal["design"]
     slug = proposal["answers"]["geography"].get("source")
-    if slug not in CATALOG or design["source_sha256"] != CATALOG[slug]:
+    if slug not in PLANNED_CATALOG or design["source_sha256"] != PLANNED_CATALOG[slug]:
         raise ValueError("A pinned atlas source with verified rights is required. Bounds alone are advisory.")
     if design["crs"] != "EPSG:32626" or design["scale"] not in (20000, 25000, 30000, 40000):
         raise ValueError("The proposed projection or scale is outside the atlas worker profile")
@@ -44,6 +44,7 @@ def _draft(proposal, medium, root):
                  else f"Use the {scale} reference frames offline with variable zoom.")
     spec.update(id=f'planned-{binding["answers_sha256"]}-{medium}', purpose=answers["purpose"],
                 audience=answers["audience"], medium_rationale=reference + " " + " ".join(design["reasons"]))
+    spec["style"]["palette"] = design["palette"].copy()
     spec["style"]["principles"] = design["hierarchy"].copy()
     unit = "pt" if medium == "print" else "SVG units"
     size = f'{design["label_pt"]} {unit}'

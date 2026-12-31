@@ -218,3 +218,9 @@ The automated S14 matrix is complete for the planned synthetic workflow. A live 
 - An initial regression exposed a 3–1 first-position split in a paired control. Rotation now follows brief identity across orders. The paired test checks a 2–2 split for every brief. A separate sweep checked answer positions across 258 seeds. A two-condition exercise matched 96 artificial rows into 48 pairs.
 - Chromium checked four orders of 12 tasks and 23 sheet presentations each, keyboard navigation, local requests, phone layouts and all 20 operator links. The five map sets still repeat and the imprint identifies the producer. A6 flagged repeat exposure. A8 flagged the imprint and the single production condition.
 - The [21 S13 tests](../runs/s13-focus-final.log) and [316 native regression tests](../runs/s13-final.log) passed without skips, including QGIS 4.4.1 and 224 parity cases across ten schemas. TypeScript checks passed in both apps, along with the S9 and atlas declaration checks. Existing Shapely and SWIG deprecation warnings remain.
+
+## S13 production stages · 2026-12-30 Pacific
+
+The [local rehearsal](s13-pilot.md) now separates geographic preparation, placement and rasterization across two print writers. It covers four practice examples and twelve main questions in four orders. The independent check found five ambiguous direct labels in the first run. After revision, none of the 232 compositor names was closer to a different stop. The revised rehearsal used 56 attempts for 52 synthetic jobs. All remained blocked for review.
+
+The four orders and the standalone export passed keyboard and narrow-screen checks. The operator can compare 36 pairs of sheets from the separate Copper Vale fixtures. See [ADR-032](adr/032-independent-stages.md) for the remaining shared inputs and the limits of this evidence. No human data was collected.

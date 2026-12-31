@@ -16,4 +16,4 @@ Start with the deterministic local baseline. Keep briefs, data, tools and budget
 
 ## S13 engineering rehearsal
 
-The [operator guide](s13-pilot.md) covers the twelve held-out print tasks, deterministic execution, randomized decks and integrity replay. The [methods](research-pilot-methods.md) distinguish software controls from study estimates and document the provisional margins and unavailability of a study sample size.
+The [operator guide](s13-pilot.md) covers the twelve held-out print tasks on different synthetic landscapes, deterministic execution, balanced exposure, neutral previews and integrity replay. The [methods](research-pilot-methods.md) distinguish software controls from study estimates and document the provisional margins and unavailability of a study sample size.

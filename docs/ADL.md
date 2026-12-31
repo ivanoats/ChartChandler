@@ -89,3 +89,23 @@ The isolated [S9 contract inventory](../spec/v0.3/versions.json) was frozen in `
 ## Bundled atlas typefaces · 2026-12-30
 
 [ADR-027](adr/027-bundled-typefaces.md) replaces the macOS system fonts in the route atlas with [pinned Liberation files](../assets/fonts/README.md). Print and web record the same label typeface. Jobs made with the earlier fonts keep their original check.
+
+## Masked pilot orders · 2026-12-30
+
+[ADR-028](adr/028-masked-pilot.md) revises the [S13 rehearsal](s13-pilot.md) with one synthetic landscape per question, balanced positions across orders, a print imprint bound to the approved request and a verified standalone preview. No human study or comparison is authorized.
+
+## Guided pilot orders · 2026-12-30
+
+[ADR-029](adr/029-guided-pilot.md) rotates four print editions across the same twelve briefs and adds four worked examples on separate areas. Practice stays outside scoring. The [operator comparison](s13-pilot.md) stays outside the neutral preview. Recruitment remains on hold.
+
+## Independent print layouts · 2026-12-30
+
+[ADR-030](adr/030-independent-print-layouts.md) crosses two separately designed page compositions with four editions. Planned print jobs bind the selected treatment. A6 measures its delivered marks. [S13](s13-pilot.md) remains a one-producer software rehearsal with separate matched proofs for the operator.
+
+## S13 rendering and visual cues · 2026-12-30
+
+[ADR-031](adr/031-independent-pipelines.md) adds an independent PDF drawing path and crosses both renderers with both palette and symbol choices. One common raster export keeps PDF resource names outside the reader files. The factory remains a single production condition.
+
+## Independent S13 production stages · 2026-12-30
+
+[ADR-032](adr/032-independent-stages.md) separates survey, label placement and rasterization from the chosen PDF writer. Version 6 crosses the new choices with existing treatments. The pinned Poppler executable is local and optional outside this rehearsal. The reader sees neutral PNGs and the operator retains processing evidence.

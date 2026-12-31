@@ -144,7 +144,7 @@ class _Measurements(PDFPageAggregator):
                     items.append(("c", start, *points))
                 start = points[-1]
         if items:
-            self.drawings.append(dict(rect=rect, items=items, width=mark.linewidth,
+            self.drawings.append(dict(rect=rect, items=items, width=mark.linewidth, dash=state.dash,
                                       color=_rgb(state.scolor) if stroke else None,
                                       fill=_rgb(state.ncolor) if fill else None,
                                       stroke_opacity=state.stroke_alpha if stroke else 0,
@@ -176,7 +176,8 @@ class _Measurements(PDFPageAggregator):
         bottom = max(box.y1, y - descent * size)
         key = self.text_object, color, size, y, font.fontname
         if key != self.group_key:
-            self.groups.append(dict(origin=(x, y), size=size, color=color, chars=[], show=self.show_index))
+            self.groups.append(dict(origin=(x, y), size=size, color=color, chars=[], show=self.show_index,
+                                    font=font.fontname.split("+")[-1]))
             self.group_key = key
         self.groups[-1]["chars"].append(dict(text=char.get_text().replace("\t", " ").replace("\xa0", " "),
                                            x0=box.x0, x1=box.x1, top=top, bottom=bottom,
