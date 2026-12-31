@@ -25,6 +25,28 @@ pnpm dev
 
 Open [Plan a map](http://127.0.0.1:3000/plan). Set the task, audience, needs, geography and budget. Studio offers standard routes from the [synthetic catalog](atlas.md#register-a-synthetic-route), including Copper Vale and Juniper Wash. The [Studio setup instructions](../README.md#development-and-review) cover the local API address. Expand **Media, layout and scale limits** to add hard constraints. Choose **Propose design**. Save the answers and proposal JSON before changing a field. Edits clear the recommendation and cancel outstanding requests. The planner retains no session or history.
 
+## Keep names off roads and streams
+
+For a standard synthetic print map, choose **Waterways** and **Print**. Under **Media, layout and scale limits**, select **Keep labels clear of streams**, then **Also keep labels clear of roads**. A leader is the line connecting a displaced name to its stop. The planner favors short leaders with few crossings. Turning off stream clearance clears both choices.
+
+In the JSON requirements, include `"water"` in `needs` and set both `stream_clearance` and `road_clearance` to `true`. Omit the latter to preserve the earlier stream-only placement. These choices require a new proposal and MapSpec. They do not enable any model.
+
+A dense sheet may lack room for every name. The independent evaluator checks the printed name backgrounds against both networks and checks each leader against its own stop. If the bounded placement retries cannot clear the conflicts, review the page budget or try a series at a larger scale. The worker keeps the specified type size and stop locations.
+
+### Compare the two placement options
+
+After [setup](../README.md#set-up-the-workspace), run the rules-only comparison from the repository root.
+
+```sh
+services/factory/.venv/bin/python scripts/compare_clearance.py
+```
+
+Open `index.html` in the directory printed first. The script uses the two synthetic waterway requests from the [paired screen](local-agent-trials.md#compare-stream-placement) in a new test registry. Each pair keeps the geography, scale, type and sheet frames fixed. Follow a name to its stop on each page and trace the road and stream past it. The expected end state is `BLOCKED` for human review and repeatability checks. Test records never approve a map.
+
+The comparison counts text bounds touching centerlines. The combined option also checks the wider painted background against the road casing and stream stroke. Read `measurements.json` for per-sheet counts, total and maximum leader lengths, intersections including those under symbols, and lengths running within 3 pt and 15 degrees of either network. Treat these as review aids. A short line can still point ambiguously.
+
+Check `stream_clearance_fallback` in the render manifest for each sheet and placement mode. In the combined search, `limited:best` means the search stopped with a complete layout and alternatives left to try. The `limited:retained` and `no-fit:retained` outcomes keep the prior positions for independent checks. See [ADR-049](adr/049-road-clearance.md).
+
 ## From the command line
 
 ```sh

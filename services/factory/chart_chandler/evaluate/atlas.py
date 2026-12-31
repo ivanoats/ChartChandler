@@ -150,6 +150,8 @@ def delivery(spec, art):
         from .planned import binding
         from .print_stages import check_versions
         check_versions(binding(spec)["answers"], run["versions"])
+    else:
+        require("road_clearance" not in run["versions"], "Unrequested road clearance")
     names = {"data.geojson", "atlas.json"}
     if spec["medium"] == "print":
         names.add("atlas.pdf")
@@ -260,7 +262,7 @@ def controls(spec, art, source):
     return sheets
 
 
-def label_check(sheets, frame=FRAME, *, ambiguous=()):
+def label_check(sheets, frame=FRAME, *, ambiguous=(), report_all=False):
     """Only confirmed placement defects qualify for automatic repair."""
     count = 0
     problems = []
@@ -281,6 +283,10 @@ def label_check(sheets, frame=FRAME, *, ambiguous=()):
         for (a, rect), (b, other) in combinations(boxes, 2):
             if rect.intersects(other):
                 problems.append(f"Page {page}: {a} / {b} overlap")
+    # Legacy reports show only the first failing group. For network requests
+    # a collision must not hide a road or stream obstruction in the same proof.
+    if report_all:
+        problems.extend(ambiguous)
     if problems:
         raise PlacementDefect(" | ".join(dict.fromkeys(problems)))
     if ambiguous:
@@ -313,6 +319,7 @@ def _attachments(sheet, centres):
 def check_marks(sheets, controls, palette, *, ambiguous=None):
     """Standalone checks reject ambiguous labels. The worker records them under LBL-01."""
     defects = []
+    details = []
     for sheet in sheets:
         n = sheet["page"]
         check = controls[n-1]
@@ -350,6 +357,11 @@ def check_marks(sheets, controls, palette, *, ambiguous=None):
             anchors[name] = matches[0]
         require(len(set(anchors.values())) == len(required), "Ambiguous stop symbols")
         defects.extend(_attachments(sheet, anchors))
+        if check.get("request", {}).get("answers", {}).get("road_clearance"):
+            from .network_clearance import inspect
+            detail, issues = inspect(sheet, check, anchors)
+            details.append(detail)
+            defects.extend(issues)
         # Compare each visible class against the clipped, projected control geometries.
         for kind in ("route", "road", "contour", "stream", "woodland", "water"):
             expected = [g.boundary if "Polygon" in g.geom_type else g
@@ -377,6 +389,8 @@ def check_marks(sheets, controls, palette, *, ambiguous=None):
                      f"{'hatched' if request['hatch'] else 'solid'} woodland, "
                      f"{request['family']} at reference 1:{request['scale']:,}, "
                      f"{request['page_count']} of {request['answers']['page_budget']} sheets.")
+    if details:
+        observed += " " + " ".join(details)
     return observed
 
 
@@ -415,6 +429,8 @@ def print_sheets(art, spec, count):
             sheet = dict(page=n, origin=(left, top), media=(page.mediabox.width, page.mediabox.height),
                          frame=(), labels=[], symbols=[], layers={}, bars=[], words=[], text=[])
             sheet.update(hatches=[], hatched_key=False, leaders=[])
+            if answers.get("stream_clearance"):
+                sheet["backings"] = []
             symbols = answers.get("symbols")
             if symbols:
                 pipelines.check_colors(page, colors, (left, top, left+width, bottom))
@@ -462,6 +478,11 @@ def print_sheets(art, spec, count):
                     continue
                 if items[0][0] == "re" and d["stroke_opacity"] and r.width > 300:
                     sheet["frame"] = offset(r)
+                if "backings" in sheet and items[0][0] == "re" and matches("paper", d["fill"]):
+                    if answers.get("road_clearance"):
+                        require(abs(d["fill_opacity"]-.86) < .001 and not d["stroke_opacity"],
+                                "Changed label background")
+                    sheet["backings"].append(offset(r))
                 if pipelines.stop_candidate(d) and d["fill_opacity"] and matches("ink", d["fill"]):
                     sheet["symbols"].append(dict(box=offset(r)))
                 if items[0][0] != "l":
@@ -478,9 +499,22 @@ def print_sheets(art, spec, count):
                                 and all(m["stroke_opacity"] == 1 and not (m["dash"] or ([], 0))[0]
                                         for m in (backing, d)), "Invalid label leader")
                         sheet["leaders"].append(coords)
-                if d["stroke_opacity"]:
+                # PDF strokes retain a color even at zero alpha. Check protected
+                # strokes before discarding invisible marks from other layers.
+                if d["color"] is not None:
                     for kind, stroke_width in kinds.items():
                         if abs(d["width"]-stroke_width) < .01 and matches(kind, d["color"]):
+                            if answers.get("road_clearance") and kind in ("road", "stream"):
+                                require(abs(d["stroke_opacity"]-1) < .001 and not (d["dash"] or ([], 0))[0],
+                                        f"Changed {kind} stroke")
+                                if kind == "road":
+                                    casing = drawings[i-1]
+                                    require(i and casing["items"] == items and matches("ink", casing["color"])
+                                            and abs(casing["width"]-2.3) < .01
+                                            and abs(casing["stroke_opacity"]-1) < .001
+                                            and not (casing["dash"] or ([], 0))[0], "Changed road casing")
+                            elif not d["stroke_opacity"]:
+                                continue
                             if kind == "contour" and symbols:
                                 phase = pipelines.contour(d, symbols)
                                 sheet["contours"].append((coords[0], phase))
@@ -653,8 +687,13 @@ def inspect_atlas(spec, artifacts: Path, source: Path):
                       lambda: check_marks(sheets, plan, spec["style"]["palette"], ambiguous=ambiguous), "0.10 pt marks")
         probe("GEO-04", "Scale from visible bars", evidence, lambda: scale(sheets, plan, browser), "1 m")
         if marks:
-            probe("LBL-01", "No overlaps or clipping", evidence,
-                  lambda: label_check(sheets, plan[0]["frame"], ambiguous=ambiguous), "measured bounds")
+            expected = "No overlaps or clipping"
+            network = plan[0].get("request", {}).get("answers", {}).get("road_clearance", False)
+            if network:
+                expected += ", backgrounds clear of roads and streams and leaders unobstructed"
+            probe("LBL-01", expected, evidence,
+                  lambda: label_check(sheets, plan[0]["frame"], ambiguous=ambiguous, report_all=network),
+                  "measured bounds")
     probe("VIS-01", "Owner rubric review", "tests/acceptance/review.md")
     probe("RUN-01", "Repetition and recovery", "Separate comparison required")
     for key in sorted(set(spec["acceptance_checks"]) - {c["id"] for c in checks}):

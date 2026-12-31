@@ -21,6 +21,7 @@
 .columns input[type=checkbox] { margin:0; flex:none; width:1.15rem; height:1.15rem; accent-color:#193b30 }
 .columns details { padding:1rem 0; border-bottom:1px solid #afbeaf }
 .columns summary+.grid,.columns details .confirm { margin-top:1rem }
+.columns details .confirm + .confirm { margin:.75rem 0 0 1.75rem }
 .confirm small { display:block; margin-top:.2rem; font:400 .9rem/1.4 system-ui,sans-serif;
   text-transform:none; letter-spacing:normal; color:#4b6558 }
 .actions { display:flex; flex-wrap:wrap; gap:.5rem }

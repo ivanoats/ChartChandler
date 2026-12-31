@@ -21,6 +21,9 @@ BINARY = "faacb4df3736f97600b412286695cabb211f3efcdb19991e6c710883606e9cf9"
 
 
 def check_request(answers):
+    if "road_clearance" in answers:
+        require(answers["road_clearance"] is True and answers.get("stream_clearance") is True,
+                "Road clearance requires stream clearance")
     if CHOICES.keys() & answers.keys():
         require({"composition", "edition", "pipeline", "inks", "symbols"} <= answers.keys()
                 and all(answers.get(k) in v for k, v in CHOICES.items()), "Incomplete print stages")
@@ -32,12 +35,18 @@ def check_versions(answers, versions):
         require(versions.get("stream_clearance") == "1", "Missing or different stream clearance version")
     else:
         require("stream_clearance" not in versions, "Unrequested stream clearance")
+    if answers.get("road_clearance"):
+        require(versions.get("road_clearance") == "1", "Missing or different road clearance version")
+    else:
+        require("road_clearance" not in versions, "Unrequested road clearance")
     if "stream_clearance_fallback" in versions:
         require(answers.get("stream_clearance") is True, "Unrequested stream clearance fallback")
         for note in versions["stream_clearance_fallback"].split(","):
             match = re.fullmatch(r"([1-6]):(preferred|alternates|leaders):"
-                                 r"((?:limited|no-clear-fit):relaxed|(?:limited|no-fit|no-target-fit):retained)", note)
+                                 r"((?:limited|no-clear-fit):relaxed|(?:limited|no-fit|no-target-fit):retained"
+                                 r"|limited:best)", note)
             require(match and int(match[1]) <= answers["page_budget"]
+                    and (match[3] != "limited:best" or answers.get("road_clearance") is True)
                     and not (match[2] == "preferred" and match[3] == "no-target-fit:retained"),
                     "Invalid stream clearance fallback")
     if "rasterizer" not in answers:
