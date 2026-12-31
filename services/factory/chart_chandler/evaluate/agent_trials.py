@@ -12,7 +12,7 @@ import sys
 
 from shapely.geometry import box
 
-from ..contracts import ROOT, canonical, digest, digest_bytes
+from ..contracts import ROOT, canonical, digest, digest_bytes, validate
 from . import atlas, local, planned
 from .atlas import require
 
@@ -193,7 +193,7 @@ def inspect_job(runs, job, expected, *, critic):
         if not critic:
             counts["missed_faults"] += len(defects - collisions)
         else:
-            record = atlas.read(stage("choice" + suffix), "agent-run.json")
+            record = validate("agents/run-manifest-v2", atlas.read(stage("choice" + suffix), "agent-run.json"))
             require(record["version"] == "agents-2" and record["spec_sha256"] == pin
                     and record["attempt"] == index and record["run_sha256"] == digest(run)
                     and record["qa_sha256"] == digest(qa) and record["cost_usd"] == 0, "Unbound critic result")
@@ -204,6 +204,8 @@ def inspect_job(runs, job, expected, *, critic):
                         "Model differs from approval or changed during the trial")
                 if role == "critic":
                     require(turn["image_sha256"] == run["sha256"][f"page-{turn['sheet']:02}.png"], "Wrong image")
+            pages = [turn["sheet"] for turn in record["turns"] if turn["role"] == "critic"]
+            require(pages == ([] if collisions else [s["page"] for s in sheets]), "Wrong critic turn coverage")
             if not collisions:
                 findings = record["findings"]
                 require(len(findings) == len(sheets),
@@ -213,6 +215,7 @@ def inspect_job(runs, job, expected, *, critic):
                     selected, best = index, record
                 counts.update(review_counts(defects, findings))
                 counts["sheets_reviewed"] += len(findings)
+                counts["sheets_abstained"] += sum(f["verdict"] == "abstain" for f in findings)
             else:
                 # Blocking collisions run before the critic. No critic credit for those targets.
                 counts["missed_faults"] += len(defects - collisions)

@@ -49,6 +49,8 @@ class AgentTrials(unittest.TestCase):
             self.assertEqual(result["counts"]["unresolved_faults"], len(measured["faults"]))
             self.assertNotEqual(result["counts"]["unresolved_faults"], len(after["faults"]))
             self.assertTrue(after["faults"])  # Residual stream conflicts preclude a clean screen.
+            self.assertEqual(result["counts"]["sheets_reviewed"], 4)
+            self.assertEqual(result["counts"]["sheets_abstained"], 3)
             self.assertEqual(result["counts"]["automatic_hits"], 3)
             self.assertEqual(result["counts"]["faults_found"], 4)
             self.assertEqual(result["counts"]["repairs"], 2)

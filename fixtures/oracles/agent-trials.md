@@ -1,6 +1,6 @@
 # Phase 7.6 public screening protocol
 
-A6 froze the public cases, repetitions and maximum error counts in [agent-trials.json](agent-trials.json) before the first rehearsal. Any change invalidates older result sheets. These are development controls. Keep independent holdouts out of the checkout and out of all producer prompts. No holdout, live model, manual intake timing or blind preference evidence has been collected.
+A6 froze the public cases, repetitions and maximum error counts in [agent-trials.json](agent-trials.json) before the first rehearsal. Any change invalidates older result sheets. These are development controls. Keep independent holdouts out of the checkout and out of all producer prompts. The public rehearsal supplies no holdout, live model, manual intake timing or blind preference evidence.
 
 From the checkout with the factory environment active, run the offline rehearsal in a new scratch directory.
 
@@ -27,3 +27,18 @@ The four condition labels describe experimental assignments. Only the worker por
 - Report detections by sheet and feature. A hit means correct localization only. The scorer does not interpret the prose diagnosis. Each attempt counts separately. Every condition counts collisions in both `automatic_hits` and `faults_found`. Subtract the former from the latter for additional critic hits. The visual critic only sees sheets after blocking checks pass. Abstentions leave targets missed.
 - Count new defects after every attempted move, including rejected moves. Count resolved and residual defects against the selected candidate. Preserve the prior candidate for ties, lost coverage, fresh concerns or claimed gains on identical images. A print can pass the factory checks and still exceed the trial limits.
 - Compare each condition with the corresponding rules repeat. Missing results remain unobserved. A retention decision requires withheld cases, real operator time, blind judgments and actual model comparisons against the alternatives in the implementation plan.
+
+## Paired local screen
+
+Score a local trial directory offline once its writer has stopped. Substitute the directory containing its approved proposal for `DIR`.
+
+```sh
+python -m chart_chandler.evaluate.agent_screen --runs DIR/ledger \
+  --activity DIR/activity.json --proposal DIR/proposal.json DIR/schedule.json
+```
+
+The schedule predeclares both Juniper Wash tasks and both conditions for every repeat. Rules handle upstream work in both conditions. One local model handles critique and repair in the experimental condition. Compare the reported proposal hash to the one approved before capture. Supplying the proposal checks the repeat count, model, protocol and exact MapSpec hashes. The scorer never calls a model or grants permission.
+
+- A null job ID keeps a planned slot visible. Every assigned job must occur exactly once in the dedicated ledger and schedule. An activity entry or worker start counts as an attempt, including failed captures. Activity and elapsed time are operator records. Without the activity file, a capture that failed before its worker started looks queued. The time summary gives its own denominator.
+- Independent measurement requires a completed, intact worker record. Invalid evidence and partial jobs remain in coverage. They supply no quality score. A measured job may still lack an eligible candidate. Sheet counts include each critique attempt and separately identify abstentions, which cannot earn a hit.
+- Every pair stays visible. Only two selected candidates with identical input hashes produce a difference. Negative values mean fewer remaining measured conflicts on the local candidate. An abstention does not remove a pair. Compare the number paired with the number planned before interpreting any difference. Even complete paired coverage leaves the full Phase 7.6 matrix, independent human evidence and model retention decision open.
