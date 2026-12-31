@@ -89,11 +89,11 @@ class Critic:
         return identity, read_requirements(end["result"].strip().encode())
 
 
-def trial(output):
+def trial(output, *, stream_review=False):
     output.mkdir(mode=0o700)
     (output / "brief.txt").write_text(BRIEF)
     producer = Cartographer()
-    proposal = plan(BRIEF, producer, output / "plan")
+    proposal = plan(BRIEF, producer, output / "plan", stream_review=stream_review)
     print(json.dumps(proposal), flush=True)
     if proposal["status"] != "proposed" or [d["file"] for d in proposal["drafts"]] != ["print.mapspec.json"]:
         raise ValueError("Expected a single print proposal")
@@ -116,6 +116,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--use-subscriptions", action="store_true",
                         help="Send the fixed synthetic task to Codex and pages to Claude Code")
+    parser.add_argument("--stream-review", action="store_true",
+                        help="Start from leader lines and let Codex respond to confirmed stream occlusion")
     args = parser.parse_args()
     if not args.use_subscriptions:
         print(BRIEF + "Preview only. No model calls.")
@@ -125,7 +127,7 @@ def main():
     root.mkdir(exist_ok=True)
     output = root / ("copper-cli-" + uuid4().hex[:12])
     print(output, flush=True)
-    result = trial(output)
+    result = trial(output, stream_review=args.stream_review)
     print(result["status"], [a["placement"] for a in result["attempts"]])
     return int(result["status"] != "needs_human_review")
 

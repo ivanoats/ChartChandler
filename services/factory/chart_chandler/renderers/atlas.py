@@ -265,7 +265,9 @@ class Plate:
             self._prepare(features, page, hatch)
         else:
             raise ValueError("Unknown geographic preparation")
-        if lettering == "compositor":
+        if placement in ("stream_labels", "stream_rings", "crossing_clearance"):
+            from .print.stream_labels import layout
+        elif lettering == "compositor":
             from .print.compositor import layout
         elif lettering == "classic":
             layout = _layout
@@ -322,7 +324,10 @@ class Plate:
     def draw(self, canvas):
         w, h = self.frame
         canvas.area([(0, 0), (w, 0), (w, h), (0, h)], "land")
+        foreground = getattr(canvas, "open_stops", False)
         for kind, coords in self.paths:
+            if foreground and kind == "stream":
+                continue
             if kind in STROKES:
                 if kind == "road":
                     canvas.line(coords, "ink", canvas.road_casing)
@@ -342,6 +347,14 @@ class Plate:
                 canvas.line(label.leader, "ink", .75)
         for stop in self.stops:
             canvas.stop(stop, self.labels[stop["id"]])
+        if foreground:
+            # Draw each original path exactly once. The stream remains visible
+            # through the open center, including where trail and stream meet.
+            for kind, coords in self.paths:
+                if kind == "stream":
+                    if canvas.stream_edge:
+                        canvas.line(coords, "paper", STROKES[kind] + .85)
+                    canvas.line(coords, kind, STROKES[kind])
 
 
 class Svg:
@@ -380,6 +393,8 @@ class Svg:
 class Paper:
     top = 92
     symbols = "round"
+    open_stops = False
+    stream_edge = False
     road_casing = STROKES["road"] + .8
 
     def __init__(self, page, fonts, palette, left, edition=None):
@@ -456,6 +471,19 @@ class Paper:
             self.line(coords, "contour", STROKES["contour"])
 
     def marker(self, xy, *, key=False):
+        if self.open_stops:
+            # One annular filled path with a transparent aperture. A white
+            # center would erase the very crossing the reader needs to see.
+            x, y = xy[0], self.page.height - xy[1]
+            canvas = self.page.canvas
+            ring = canvas.beginPath()
+            ring.arc(x-4, y-4, x+4, y+4, 0, 360)
+            ring.arcTo(x-2.65, y-2.65, x+2.65, y+2.65, 0, -360)
+            ring.close()
+            canvas.setFillColorRGB(*self.palette["ink"])
+            canvas.drawPath(ring, stroke=0, fill=1)
+            return
+
         def paint(r, fill, stroke=None):
             if self.symbols == "round":
                 self.page.draw_circle(xy, r, color=stroke, width=1.4 if stroke else 1, fill=fill)
@@ -568,6 +596,8 @@ class Paper:
             else:
                 if key == "road":
                     self.line([(x, h+43), (x+13, h+43)], "ink", self.road_casing)
+                if key == "stream" and self.stream_edge:
+                    self.line([(x, h+43), (x+13, h+43)], "paper", STROKES[key] + .85)
                 self.line([(x, h+43), (x+13, h+43)], key, STROKES[key])
             self.text(x+16, h+138, name, 9)
             x += advance + gap
@@ -599,11 +629,15 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
         if type(size) is not int or size not in (11, 14) or type(hatch) is not bool:
             raise ValueError("Unsupported label size or woodland treatment")
         placement = "preferred"
+    answers = atlas.get("proposal", {}).get("answers", {})
     if repair is not None:
-        if repair not in ({"placement": "alternates"}, {"placement": "leaders"}):
+        allowed = ["alternates", "leaders"]
+        if (answers.get("stream_review") is True and spec["medium"] == "print"
+                and "water" in answers["needs"] and "imprint" not in answers):
+            allowed.extend(["stream_labels", "stream_rings", "crossing_clearance"])
+        if repair not in [{"placement": name} for name in allowed]:
             raise ValueError("Unsupported atlas repair")
         placement = repair["placement"]
-    answers = atlas.get("proposal", {}).get("answers", {})
     neutral = answers.get("imprint") == "neutral"
     edition = answers.get("edition")
     pipeline = answers.get("pipeline", "reportlab")
@@ -665,6 +699,8 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
         for i, plate in enumerate(plates, 1):
             sheets.start()
             paper = paper_class(sheets, fonts, palette, 63 if i%2 else 36, edition)
+            paper.open_stops = placement in ("stream_rings", "crossing_clearance")
+            paper.stream_edge = placement == "crossing_clearance"
             paper.symbols = answers.get("symbols", "round")
             paper.sheet(title, plate, i, len(plates), neutral=neutral)
         sheets.save(rasterize=rasterize)

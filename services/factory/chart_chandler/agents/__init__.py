@@ -42,7 +42,7 @@ def _page_counts(brief):
     return {counts[m] if m in counts else int(m) if len(m) == 1 else 0 for m in matches}
 
 
-def plan(brief, model, output):
+def plan(brief, model, output, *, stream_review=False):
     if not brief.strip() or len(brief.encode()) > 8192:
         raise ValueError("Expected a fictional brief up to 8 KiB")
     log = []
@@ -55,6 +55,8 @@ def plan(brief, model, output):
         questions.append("How many sheets are available? Specify one to six, for example 'two pages'.")
     answers = {k: advice[k] for k in ("purpose", "audience", "needs", "page_budget", "priority")}
     answers["geography"] = dict(source=advice["source"])
+    if stream_review:
+        answers["stream_review"] = True
     proposal = None if questions else propose(answers)
     result = dict(status="needs_input", questions=questions,
                   drafts=[], advisory_only=True)

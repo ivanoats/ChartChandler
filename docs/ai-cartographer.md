@@ -74,3 +74,27 @@ Claude also flagged a problem outside the label collision check. On sheet 1 the 
 | Sheet 2 | 21.0 mm | 0.0 mm |
 
 For this diagnostic, intersect the blue vector stream paths with the union of the stop label rectangles on each page and convert points to millimetres. This measures overlap with translucent backgrounds. It excludes marker coverage and does not measure how much a reader can see. The nearest crossing lies about 5.46 projected metres from Pine Flats, or 0.27 mm at 1:20,000. These are observations on one brief. They do not establish model superiority or authorize wider repair.
+
+### Stream visibility trial
+
+To repeat the [stream review](adr/038-stream-review.md) with the same synthetic brief, run the following command from the repository root. As above, omit `--use-subscriptions` for a preview without model calls.
+
+```sh
+python -m scripts.copper_vale_cli --use-subscriptions --stream-review
+```
+
+On 2026-12-31 the new baseline matched the previous leader-line PDF byte for byte. Both sheets stayed at 1:20,000 with 14 pt stop labels. Codex received Claude Code’s independent findings along with per-sheet measurements. It chose to move labels, open stop symbols and draw streams over the trail. After fresh criticism, Codex chose a pale edge on the streams and fewer short leaders. Each render passed the nine automated checks. The loop used three Codex turns including planning and six independent sheet reviews.
+
+| Across both sheets | Previous proof | Open rings | Pale edges |
+|---|---:|---:|---:|
+| Label backgrounds over streams | 4 | 0 | 0 |
+| Stream beneath label backgrounds | 27.26 mm | 0 mm | 0 mm |
+| Crossing samples showing stream color | 0/6 | 6/6 | 6/6 |
+
+One crossing appears on both sheets. For each printed intersection of the trail and stream centerlines in the PDF, sample the corresponding PNG pixel. Count a match within 16 RGB units of the stream ink. The sample shows which color is on top. Readers could still infer a crossing on the earlier sheets from the visible approaches.
+
+Claude still questioned the shallow crossing between Mill Gate and Aspen Terrace and the red trail bend under the Pine Flats ring. The second change gave the stream more separation at the cost of trail continuity. Claude judged downscaled sheets. Inspect those two areas at print size before choosing a treatment. Visual signoff remains open.
+
+Replaying the recorded proof responses offline reproduced all three PDF files and all six sheet images byte for byte. This checks the renderer with fixed decisions. It leaves the formal repeatability gate open.
+
+Inspect `proof/summary.json` for measurements, findings and decisions. Each `proof/attempt-N/` contains its own `qa.json`, PDF and sheet images under `render/`. These proofs remain local and advisory.

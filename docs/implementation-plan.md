@@ -1,6 +1,6 @@
 # Chart Chandler implementation plan
 
-Revised 2026-12-30 · The [original vision](research-and-original-plan.md#1-original-request-and-product-vision) is a cartographer who can take a brief, make a map, inspect the result and improve it without prompting at each step. The next milestone is one complete example of that workflow. Keep the existing deterministic factory as a comparison and as the authority for geographic and technical checks.
+Revised 2026-12-31 · The [original vision](research-and-original-plan.md#1-original-request-and-product-vision) is a cartographer who can take a brief, make a map, inspect the result and improve it without prompting at each step. The first synthetic example now runs through two revisions and stops for human review. Keep the existing deterministic factory as a comparison and as the authority for geographic and technical checks.
 
 This plan reconciles the original Linux review at `0c65b58` with [issue #2](https://github.com/ivanoats/ChartChandler/issues/2) and the work merged through `042ae73`. Prioritize the remaining ledger and lease risks while completing the S13 synthetic rehearsal. The four evaluation findings add a parallel workstream. They leave release policy unchanged.
 
@@ -15,9 +15,9 @@ Use the same fictional trail and reader task throughout. Can walk leaders find e
 | C · Autonomous repair | Have the cartographer interpret the criticism and measured failures, choose a permitted change, rerender and repeat both checks. Start with label placement. | Retain each attempt. Stop on unsafe changes, unresolved faults, exhausted budget or insufficient evidence. Show a corrected defect and a case requiring human judgment. |
 | D · Production integration | Bring the proven loop into a versioned worker with durable advice, cancellation and recovery. Add an approved ChatGPT or Claude connection, cross-sheet review, web screenshots and more design tools. | Resume without duplicate calls or stale decisions. Reject authority drift. Compare time, cost, interventions, errors and reader outcomes with the scripted baseline before changing defaults. |
 
-A–C start with opt-in, detached print proofs using a local vision model or an operator-mediated exchange. A shared model with fresh conversations isolates context but can share blind spots. Test a second critic model when available. Never send data off-device automatically. Keep paid services, real datasets and publication out of this milestone. Approval for a changed brief, source, scale, style or feature set requires a new draft.
+A–C start with opt-in, detached print proofs using a local vision model or an operator-mediated exchange. A shared model with fresh conversations isolates context but can share blind spots. The Copper Vale benchmark pairs Codex and Claude Code through an explicit subscription option. Never send data off-device automatically. Keep paid APIs, real datasets and publication out of this milestone. Approval for a changed brief, source, scale, style or feature set requires a new draft.
 
-The [first local trial](ai-cartographer.md#first-synthetic-trial) exercised A–C on one synthetic brief. Next, test a different critic on the same sheets, check whether the recommended change addresses the measured failure and test abstention on unreadable inputs before extending repair authority.
+The [first local trial](ai-cartographer.md#first-synthetic-trial) exercised A–C on one synthetic brief. In the [stream visibility trial](ai-cartographer.md#stream-visibility-trial), Codex responded to Claude Code and cleared four labels from streams. Next, compare how readers trace the two disputed bends at print size, and test critic abstention on unreadable sheets before expanding the experiment.
 
 ## Supporting work
 

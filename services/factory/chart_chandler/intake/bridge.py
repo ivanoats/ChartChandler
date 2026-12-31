@@ -22,6 +22,8 @@ def _eligible(proposal):
         raise ValueError("A pinned atlas source with verified rights is required. Bounds alone are advisory.")
     if design["crs"] != "EPSG:32626" or design["scale"] not in (20000, 25000, 30000, 40000):
         raise ValueError("The proposed projection or scale is outside the atlas worker profile")
+    if proposal["answers"].get("stream_review") and design["family"] != "series":
+        raise ValueError("Stream review requires portrait series sheets")
     if design["label_pt"] not in (11, 14):
         raise ValueError("Unsupported stop label size")
     return ("print", "web") if design["medium"] == "both" else (design["medium"],)
@@ -48,6 +50,11 @@ def _draft(proposal, medium, root):
     spec["style"]["principles"] = design["hierarchy"].copy()
     unit = "pt" if medium == "print" else "SVG units"
     size = f'{design["label_pt"]} {unit}'
+    if answers.get("stream_review"):
+        spec["restrictions"].remove("Only label placement may change during repair.")
+        spec["restrictions"].append(
+            "Stream review may adjust labels and leaders, open stop centers in map and key, "
+            "and bring streams to the foreground with an optional pale edge. Preserve all features, anchors, type and scale.")
     spec["restrictions"].extend([
         f'Keep the {design["family"]} layout at a reference scale of {scale}. '
         f'Use {design["page_count"]} of {answers["page_budget"]} available sheets. '

@@ -1,4 +1,4 @@
-# ADR-031 · Local AI cartography proofs
+# ADR-037 · Local AI cartography proofs
 
 2026-12-30 · Experimental decision for synthetic print proofs
 
