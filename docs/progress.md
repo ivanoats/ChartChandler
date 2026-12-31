@@ -242,3 +242,11 @@ The four orders and the standalone export passed keyboard and narrow-screen chec
 ## E4 advisory provenance · 2026-12-31 Pacific
 
 A0 implemented [ADR-036](adr/036-advisory-provenance.md) and its TypeScript checks. A6 independently authored the acceptance tests. The companion has its own v0.4 pin. Both Python and Ajv accepted the null and synthetic advisory examples and rejected the malformed one. Independent tests replayed frozen print and web bundles and rejected both companion variants even with replacement run pins. Changing one byte of any supplied material failed verification. The owner approved the offline record on 2026-12-31. No model condition ran.
+
+## Phase 3 quickstart · 2026-12-31 Pacific
+
+With the original checkout, `uv sync --project services/factory` could skip the parent Python pin and choose 3.13 on a fresh Mac. The factory now carries a matching `.python-version`. CI compares the two pins. A relative symlink would point outside the standalone source archive. The [quickstart](../README.md#quickstart) uses the same 3.12.14 interpreter as the development workflow. The package's Python compatibility range and the lockfile are unchanged.
+
+The minimum for automatic installation is **uv 0.12.5**. The [release notes](https://github.com/astral-sh/uv/releases/tag/0.12.5) record the addition of CPython 3.12.14. On macOS arm64 with separate empty caches and `UV_PYTHON_PREFERENCE=only-managed`, 0.12.4 could not locate that interpreter. Version 0.12.5 downloaded it, installed from the frozen lock and produced the two Juniper Wash proposals offline. With Python 3.12.14 already installed, even 0.11.32 could read the lock and produce a proposal.
+
+The [Linux job](../.github/workflows/ci.yml) starts in a fresh Ubuntu checkout with uv 0.12.5. It requires the managed interpreter to match the repository pin and disables uv network access after sync. The [verification command](../scripts/verify_setup.py) checks the CLI’s JSON and HTML for two sheets at 1:30,000 and one at 1:40,000. It uses temporary files and requires no approval, browser, QGIS or Node setup. Independent tests also substitute a valid brief for another area and require the check to fail. Full rendering and browser checks stay in the separate factory job.

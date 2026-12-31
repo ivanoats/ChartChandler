@@ -9,8 +9,12 @@ const repo = "https://github.com/ivanoats/ChartChandler";
 const setup = `git clone https://github.com/ivanoats/ChartChandler.git
 cd ChartChandler
 uv sync --project services/factory --frozen`;
+const verify =
+  "uv run --project services/factory --frozen python scripts/verify_setup.py";
 const proposal = `mkdir -p runs
-uv run --project services/factory --frozen chart-chandler propose examples/intake/workshop.json --html runs/proposal.html`;
+uv run --project services/factory --frozen chart-chandler propose examples/intake/workshop.json --html runs/proposal.html > /dev/null`;
+const oneSheet = `sed 's/"page_budget": 2/"page_budget": 1/' examples/intake/workshop.json |
+  uv run --project services/factory --frozen chart-chandler propose - --html runs/one-sheet.html > /dev/null`;
 const web = `pnpm install --frozen-lockfile --ignore-scripts
 pnpm typecheck
 pnpm build
@@ -36,7 +40,7 @@ export default function Docs() {
           <h1>Documentation</h1>
           <p>
             Make your first map proposal with the sample field brief. You can
-            run the whole exercise locally with Git, Python and uv.
+            run the exercise locally on Linux or macOS with Git and uv.
           </p>
         </div>
       </div>
@@ -66,12 +70,22 @@ export default function Docs() {
               <a href="https://docs.astral.sh/uv/getting-started/installation/">
                 uv
               </a>{" "}
-              and clone ChartChandler. The project pins Python 3.12.14. The
-              first sync downloads the dependencies.
+              0.12.5 or later. The first sync downloads the dependencies
+              and Python 3.12.14 if needed.
             </p>
             <Command text={setup} />
             <p>
-              From the repository root, run the proposal command with the{" "}
+              Check the setup from the repository root. After the first sync,
+              this works offline.
+            </p>
+            <Command text={verify} />
+            <p>
+              Look for both Juniper Wash plans in the terminal. Two sheets fit
+              at 1:30,000 and one sheet fits at 1:40,000. The check leaves no
+              proposal files behind.
+            </p>
+            <p>
+              To save a proposal you can open in a browser, use the{" "}
               <a href={repo + "/blob/main/examples/intake/workshop.json"}>
                 workshop brief
               </a>
@@ -88,10 +102,13 @@ export default function Docs() {
           <section id="scale">
             <h2>Compare scales</h2>
             <p>
-              In <code>examples/intake/workshop.json</code>, change{" "}
-              <code>page_budget</code> from 2 to 1. Run the proposal again with{" "}
-              <code>--html runs/one-sheet.html</code> and open both files side
-              by side.
+              Try a one-sheet budget on a copy of the brief. These commands
+              keep the original example intact.
+            </p>
+            <Command text={oneSheet} />
+            <p>
+              Open <code>runs/one-sheet.html</code> and{" "}
+              <code>runs/proposal.html</code> side by side.
             </p>
             <div className="comparison">
               <div>

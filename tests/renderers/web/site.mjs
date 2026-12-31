@@ -150,11 +150,25 @@ try {
       assert((await p.locator(".brief p").innerText()).includes(scale));
     }
     await navigate("Documentation");
-    await button("Copy").first().click();
-    await button("Copied").waitFor();
+    const quickstart = p.locator("#quickstart .command");
+    async function copyCommand(block) {
+      await button("Copy", block).click();
+      await button("Copied", block).waitFor();
+      return p.evaluate(() => navigator.clipboard.readText());
+    }
     assert.match(
-      await p.evaluate(() => navigator.clipboard.readText()),
+      await copyCommand(quickstart.first()),
       /uv sync --project services\/factory --frozen/,
+    );
+    assert.equal(
+      await copyCommand(quickstart.nth(1)),
+      "uv run --project services/factory --frozen python scripts/verify_setup.py",
+    );
+    const oneSheet = await copyCommand(p.locator("#scale .command"));
+    assert.match(oneSheet, /workshop\.json \|/);
+    assert.match(
+      oneSheet,
+      /propose - --html runs\/one-sheet\.html/,
     );
     await navigate("Services");
     await p.getByRole("link", { name: "Discuss a project" }).click();

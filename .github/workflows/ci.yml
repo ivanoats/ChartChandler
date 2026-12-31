@@ -14,6 +14,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  quickstart:
+    name: Linux quickstart with minimum uv
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.5"
+          enable-cache: false
+      - name: Install the pinned Python from scratch and verify both proposals offline
+        shell: bash
+        run: |
+          export UV_CACHE_DIR="$RUNNER_TEMP/quickstart-cache"
+          export UV_PYTHON_INSTALL_DIR="$RUNNER_TEMP/quickstart-python"
+          export UV_PYTHON_PREFERENCE=only-managed
+          unset UV_PYTHON PYTHONPATH
+          cmp .python-version services/factory/.python-version
+          uv --version
+          uv sync --project services/factory --frozen
+          export UV_OFFLINE=1
+          test "$(services/factory/.venv/bin/python -c 'import platform; print(platform.python_version())')" = "$(cat .python-version)"
+          uv run --project services/factory --frozen python scripts/verify_setup.py
+          test ! -e runs
+          mkdir -p runs
+          uv run --project services/factory --frozen chart-chandler propose examples/intake/workshop.json --html runs/proposal.html > /dev/null
+          sed 's/"page_budget": 2/"page_budget": 1/' examples/intake/workshop.json |
+            uv run --project services/factory --frozen chart-chandler propose - --html runs/one-sheet.html > /dev/null
+          grep -q '<dt>Reference scale</dt><dd>1:30,000</dd>' runs/proposal.html
+          grep -q '<dt>Reference scale</dt><dd>1:40,000</dd>' runs/one-sheet.html
+          git diff --exit-code
+
   verify:
     name: Factory, web and packages
     runs-on: ubuntu-24.04

@@ -14,7 +14,7 @@ This plan reconciles the original Linux review at `0c65b58` with [issue #2](http
 | E3 · Diversity | Within-brief comparisons in the operator report | E2 |
 | E4 · Provenance | Offline advisory record, approved 2026-12-31 | No live model access |
 | 2 · Portability | Font reproducibility, Linux tests, local CI-equivalent checks | Verify remaining gaps after PR #6 |
-| 3 · Documentation | Repository rules and link checks landed in [PR #7](https://github.com/ivanoats/ChartChandler/pull/7) | Verify the Linux quickstart |
+| 3 · Documentation | Repository rules and link checks landed in [PR #7](https://github.com/ivanoats/ChartChandler/pull/7) | [One-command setup check](../README.md#quickstart) on clean Linux |
 | 4 · Studio | Helpful errors, isolation, live status and correct coordinates | Live status depends on 1 |
 | 5 · Simplification | Validated catalog and compatible job policies | 2 and a retirement decision |
 | 6 · First real map | One licensed, pinned dataset through both media | 5, owner review and explicit dataset approval |
@@ -99,7 +99,7 @@ The [portability checks](portability.md) now share a single entry point with CI.
 
 [PR #7](https://github.com/ivanoats/ChartChandler/pull/7) merged the updated [agent instructions](../AGENTS.md), [architecture](architecture.md) and [status page](status.md). It separated local proof references from repository links and added a CI check for Markdown targets and headings. Keep those checks and the distinction between status and dated evidence.
 
-**Remaining work.** Reproduce the [quickstart](../README.md) on a clean Linux machine, verify the minimum supported uv version and document one command that proves the setup works. The reported 0.11.32 failure alone does not establish a minimum.
+The [quickstart](../README.md#quickstart) uses uv 0.12.5 or later to install Python 3.12.14 from scratch. A separate [Ubuntu job](../.github/workflows/ci.yml) tests that minimum without a system interpreter or restored cache. It runs the [setup check](../scripts/verify_setup.py) offline and exercises both saved HTML examples. See the [version boundary and reproduction notes](progress.md#phase-3-quickstart--2026-12-31-pacific).
 
 ## Phase 4 · Studio and web map
 

@@ -6,6 +6,7 @@ Last checked 2026-12-31. Update this page when a capability or gate changes, and
 
 | Capability | Where it runs | Guide |
 |---|---|---|
+| Verify the installed proposal CLI with two Juniper Wash budgets | macOS, Linux | [Quickstart](../README.md#quickstart) |
 | Propose a layout and scale from a reader brief | macOS, Linux | [Intake](intake.md) |
 | Route atlas in print and on the web, with label repair | macOS, Linux | [Atlas](atlas.md) |
 | Meridian Reach web map | macOS, Linux | [README](../README.md) |
