@@ -48,3 +48,29 @@ Exit 0 means a proposal or a proof awaiting human review. Exit 1 means questions
 On the local macOS build, Qwen3-VL 4B proposed two 1:20,000 sheets for the example above. A test-only registry supplied a synthetic approval. Independent QA found three overlapping pairs on sheet 1 involving Aspen Terrace, Quarry Steps and Copper Ford. The critic saw garbled text near Copper Ford but also questioned Rail Cut on sheet 2. The cartographer chose leader lines. The second render passed all nine automated checks. The critic still questioned the relationship between bends and streams at Mill Gate and Rail Cut. The explanation focused on Rail Cut despite the measured collisions being on sheet 1.
 
 Replaying those six model responses through the file exchange reproduced both PDF hashes. This tests the handoff, not a second model. A vague workshop request produced questions. This one trial does not establish better design, reliable visual diagnosis or reader success. Owner review and the separate repeatability gate remain open.
+
+## Repeat Copper Vale with Codex and Claude Code
+
+This separate [benchmark](../scripts/copper_vale_cli.py) uses only the fixed fictional brief above. It leaves the ordinary worker, Ollama and manual exchange unchanged. The second command sends synthetic material to the providers and consumes account usage. Check plan limits and any enabled usage credits before running. No model calls occur on preview.
+
+```sh
+python -m scripts.copper_vale_cli
+python -m scripts.copper_vale_cli --use-subscriptions
+```
+
+Use the factory environment from the repository root. The local trial used Codex CLI 0.179.0 signed in with ChatGPT and Claude Code 2.1.358 signed in with Claude Max. The script checks the sign-in methods, omits API keys and provider overrides from each process environment and makes no changes to account settings. These checks cannot establish the balance or prevent the account from consuming additional credits.
+
+Codex receives the brief, then the measured failure and visual findings if repair is permitted. Each Claude Code process receives just the review instructions, response schema, reader task, sheet number and one PNG. It has no file tools, prior review, QA findings or producer explanation. CLI defaults select the models. The benchmark uses a temporary test registry and synthetic approval, never an owner receipt. It records model replies, candidate files and QA in a new local directory under `runs/`. A missing summary indicates an incomplete trial.
+
+### Observations from the first paired run
+
+On 2026-12-31 the CLIs reported `gpt-6.3-astra` and `claude-opus-5-6`. Two Codex turns and four separate Claude reviews produced the same initial and revised PDF bytes as the earlier Qwen trial. Claude identified all three crowded stop names on sheet 1. Codex chose leader lines. All nine machine checks passed after one revision. Human review and the formal repeatability gate remain open.
+
+Claude also flagged a problem outside the label collision check. On sheet 1 the revised label backgrounds still interrupt streams at Aspen Terrace, Quarry Steps, Copper Ford and Rail Cut. On sheet 2 the backgrounds cleared the streams, but the Pine Flats marker still obscures a crossing.
+
+| Stream length beneath label backgrounds at print size | Original | Revised |
+|---|---:|---:|
+| Sheet 1 | 26.9 mm | 27.3 mm |
+| Sheet 2 | 21.0 mm | 0.0 mm |
+
+For this diagnostic, intersect the blue vector stream paths with the union of the stop label rectangles on each page and convert points to millimetres. This measures overlap with translucent backgrounds. It excludes marker coverage and does not measure how much a reader can see. The nearest crossing lies about 5.46 projected metres from Pine Flats, or 0.27 mm at 1:20,000. These are observations on one brief. They do not establish model superiority or authorize wider repair.
