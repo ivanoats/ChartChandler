@@ -48,9 +48,9 @@ The [handoff assessment](handoff-v0.3.md) preserves the original numbering and s
 
 The isolated [S9 contract inventory](../spec/v0.3/versions.json) was frozen in `dbf2ee3`. [Verification evidence](progress.md#handoff-and-contract-freeze--2026-12-29-pacific) covers structural parity and independent binding checks. Existing execution continues under the original contracts.
 
-### Proposed companion to the frozen run · 2026-12-31
+### Accepted companion to the frozen run · 2026-12-31
 
-[ADR-036](adr/036-advisory-provenance.md) proposes a separate versioned record for E4. It binds optional advice to an unchanged v0.3 run. The existing QA and human review authorities continue to use only frozen evidence.
+[ADR-036](adr/036-advisory-provenance.md) records the owner’s approval of a separate offline record for E4. It binds optional advice to an unchanged v0.3 run. The existing QA and human review authorities continue to use only frozen evidence.
 
 ## Synthetic comparisons · 2026-12-29
 

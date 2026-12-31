@@ -1,8 +1,8 @@
 # ADR-036 · Bind advisory provenance to a frozen run
 
-2026-12-31 · Proposed for E4 review · Extends [ADR-013](013-intent-contracts.md), [ADR-015](015-quality-authorities.md) and [ADR-016](016-research-provenance.md)
+2026-12-31 · Accepted for offline advisory provenance · Extends [ADR-013](013-intent-contracts.md), [ADR-015](015-quality-authorities.md) and [ADR-016](016-research-provenance.md)
 
-## Decision under review
+## Decision
 
 Keep the [v0.3 run](../../spec/v0.3/run-manifest.schema.json) intact, with a required null model and zero cost. Changing that schema in place would change its published digest and allow old consumers to encounter advice where they expect none.
 
@@ -28,7 +28,7 @@ All pins use lowercase hexadecimal SHA-256. The [offline helpers](../../services
 
 The field names distinguish the four roles. Identical bytes may legitimately produce identical pins, for example when the answer echoes the input. Python computes structured digests. Ajv checks shape only. The model ID is a caller-supplied label with no independent authentication.
 
-Keep source material private. Digests allow a holder to detect a mismatch. They cannot authenticate a provider or prove a call took place. If an immutable artifact is unavailable, this proposal cannot verify its provenance.
+Keep source material private. Digests allow a holder to detect a mismatch. They cannot authenticate a provider or prove a call took place. If an immutable artifact is unavailable, this record cannot verify its provenance.
 
 ## Authority and verification
 
