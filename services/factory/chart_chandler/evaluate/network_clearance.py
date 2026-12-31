@@ -96,7 +96,9 @@ def inspect(sheet, control, anchors):
     linked = set()
     for line in leaders:
         start, end = line.coords
-        name, = [label for label, xy in anchors.items() if math.dist(start, xy) <= .1]
+        matches = [label for label, xy in anchors.items() if math.dist(start, xy) <= .1]
+        require(len(matches) == 1 and matches[0] not in linked, f"Page {page}: unbound or duplicate leader")
+        name = matches[0]
         linked.add(name)
         require(masks[name].distance(Point(end)) < .05, f"Leader misses background of {name}")
         if line.length > 90.01:

@@ -4,10 +4,11 @@ from shutil import copyfile
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
+from reportlab.pdfgen.canvas import Canvas
 from shapely import LineString, Point
 
-from chart_chandler.contracts import save
-from chart_chandler.evaluate import agent_screen, atlas, network_clearance as network, print_stages
+from chart_chandler.contracts import digest, save
+from chart_chandler.evaluate import agent_screen, atlas, network_clearance as network, planned, print_stages
 from chart_chandler.intake import propose
 from chart_chandler.intake.bridge import drafts
 
@@ -26,6 +27,30 @@ class NetworkClearance(TestCase):
         ]:
             with self.subTest(answers=answers, tools=tools), self.assertRaisesRegex(ValueError, "(?i)road clearance"):
                 print_stages.check_versions(answers, tools)
+
+    def test_best_requires_the_combined_policy_and_a_limited_search(self):
+        stream = dict(stream_clearance=True, page_budget=2)
+        both = dict(stream, road_clearance=True)
+        versions = dict(stream_clearance="1", road_clearance="1")
+        for mode in ("preferred", "alternates", "leaders"):
+            note = f"1:{mode}:limited:best"
+            print_stages.check_versions(both, dict(versions, stream_clearance_fallback=note))
+            with self.assertRaisesRegex(ValueError, "Invalid stream clearance fallback"):
+                print_stages.check_versions(stream, dict(stream_clearance="1", stream_clearance_fallback=note))
+        for note in ("1:preferred:no-fit:best", "1:leaders:no-target-fit:best", "3:leaders:limited:best"):
+            with self.subTest(note=note), self.assertRaisesRegex(ValueError, "Invalid stream clearance fallback"):
+                print_stages.check_versions(both, dict(versions, stream_clearance_fallback=note))
+
+    def test_network_policy_cannot_add_insets(self):
+        task = agent_screen.protocol(True)[0]["maps"]["fork"]
+        for inset in ("crossing_insets", "paired_insets"):
+            spec, = drafts(propose(dict(task, road_clearance=True)), version="0.2")
+            request = spec["reviewed_proposal"]
+            request["answers"][inset] = True
+            request["answers_sha256"] = digest(request["answers"])
+            spec["id"] = "planned-" + request["answers_sha256"] + "-print"
+            with self.subTest(inset=inset), self.assertRaisesRegex(ValueError, "Stream clearance"):
+                planned.binding(spec)
 
     def test_distinguish_dots_points_and_parallel_runs(self):
         sheet = dict(page=1, labels=[], leaders=[[(0, 0), (40, 0)], [(2, 20), (42, 20)]])
@@ -63,6 +88,13 @@ class NetworkClearance(TestCase):
             with self.assertRaisesRegex(ValueError, "background"):
                 network.inspect(dict(sheet, backings=masks), control, anchors)
 
+    def test_leader_must_start_at_one_unique_stop(self):
+        sheet = dict(page=1, labels=[dict(name="Arch", size=11, box=(20, 14, 50, 26))],
+                     backings=[(18, 13, 52, 27)], layers={}, leaders=[[(0, 20), (18, 20)]])
+        for anchors in ({"Arch": (1, 20)}, {"Arch": (0, 20), "Gate": (.05, 20)}):
+            with self.assertRaisesRegex(ValueError, "Page 1: unbound or duplicate leader"):
+                network.inspect(sheet, dict(objects={}), anchors)
+
     def test_new_obstructions_are_reported_even_when_names_overlap(self):
         labels = [dict(name=name, box=(10, 10, 40, 22)) for name in ("Gate", "Arch")]
         sheet = dict(page=1, labels=labels, symbols=[])
@@ -93,6 +125,58 @@ class NetworkClearance(TestCase):
             path.mkdir()
             callbacks[key](spec, paths, path)
         return spec, paths["render"], paths["source"]
+
+    def test_retained_no_fit_still_checks_every_stop_on_paper(self):
+        spec, art, source = self.render(dict(
+            audience="Walkers", purpose="Trace streams along the trail", geography={"source": "juniper-wash"},
+            needs=["paper", "water", "large_type", "woodland", "monochrome"], page_budget=2,
+            stream_clearance=True, road_clearance=True))
+        versions = atlas.read(art, "run.json")["versions"]
+        self.assertEqual(versions["stream_clearance_fallback"], "1:preferred:no-fit:retained")
+        sheets = atlas.layout(spec, art, 2)
+        self.assertEqual([(len(s["symbols"]), len(s["labels"])) for s in sheets], [(6, 6), (5, 5)])
+        self.assertEqual({label["size"] for s in sheets for label in s["labels"]}, {14})
+        report = atlas.inspect_atlas(spec, art, source)
+        self.assertFalse(report["accepted"])
+        rows = {row["id"]: row for row in report["checks"]}
+        for key in ("DEL-01", "GEO-02", "PRT-02"):
+            self.assertEqual(rows[key]["verdict"], "pass", rows[key])
+        self.assertEqual(rows["LBL-01"]["verdict"], "fail")
+        self.assertIn("Raven Ridge / Rim Spur overlap", rows["LBL-01"]["observation"])
+        self.assertIn("Raven Ridge covers a stream", rows["LBL-01"]["observation"])
+
+    def test_network_ink_and_backgrounds_are_checked_inside_the_printed_map(self):
+        task = agent_screen.protocol(True)[0]["maps"]["fork"]
+        spec, = drafts(propose(dict(task, road_clearance=True)), version="0.2")
+        palette = spec["style"]["palette"]
+        art = Path(self.enterContext(TemporaryDirectory()))
+
+        def probe(changed=None, alpha=1, mask=False):
+            canvas = Canvas(str(art/"atlas.pdf"), pagesize=(450, 666))
+            for name, color, weight in (("road casing", "ink", 2.3), ("road stroke", "road", 1.5),
+                                        ("stream stroke", "stream", 1.1)):
+                canvas.setLineWidth(weight)
+                canvas.setStrokeColor(palette[color])
+                canvas.setStrokeAlpha(alpha if name == changed else 1)
+                canvas.line(100, 300, 200, 300)
+            canvas.setFillColor(palette["paper"])
+            # Paper under the key and scale is outside the map.
+            canvas.rect(100, 60, 40, 14, stroke=0, fill=1)
+            if mask:
+                canvas.setFillAlpha(.86)
+                canvas.rect(100, 300, 40, 14, stroke=0, fill=1)
+            canvas.save()
+            return atlas.print_sheets(art, spec, 1)[0]
+
+        for name in ("road casing", "road stroke", "stream stroke"):
+            sheet = probe(name, .9999)
+            self.assertEqual(set(sheet["layers"]), {"road", "stream"})
+            self.assertEqual(sheet["backings"], [])
+            for alpha in (0, .998):
+                with self.subTest(name=name, alpha=alpha), self.assertRaisesRegex(ValueError, "Changed " + name):
+                    probe(name, alpha)
+        with self.assertRaisesRegex(ValueError, "Unexpected label background"):
+            network.inspect(probe(mask=True), dict(objects={}), {})
 
     def test_public_sheets_improve_on_experimental_placement(self):
         measurements = []

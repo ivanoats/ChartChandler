@@ -43,8 +43,10 @@ def check_versions(answers, versions):
         require(answers.get("stream_clearance") is True, "Unrequested stream clearance fallback")
         for note in versions["stream_clearance_fallback"].split(","):
             match = re.fullmatch(r"([1-6]):(preferred|alternates|leaders):"
-                                 r"((?:limited|no-clear-fit):relaxed|(?:limited|no-fit|no-target-fit):retained)", note)
+                                 r"((?:limited|no-clear-fit):relaxed|(?:limited|no-fit|no-target-fit):retained"
+                                 r"|limited:best)", note)
             require(match and int(match[1]) <= answers["page_budget"]
+                    and (match[3] != "limited:best" or answers.get("road_clearance") is True)
                     and not (match[2] == "preferred" and match[3] == "no-target-fit:retained"),
                     "Invalid stream clearance fallback")
     if "rasterizer" not in answers:

@@ -499,17 +499,22 @@ def print_sheets(art, spec, count):
                                 and all(m["stroke_opacity"] == 1 and not (m["dash"] or ([], 0))[0]
                                         for m in (backing, d)), "Invalid label leader")
                         sheet["leaders"].append(coords)
-                if d["stroke_opacity"]:
+                # PDF strokes retain a color even at zero alpha. Check protected
+                # strokes before discarding invisible marks from other layers.
+                if d["color"] is not None:
                     for kind, stroke_width in kinds.items():
                         if abs(d["width"]-stroke_width) < .01 and matches(kind, d["color"]):
                             if answers.get("road_clearance") and kind in ("road", "stream"):
-                                require(d["stroke_opacity"] == 1 and not (d["dash"] or ([], 0))[0],
+                                require(abs(d["stroke_opacity"]-1) < .001 and not (d["dash"] or ([], 0))[0],
                                         f"Changed {kind} stroke")
                                 if kind == "road":
                                     casing = drawings[i-1]
                                     require(i and casing["items"] == items and matches("ink", casing["color"])
-                                            and abs(casing["width"]-2.3) < .01 and casing["stroke_opacity"] == 1
+                                            and abs(casing["width"]-2.3) < .01
+                                            and abs(casing["stroke_opacity"]-1) < .001
                                             and not (casing["dash"] or ([], 0))[0], "Changed road casing")
+                            elif not d["stroke_opacity"]:
+                                continue
                             if kind == "contour" and symbols:
                                 phase = pipelines.contour(d, symbols)
                                 sheet["contours"].append((coords[0], phase))
