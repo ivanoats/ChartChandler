@@ -21,6 +21,25 @@ Try four practice questions. Reveal each worked explanation after making a choic
 
 Use the arrow keys to change tasks and the sheet buttons to follow the trail across a join. **Full size** opens the original 300 dpi PNG. Use the scale bar on a resized screen. Nothing records clicks, answers or time. The four orders use the same tasks and are alternatives for a single exposure.
 
+## Compare design diversity
+
+Use the receipt saved during the [local rehearsal](#reproduce-the-local-rehearsal). This operator command verifies the manifest and replays the original checks in a disposable registry. It writes a new private directory next to the rehearsal. Keep the two folders together so the original sheet images and PDF links work.
+
+```sh
+trial=$(jq -er .directory "$receipt")
+pin=$(jq -er .manifest_sha256 "$receipt")
+comparison=$(mktemp runs/diversity-receipt-XXXXXXXX)
+chart-chandler pilot-diversity "$trial" --sha256 "$pin" > "$comparison"
+jq -r '.report, .measurements' "$comparison"
+node tests/renderers/web/pilot-diversity.mjs "$(jq -er .report "$comparison")"
+```
+
+Keep the report folder and the sealed study folder side by side under their original names. The images and PDF links use relative paths. Open the returned HTML report to compare each set of four final editions. The first sheet links to the whole PDF. Read each row as the largest differences across **all** sheets. The JSON file retains the measurements for individual roles, stops and frames. Only maps for the same task and source are paired. The comparison stops if their scales differ. The four practice maps stay outside the comparison.
+
+An exact set has the same ordered PNG hashes. A close pair meets every [visual threshold](adr/035-visual-convergence.md). The neighbor count includes every map with a close match, even if it could fit into more than one group. The effective count groups editions only when all pairs in a group are close. Inspect groups with little variation before choosing examples. These are provisional indicators. They cannot establish perceptual equivalence or approve a design.
+
+This supplement requires guided plans 3–6, matching private inputs and a compatible environment. Keep the sealed report and reader decks as they were. Never distribute the operator directory to readers.
+
 ## Inspect geographic preparation, label placement and rasterization
 
 Compare the new Copper Vale proofs. Choose one stage and a sheet. Select either map to enlarge both around the same point. Pan with the arrow keys and use Escape to fit both sheets again. The links open the original PNG or PDF.

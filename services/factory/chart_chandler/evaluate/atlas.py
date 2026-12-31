@@ -371,6 +371,11 @@ def check_marks(sheets, controls, palette, *, ambiguous=None):
     return observed
 
 
+def _print_origin(number, position):
+    """A6 page registration, in points from the upper left including bleed."""
+    return (63 if number % 2 else 36), position.top
+
+
 def print_sheets(art, spec, count):
     from .compositions import placement
     from . import pipelines
@@ -382,8 +387,7 @@ def print_sheets(art, spec, count):
     edition, composition = answers.get("edition"), answers.get("composition")
     width, height = dimensions(spec)
     position = placement(composition, width, height)
-    top = position.top
-    bottom = top + height
+    bottom = position.top + height
     kinds = {"route": 2.5, "road": 1.5, "stream": 1.1, "contour": .4}
     sheets = []
 
@@ -393,13 +397,14 @@ def print_sheets(art, spec, count):
     with pdf.open(local(art, "atlas.pdf")) as doc:
         require(len(doc) == count, "Wrong PDF page count")
         for n, page in enumerate(doc, 1):
-            left = 63 if n % 2 else 36
+            left, top = _print_origin(n, position)
 
             def offset(rect):
                 x, y, a, b = rect
                 return (x-left, y-top, a-left, b-top)
 
-            sheet = dict(page=n, frame=(), labels=[], symbols=[], layers={}, bars=[], words=[], text=[])
+            sheet = dict(page=n, origin=(left, top), media=(page.mediabox.width, page.mediabox.height),
+                         frame=(), labels=[], symbols=[], layers={}, bars=[], words=[], text=[])
             sheet.update(hatches=[], hatched_key=False, leaders=[])
             symbols = answers.get("symbols")
             if symbols:
@@ -552,7 +557,7 @@ def layout(spec, art, count):
         if request["answers"].get("imprint") == "neutral":
             check_imprint(art, sheets, spec["title"], request["family"])
     for sheet in sheets:
-        left = 63 if sheet["page"] % 2 else 36
+        left, _ = sheet["origin"]
         safe = pdf.Rect(left-.5, 35.5, left+width+9.5, height+162.5)
         require(spec["title"] in sheet["text"] and all(pdf.Rect(r) in safe for r in sheet["words"]),
                 f"Sheet {sheet['page']} missing title or unsafe text")
