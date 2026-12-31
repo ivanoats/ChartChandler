@@ -1,8 +1,10 @@
 # Synthetic route atlases and autonomous repair
 
-For the latest results use the [task comparison](../runs/treatments-c18haikb/index.html). It includes the corrected trail at North Bluff, Copper Vale sheet 2. The [experiment notes](experiments.md) explain the change and the limits of these tests.
+> Names that start with `runs/` refer to proofs on the maintainer's Mac. They are not in this repository.
 
-The following review predates that correction. Open the [offline review](../runs/atlas-review-oe0ojarg/index.html) on this Mac. On another machine, extract the [review archive](../runs/atlas-review-oe0ojarg.zip) before opening index.html. The files live outside Git. Use the commands below to regenerate them.
+The latest results are in the task comparison (`runs/treatments-c18haikb`), which includes the corrected trail at North Bluff, Copper Vale sheet 2. The [experiment notes](experiments.md) explain the change and the limits of these tests.
+
+The following review predates that correction. It describes the offline review in `runs/atlas-review-oe0ojarg`. Use the commands below to generate your own.
 
 ## Inspect a repair
 

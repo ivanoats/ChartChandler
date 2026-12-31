@@ -1,5 +1,7 @@
 # Local handoff assessment · 2026-12-29
 
+> Commit ids refer to private history from before the public release.
+
 The v0.3 package is suitable as an incremental specification. The working baseline is local commit `25ebf90` on `feature/cartographic-repair`. The only initial untracked file was the owner's specification ZIP. Its SHA-256 was `a550ddebe0b6c62f7b4aa36b03a66eb688b9f8d9fd35fddfc07230a1198b182a`. All 57 extracted payloads match the archive after stripping its top directory. Of these, 22 were identical to local files, 18 differed and 17 had new paths. The original ZIP and sibling folder remain untouched.
 
 ## Reconciliation

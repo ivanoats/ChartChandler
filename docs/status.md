@@ -1,0 +1,31 @@
+# Status
+
+Last checked 2026-12-30. Update this page when a capability or gate changes, and keep dated evidence in the [progress log](progress.md).
+
+## Works today, with synthetic data
+
+| Capability | Where it runs | Guide |
+|---|---|---|
+| Propose a layout and scale from a reader brief | macOS, Linux | [Intake](intake.md) |
+| Route atlas in print and on the web, with label repair | macOS, Linux | [Atlas](atlas.md) |
+| Meridian Reach web map | macOS, Linux | [README](../README.md) |
+| Meridian Reach print sheets, Larchwater guides, terrain study | macOS with pinned QGIS | [QGIS adapter](../adapters/qgis/README.md) |
+| Offline owner review with a durable receipt | macOS, Linux | [Human review](human-review.md) |
+| Recovery after a crash at any stage of a planned job | macOS, Linux | [S14 recovery](s14-recovery.md) |
+
+Pull requests run the atlas, browser, recovery and review tests on Linux. The QGIS tests and the private S13 rehearsal run only on the maintainer's Mac.
+
+## Waiting on a person
+
+- An owner decision on the synthetic print and web pair. No map has been accepted yet.
+- Calibration of the visual rubric with readers.
+- Approval of a first real public dataset, after the synthetic pair is accepted.
+- Separate authorization for any study with human participants.
+
+## Not built
+
+- Maps from real data, arbitrary uploads or live sources.
+- Native print rendering on Linux.
+- Hosting, user accounts or publication from the factory.
+
+The [launch checklist](launch-checklist.md) has the full list of gates.
