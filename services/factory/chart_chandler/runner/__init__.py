@@ -12,6 +12,7 @@ import time
 from contextlib import closing, contextmanager
 from contextvars import ContextVar
 from copy import deepcopy
+from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 from uuid import uuid4
@@ -41,12 +42,33 @@ class Busy(RuntimeError):
     """An unexpired lease is already held or this worker lost its lease."""
 
 
+@dataclass
+class _Claim:
+    worker: Runner
+    job: str
+    token: str
+    expires: float
+    deadline: float
+    stop: threading.Event = field(default_factory=threading.Event)
+
+    def acquire(self, operation):
+        """Retry a SQLite lock boundary only. Never replay events, renames or callbacks."""
+        while True:
+            try:
+                return operation()
+            except sqlite3.OperationalError as error:
+                if not _locked(error):
+                    raise
+                remaining = self.expires - time.time()
+                if remaining <= 0 or self.stop.wait(min(.025, remaining)) or time.time() >= self.expires:
+                    raise Busy("lease lost") from error
+
+
 def checkpoint():
     """Cooperative cancellation and deadline check for adapters."""
     if active := _ACTIVE.get():
-        worker, job, token = active
-        with worker._read() as db:
-            worker._owned(db, job, token)
+        with active.worker._read() as db:
+            active.worker._owned(db, active.job, active.token)
 
 
 def wait_process(process: subprocess.Popen, grace: float = 2) -> int:
@@ -74,7 +96,7 @@ def _bytes(value):
 
 def _locked(error):
     return (isinstance(error, sqlite3.OperationalError)
-            and getattr(error, "sqlite_errorcode", 0) & 0xFF == sqlite3.SQLITE_BUSY)
+            and getattr(error, "sqlite_errorcode", 0) & 0xFF in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED))
 
 
 def _digest(value):
@@ -198,11 +220,41 @@ class Runner:
 
     @contextmanager
     def _open(self, begin, timeout):
-        with closing(sqlite3.connect(self.path, timeout=timeout, isolation_level=None)) as db:
+        claim = _ACTIVE.get()
+        if claim and claim.worker is not self:
+            claim = None
+        with closing(sqlite3.connect(self.path, timeout=0 if claim else timeout, isolation_level=None)) as db:
             db.row_factory = sqlite3.Row
-            db.execute(begin)
-            with db:
+            if begin == "BEGIN":
+                db.execute("PRAGMA query_only=ON")
+            if not claim:
+                db.execute(begin)
+                with db:
+                    yield db
+                return
+
+            # SQLite's default timeout may exceed a live worker's remaining lease.
+            # BEGIN IMMEDIATE reserves a writer. A deferred read takes its shared
+            # lock only on the first SELECT, which can encounter an exclusive lock.
+            claim.acquire(lambda: db.execute(begin))
+            if begin == "BEGIN":
+                claim.acquire(lambda: db.execute("SELECT 1 FROM sqlite_schema LIMIT 1").fetchone())
                 yield db
+                return
+            yield db
+
+            def commit():
+                # A concurrent reader can block COMMIT even after a successful
+                # rename. The reserved writer lock fences other owners until
+                # commit or rollback. Closing on expiry rolls back the pending SQL.
+                now = time.time()
+                if now >= claim.expires:
+                    raise Busy("lease lost")
+                if now >= claim.deadline and self._row(db, claim.job)["state"] not in ("FAILED", "BLOCKED"):
+                    raise Blocked("runtime exhausted")
+                db.commit()
+
+            claim.acquire(commit)
 
     @contextmanager
     def _transaction(self):
@@ -328,22 +380,20 @@ class Runner:
             raise Blocked("runtime exhausted")
         return row
 
-    def _pulse(self, stop, job, token):
-        delay = self.lease / 3
-        while not stop.wait(delay):
-            try:
-                # Short waits let a finished worker stop this thread promptly.
-                with self._open("BEGIN IMMEDIATE", 1) as db:
-                    self._owned(db, job, token)
-                    db.execute("UPDATE jobs SET expires=? WHERE id=?", (time.time() + self.lease, job))
-                delay = self.lease / 3
-            except (Busy, Blocked):
-                return
-            except sqlite3.OperationalError as error:
-                if not _locked(error):
-                    raise
-                # Another writer is active. Keep trying until the lease itself expires.
-                delay = min(0.1, self.lease / 3)
+    def _pulse(self, claim):
+        context = _ACTIVE.set(claim)
+        try:
+            while not claim.stop.wait(self.lease / 3):
+                with self._transaction() as db:
+                    self._owned(db, claim.job, claim.token)
+                    expires = time.time() + self.lease
+                    db.execute("UPDATE jobs SET expires=? WHERE id=?", (expires, claim.job))
+                # Only a durable heartbeat can extend the worker's wait budget.
+                claim.expires = expires
+        except (Busy, Blocked):
+            return
+        finally:
+            _ACTIVE.reset(context)
 
     def run(self, job_id, stages, *, verify, version="0.1", repair=None, verify_evidence=None):
         """Optional trusted policy repair(spec, report, round_number) returns JSON overrides or None.
@@ -370,13 +420,13 @@ class Runner:
                         # A handoff between stages has neither a retry to charge
                         # nor an intent to recover. It still disqualifies a clean run.
                         self._event(db, job, row["state"], "resume")
-                db.execute("UPDATE jobs SET lease=?, expires=? WHERE id=?", (token, time.time() + self.lease, job))
+                claim = _Claim(self, job, token, time.time() + self.lease, row["deadline"])
+                db.execute("UPDATE jobs SET lease=?, expires=? WHERE id=?", (token, claim.expires, job))
         if row["state"] in TERMINAL:
             return self.status(job)
-        stop = threading.Event()
-        heartbeat = threading.Thread(target=self._pulse, args=(stop, job, token), daemon=True)
+        heartbeat = threading.Thread(target=self._pulse, args=(claim,), daemon=True)
         heartbeat.start()
-        context = _ACTIVE.set((self, job, token))
+        context = _ACTIVE.set(claim)
         try:
             try:
                 while row is not None:
@@ -396,7 +446,7 @@ class Runner:
                 raise
         finally:
             _ACTIVE.reset(context)
-            stop.set()
+            claim.stop.set()
             heartbeat.join()
         return self.status(job)
 
