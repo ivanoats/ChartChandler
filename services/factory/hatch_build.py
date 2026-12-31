@@ -1,5 +1,6 @@
 """Include only the synthetic inputs, templates and checks used by the factory."""
 import json
+import re
 from pathlib import Path
 
 from hatchling.builders.hooks.plugin.interface import BuildHookInterface
@@ -29,9 +30,11 @@ class Resources(BuildHookInterface):
             "tests/acceptance/guide.mjs",
             "tests/acceptance/web.mjs",
         ]
-        schema = json.loads((repo / "spec/intake/requirements.schema.json").read_bytes())
-        sources = schema["properties"]["geography"]["oneOf"][0]["properties"]["source"]["enum"]
-        paths.extend(f"fixtures/{slug}.geojson" for slug in sources)
+        catalog = json.loads((repo / "spec/atlas-catalog.json").read_bytes())
+        for slug, item in catalog["sources"].items():
+            if not re.fullmatch(r"[a-z][a-z0-9-]*", slug) or item["file"] != f"{slug}.geojson":
+                raise ValueError("Invalid catalog filename")
+            paths.append("fixtures/" + item["file"])
         for pattern in ("spec/**/*.json", "examples/**/*.json"):
             paths.extend(path.relative_to(repo).as_posix() for path in repo.glob(pattern))
         for relative in paths:

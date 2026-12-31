@@ -10,7 +10,7 @@ const root = resolve(process.argv[2]);
 const json = async file => JSON.parse(await readFile(resolve(root, file), "utf8"));
 const template = await json("template.json");
 const spec = await json("spec.json");
-const count = JSON.parse(spec.restrictions.at(-1)).page_count;
+const count = (spec.reviewed_proposal ?? JSON.parse(spec.restrictions.at(-1))).page_count;
 const browser = await chromium.launch({executablePath: process.env.CHART_CHROMIUM});
 try {
   const page = await browser.newPage({viewport: {width: 1320, height: 900}});

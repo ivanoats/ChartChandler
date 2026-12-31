@@ -6,45 +6,52 @@ import math
 from pathlib import Path
 import re
 import subprocess
+from typing import NamedTuple
 
 from PIL import Image
 from pypdf import PdfReader
-from . import pdf
 from pyproj import Transformer
 from shapely.affinity import affine_transform
 from shapely.geometry import GeometryCollection, MultiLineString, Point, box, shape
 from shapely.ops import transform
 
-from chart_chandler.contracts import ROOT, digest as canonical_hash, validate
-from chart_chandler.evaluate import digest, local, paper
+from ..contracts import ROOT, digest as canonical_hash, require_web_workspace, validate
+from . import digest, local, paper, pdf
 
-# Independently pinned before examining renderer output. Read approved inputs only.
-PILOT_PINS = {
-    "fixtures/reed-fen.geojson": "16a7601d72cf6b1689a82c1590bc0b7cefb42ddcf18a714a27b89ff820c7b1d1",
-    "fixtures/basalt-cut.geojson": "d20c79c88c249b3e633898c9f7d9f6a4a82f65be92ae923e271934947db5fd48",
-    "fixtures/willow-sound.geojson": "f9c0c534bcba773665c161f41a43d51b1174c3f2255a40d50efbbeb70d9fbf0b",
-    "fixtures/mica-pass.geojson": "721d52142604788363698a2895bade3c539bb11ac62b3fbea2b6a89c3172aaea",
-    "fixtures/tarn-bowl.geojson": "1ddb3c5337b21d52ebc51b3a4bfbbf02207aed36b61c13ad35154b493772350c",
-    "fixtures/linden-park.geojson": "9c1b2b5366f6de1408035fc8f25fba19194b53c23621eb7dce714265ed0d544e",
-    "fixtures/salt-marsh.geojson": "412ee68777bd5cd7b953d9133f57a84dff7f7a942c0e00e71de1c69fe3db43ed",
-    "fixtures/granite-spur.geojson": "2040e256bc23c026201d8a84eb8287141f545d93add807de0436832805b81528",
-    "fixtures/silver-braid.geojson": "394a8dd32db79623a334297e654c8a7f240bca4ae8cbe8256fee4b72e76caecb",
-    "fixtures/cedar-bench.geojson": "7cdf60a975b20873df7e4f5bb1533363616b159a649748b74c313e99330ea1b0",
-    "fixtures/frost-lakes.geojson": "0a6a04edd9d0c77678a31fe9a95bc860ea59ed433f2272f72e20bbbb6fb159f4",
-    "fixtures/elm-hills.geojson": "a4d272e60c2f19c3b147c3c87d62a72f16811cba59e83365287fb51dc01fb553",
+
+class Source(NamedTuple):
+    group: str
+    scale: int
+    sheets: int
+    sha256: str
+
+
+# A6 pins come from the original fixtures. These are unplanned series defaults.
+# Reviewed requests get their own independent layout calculation below.
+SOURCES = {
+    "reed-fen": Source("pilot", 20000, 2, "16a7601d72cf6b1689a82c1590bc0b7cefb42ddcf18a714a27b89ff820c7b1d1"),
+    "basalt-cut": Source("pilot", 20000, 2, "d20c79c88c249b3e633898c9f7d9f6a4a82f65be92ae923e271934947db5fd48"),
+    "willow-sound": Source("pilot", 20000, 2, "f9c0c534bcba773665c161f41a43d51b1174c3f2255a40d50efbbeb70d9fbf0b"),
+    "mica-pass": Source("pilot", 20000, 2, "721d52142604788363698a2895bade3c539bb11ac62b3fbea2b6a89c3172aaea"),
+    "tarn-bowl": Source("pilot", 20000, 2, "1ddb3c5337b21d52ebc51b3a4bfbbf02207aed36b61c13ad35154b493772350c"),
+    "linden-park": Source("pilot", 20000, 2, "9c1b2b5366f6de1408035fc8f25fba19194b53c23621eb7dce714265ed0d544e"),
+    "salt-marsh": Source("pilot", 20000, 3, "412ee68777bd5cd7b953d9133f57a84dff7f7a942c0e00e71de1c69fe3db43ed"),
+    "granite-spur": Source("pilot", 20000, 3, "2040e256bc23c026201d8a84eb8287141f545d93add807de0436832805b81528"),
+    "silver-braid": Source("pilot", 20000, 3, "394a8dd32db79623a334297e654c8a7f240bca4ae8cbe8256fee4b72e76caecb"),
+    "cedar-bench": Source("pilot", 20000, 3, "7cdf60a975b20873df7e4f5bb1533363616b159a649748b74c313e99330ea1b0"),
+    "frost-lakes": Source("pilot", 20000, 3, "0a6a04edd9d0c77678a31fe9a95bc860ea59ed433f2272f72e20bbbb6fb159f4"),
+    "elm-hills": Source("pilot", 20000, 3, "a4d272e60c2f19c3b147c3c87d62a72f16811cba59e83365287fb51dc01fb553"),
+    "fox-reach": Source("practice", 20000, 3, "0298d8728edcd8187e05b3d7c11b4908ff45b2f1fb71dc96d32b85aa262f1bb5"),
+    "opal-glen": Source("practice", 20000, 2, "6069e7949683137b8e4e4ac131c54b700cf5d1079b32659798895ae6d41e77ce"),
+    "pine-inlet": Source("practice", 20000, 2, "6eccf99410fe2dc6a2ffa26d70fc5036bf93c4453bddc3049155c0562e6c8988"),
+    "birch-beck": Source("practice", 20000, 2, "e4720f967e3a6998e1d26cd61721fb153be22f8f9fed9e80f6f2667f30d7e0ba"),
+    "copper-vale": Source("standard", 20000, 2, "28dac7e59e98efc70f7c4adf26556a85ed6d453382e396a1237dbe15ad59a961"),
+    "juniper-wash": Source("standard", 20000, 3, "6b3b6a722efb77b067c989e640f795c02d7d3f0e6a2a2dc652816f652ab9f5cc"),
 }
-PRACTICE_PINS = {
-    "fixtures/fox-reach.geojson": "0298d8728edcd8187e05b3d7c11b4908ff45b2f1fb71dc96d32b85aa262f1bb5",
-    "fixtures/opal-glen.geojson": "6069e7949683137b8e4e4ac131c54b700cf5d1079b32659798895ae6d41e77ce",
-    "fixtures/pine-inlet.geojson": "6eccf99410fe2dc6a2ffa26d70fc5036bf93c4453bddc3049155c0562e6c8988",
-    "fixtures/birch-beck.geojson": "e4720f967e3a6998e1d26cd61721fb153be22f8f9fed9e80f6f2667f30d7e0ba",
-}
-PINS = {
-    **PRACTICE_PINS,
-    **PILOT_PINS,
-    "fixtures/copper-vale.geojson": "28dac7e59e98efc70f7c4adf26556a85ed6d453382e396a1237dbe15ad59a961",
-    "fixtures/juniper-wash.geojson": "6b3b6a722efb77b067c989e640f795c02d7d3f0e6a2a2dc652816f652ab9f5cc",
-}
+PINS = {f"fixtures/{slug}.geojson": row.sha256 for slug, row in SOURCES.items()}
+PILOT_PINS = {uri: pin for uri, pin in PINS.items() if SOURCES[Path(uri).stem].group == "pilot"}
+PRACTICE_PINS = {uri: pin for uri, pin in PINS.items() if SOURCES[Path(uri).stem].group == "practice"}
+CRS, PROJECTED_CRS = "EPSG:4326", "EPSG:32626"
 WIDTH, HEIGHT = 342, 468
 FRAME = (0, 0, WIDTH, HEIGHT)
 # A6 geometry expectations. Never derive scale, family or profile from a delivered map.
@@ -157,8 +164,8 @@ def controls(spec, art, source):
     manifest = read(source, "sources.json")
     geo = spec["geography"]
     atlas = read(art, "atlas.json")
-    require(geo["crs"] == manifest["crs"] == "EPSG:4326" and geo["extent"] == manifest["extent"]
-            and 0 < geo["tolerance_m"] <= 1 and atlas["crs"] == "EPSG:32626", "Incorrect CRS or tolerance")
+    require(geo["crs"] == manifest["crs"] == CRS and geo["extent"] == manifest["extent"]
+            and 0 < geo["tolerance_m"] <= 1 and atlas["crs"] == PROJECTED_CRS, "Incorrect CRS or tolerance")
     uri = spec["sources"][0]["uri"]
     require(registered(spec, uri), "No independent atlas controls")
     features = read(ROOT / "fixtures", Path(uri).name)["features"]
@@ -168,7 +175,7 @@ def controls(spec, art, source):
             "Layer inventory differs from control")
     projected = {f["id"]: f for f in atlas["features"]}
     require(len(projected) == len(atlas["features"]) == len(features), "Projected inventory changed")
-    convert = Transformer.from_crs(4326, 32626, always_xy=True)
+    convert = Transformer.from_crs(CRS, PROJECTED_CRS, always_xy=True)
     geometries, stops = {}, {}
     for feature in features:
         key, props = feature["id"], feature["properties"]
@@ -201,8 +208,8 @@ def controls(spec, art, source):
         require(atlas.get("family") == family and all(p.get("frame_pt") == [width, height] for p in pages),
                 "Wrong family or frame for brief")
     else:
-        denominator = 20000
-        count = {"fixtures/copper-vale.geojson": 2, "fixtures/juniper-wash.geojson": 3}[uri]
+        series = SOURCES[Path(uri).stem]
+        denominator, count = series.scale, series.sheets
         require("family" not in atlas and all("frame_pt" not in p for p in pages), "Unexpected trial geometry")
     require(len(pages) == count and all(p["scale"] == denominator for p in pages),
             "Incorrect benchmark sheet count or scale")
@@ -581,6 +588,7 @@ def scale(sheets, controls, browser):
 
 
 def web_sheets(spec, art, count):
+    require_web_workspace()
     try:
         result = subprocess.run(["node", str(ROOT / "tests/acceptance/atlas.mjs"),
                                  str(local(art, "index.html")), str(count), str(dimensions(spec)[0])],
@@ -597,6 +605,8 @@ def web_sheets(spec, art, count):
 
 def inspect_atlas(spec, artifacts: Path, source: Path):
     """Only placement defects are repairable. Never promote incomplete evidence."""
+    if spec["medium"] == "web":
+        require_web_workspace()
     checks = []
 
     def probe(key, expected, evidence, fn=None, tolerance="exact"):

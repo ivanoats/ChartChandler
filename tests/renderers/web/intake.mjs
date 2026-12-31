@@ -10,7 +10,10 @@ const output = await mkdtemp("runs/intake-screen-");
 const json = async path => JSON.parse(await readFile(path,"utf8"));
 const ajv = new Ajv({strict:true});
 const proposed = ajv.compile(await json("spec/intake/proposal.schema.json"));
-const requirements = ajv.compile(await json("spec/intake/requirements.schema.json"));
+const {sources} = await json("spec/atlas-catalog.json");
+const schema = await json("spec/intake/requirements.schema.json");
+schema.properties.geography.oneOf[0].properties.source.enum = Object.keys(sources);
+const requirements = ajv.compile(schema);
 const browser = await chromium.launch({executablePath:process.env.CHART_CHROMIUM});
 console.log(output);
 try {
@@ -51,6 +54,8 @@ try {
     assert.ok(await review.evaluate(el=>document.activeElement===el));
     return result;
   };
+  assert.deepEqual(await control("source").locator("option").evaluateAll(opts=>opts.map(o=>o.value)),
+    ["", ...Object.keys(sources).filter(key=>sources[key].group==="standard")]);
   const example = await json("examples/intake/workshop.json");
   for (const key of ["purpose","audience","page_budget"]) await control(key).fill(String(example[key]));
   await control("source").selectOption(example.geography.source);
@@ -79,7 +84,9 @@ try {
     assert.equal(spec.status,"draft");
     assert.equal(spec.medium,medium);
     assert.equal(spec.id,"planned-"+result.answers_sha256+"-"+medium);
-    assert.deepEqual(JSON.parse(spec.restrictions.at(-1)).answers,result.answers);
+    assert.equal(spec.version,"0.2");
+    assert.deepEqual(spec.reviewed_proposal.answers,result.answers);
+    assert.ok(spec.restrictions.every(text=>!text.startsWith("{")));
     await file.saveAs(output+"/"+medium+".mapspec.json");
   }
   await fit("drafts");

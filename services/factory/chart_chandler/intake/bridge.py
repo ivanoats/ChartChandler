@@ -3,6 +3,7 @@ import json
 
 from ..contracts import ROOT, canonical, digest, validate
 from ..data.atlas import PLANNED_CATALOG, draft
+from ..data.catalog import PROJECTED_CRS, RENDER_SCALES
 from . import propose
 
 
@@ -20,7 +21,7 @@ def _eligible(proposal):
     slug = proposal["answers"]["geography"].get("source")
     if slug not in PLANNED_CATALOG or design["source_sha256"] != PLANNED_CATALOG[slug]:
         raise ValueError("A pinned atlas source with verified rights is required. Bounds alone are advisory.")
-    if design["crs"] != "EPSG:32626" or design["scale"] not in (20000, 25000, 30000, 40000):
+    if design["crs"] != PROJECTED_CRS or design["scale"] not in RENDER_SCALES:
         raise ValueError("The proposed projection or scale is outside the atlas worker profile")
     if proposal["answers"].get("stream_review") and design["family"] != "series":
         raise ValueError("Stream review requires portrait series sheets")
@@ -31,13 +32,13 @@ def _eligible(proposal):
     return ("print", "web") if design["medium"] == "both" else (design["medium"],)
 
 
-def _draft(proposal, medium, root):
+def _draft(proposal, medium, root, version):
     answers, design = proposal["answers"], proposal["design"]
     spec = draft(answers["geography"]["source"], medium, design["profile_id"], root=root)
     if medium == "print" and design["family"] == "overview":
         spec["print"].update(trim_width_in=9, trim_height_in=7.25)
 
-    # Keep the frozen one-medium schema. Each sibling carries the same immutable
+    # Each sibling carries the same immutable
     # request and fingerprint, including the alternatives presented for review.
     binding = dict(version="planned-1", answers=answers, answers_sha256=proposal["answers_sha256"],
                    proposal_sha256=digest(proposal), family=design["family"], scale=design["scale"],
@@ -66,35 +67,49 @@ def _draft(proposal, medium, root):
         spec["restrictions"].append(
             "Allow one north-up crossing detail per header, a violet locator and revised header type. "
             "Enlarge trail, stream and stop geometry 2, 4, 5, 8, 10 or 16 times, centered or framed north or south. Keep the main map unchanged.")
-    spec["restrictions"].extend([
+    spec["restrictions"].append(
         f'Keep the {design["family"]} layout at a reference scale of {scale}. '
         f'Use {design["page_count"]} of {answers["page_budget"]} available sheets. '
-        f'Preserve every stop and set each stop label at {size}.',
-        canonical(binding).decode(),
-    ])
+        f'Preserve every stop and set each stop label at {size}.')
+    if version == "0.1":
+        spec["restrictions"].append(canonical(binding).decode())
+    elif version == "0.2":
+        spec.update(version=version, reviewed_proposal=json.loads(canonical(binding)))
+    else:
+        raise ValueError("Unsupported MapSpec version")
     return validate("mapspec", spec)
 
 
-def drafts(proposal: dict, *, root=ROOT) -> list[dict]:
+def drafts(proposal: dict, *, root=ROOT, version="0.1") -> list[dict]:
     """Produce detached, unregistered MapSpecs in print then web order."""
     validate("intake/proposal", proposal)
     expected = _rebuild(proposal["answers"])
     if canonical(proposal) != canonical(expected):
         raise ValueError("Proposal changed or expired. Replan and review the current recommendation.")
-    return [_draft(expected, medium, root) for medium in _eligible(expected)]
+    return [_draft(expected, medium, root, version) for medium in _eligible(expected)]
 
 
-def resolve(spec: dict, *, root=ROOT) -> dict:
-    """Return the current proposal only if every field of this sibling still matches."""
-    validate("mapspec", spec)
+def reviewed_binding(spec: dict) -> dict:
+    """Read only the binding location defined by this MapSpec version."""
+    if spec["version"] == "0.2":
+        return spec["reviewed_proposal"]
+    if spec["version"] != "0.1":
+        raise ValueError("Unsupported MapSpec version")
     try:
         binding = json.loads(spec["restrictions"][-1])
     except (ValueError, RecursionError) as error:
         raise ValueError("Invalid planned MapSpec binding") from error
     if not isinstance(binding, dict) or binding.get("version") != "planned-1" or "answers" not in binding:
         raise ValueError("Missing planned MapSpec binding")
+    return binding
+
+
+def resolve(spec: dict, *, root=ROOT) -> dict:
+    """Return the current proposal only if every field of this sibling still matches."""
+    validate("mapspec", spec)
+    binding = reviewed_binding(spec)
     proposal = _rebuild(binding["answers"])
     if (spec["medium"] not in _eligible(proposal)
-            or canonical(spec) != canonical(_draft(proposal, spec["medium"], root))):
+            or canonical(spec) != canonical(_draft(proposal, spec["medium"], root, spec["version"]))):
         raise ValueError("MapSpec differs from the current proposal")
     return proposal

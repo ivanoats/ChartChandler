@@ -8,7 +8,9 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 
+from chart_chandler import workspace
 from chart_chandler.runner import Blocked, Busy, Runner, TransientError, wait_process
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -83,6 +85,47 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(self.worker.events(job), events)
         with self.assertRaises(KeyError):
             self.worker.events("../escape")
+
+    def test_installed_web_guard_creates_no_job_or_lease(self):
+        self.spec["medium"] = "web"
+        before = set(self.root.iterdir())
+        with patch.object(workspace, "INSTALLED", True), self.assertRaisesRegex(ValueError, "source checkout"):
+            self.enqueue()
+        self.assertEqual(set(self.root.iterdir()), before)
+        self.assertEqual(self.worker.recent(), [])
+
+        job = self.enqueue()
+        with self.worker._read() as db:
+            original = dict(self.worker._row(db, job))
+        events = self.worker.events(job)
+        with patch.object(workspace, "INSTALLED", True), self.assertRaisesRegex(ValueError, "source checkout"):
+            self.run_job(job)
+        with self.worker._read() as db:
+            self.assertEqual(dict(self.worker._row(db, job)), original)
+        self.assertEqual(self.worker.events(job), events)
+
+        # An ordinary checkout can still run the job. A terminal read needs no web assets.
+        result = self.run_job(job)
+        self.assertEqual(result["state"], "PACKAGED")
+        events = self.worker.events(job)
+        with patch.object(workspace, "INSTALLED", True):
+            self.assertEqual(self.run_job(job), result)
+            self.assertEqual(self.worker.events(job), events)
+            self.spec["medium"] = "print"
+            self.assertEqual(self.run_job(self.enqueue())["state"], "PACKAGED")
+
+    def test_installed_guard_authenticates_input_before_parsing(self):
+        job = self.enqueue()
+        path = self.root / job / "spec.json"
+        path.write_bytes(b"invalid JSON")
+        with patch.object(workspace, "INSTALLED", True), self.assertRaisesRegex(Blocked, "digest mismatch"):
+            self.run_job(job)
+        target = path.rename(path.with_suffix(".saved"))
+        path.symlink_to(target)
+        with patch.object(workspace, "INSTALLED", True), self.assertRaisesRegex(Blocked, "symlink"):
+            self.run_job(job)
+        self.assertEqual(self.worker.status(job)["state"], "APPROVED")
+        self.assertEqual(len(self.worker.events(job)), 1)
 
     def test_missing_auth_or_budget(self):
         for approval in (None, {}, {"max_cost_usd": 1}):

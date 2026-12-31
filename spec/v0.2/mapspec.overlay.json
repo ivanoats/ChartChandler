@@ -1,0 +1,24 @@
+{
+  "version": {"const": "0.2"},
+  "id": {"type": "string", "pattern": "^planned-[0-9a-f]{64}-(print|web)$"},
+  "status": {"const": "draft"},
+  "synthetic": {"const": true},
+  "medium": {"enum": ["print", "web"]},
+  "reviewed_proposal": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["version", "answers", "answers_sha256", "proposal_sha256", "family", "scale", "page_count", "frame_pt", "label_pt", "hatch"],
+    "properties": {
+      "version": {"const": "planned-1"},
+      "answers": {"type": "object"},
+      "answers_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+      "proposal_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+      "family": {"enum": ["series", "overview"]},
+      "scale": {"type": "integer", "minimum": 1},
+      "page_count": {"type": "integer", "minimum": 1, "maximum": 6},
+      "frame_pt": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "exclusiveMinimum": 0}},
+      "label_pt": {"enum": [11, 14]},
+      "hatch": {"type": "boolean"}
+    }
+  }
+}

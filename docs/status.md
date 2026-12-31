@@ -9,6 +9,7 @@ Last checked 2026-12-31. Update this page when a capability or gate changes, and
 | Verify the installed proposal CLI with two Juniper Wash budgets | macOS, Linux | [Quickstart](../README.md#quickstart) |
 | Follow a selected job through retries, failure or completion and inspect isolated previews | macOS, Linux | [Studio](../README.md#development-and-review) |
 | Propose a layout and scale from a reader brief | macOS, Linux | [Intake](intake.md) |
+| Register an ordinary synthetic route and check independent expectations | macOS, Linux | [Source catalog](atlas.md#register-a-synthetic-route) |
 | Route atlas in print and on the web, with label repair | macOS, Linux | [Atlas](atlas.md) |
 | Meridian Reach web map | macOS, Linux | [README](../README.md) |
 | Meridian Reach print sheets, Larchwater guides, terrain study | macOS with pinned QGIS | [QGIS adapter](../adapters/qgis/README.md) |

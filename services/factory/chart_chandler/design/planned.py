@@ -3,7 +3,7 @@ import json
 
 from ..contracts import ROOT, digest
 from ..data.atlas import is_planned, read
-from ..intake.bridge import resolve
+from ..intake.bridge import resolve, reviewed_binding
 
 
 def plan_for(spec, collection):
@@ -12,7 +12,7 @@ def plan_for(spec, collection):
         return registered(spec, collection)
 
     proposal = resolve(spec)
-    binding = json.loads(spec["restrictions"][-1])
+    binding = reviewed_binding(spec)
     selected = proposal["design"]
     slug = proposal["answers"]["geography"]["source"]
     if digest(collection) != digest(json.loads(read(slug, ROOT))):

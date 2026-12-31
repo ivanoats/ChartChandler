@@ -2,14 +2,21 @@ import {factoryUrl} from "../factory";
 import Ajv2020 from "ajv/dist/2020";
 import schema from "../../../../spec/intake/proposal.schema.json";
 
+import overlay from "../../../../spec/v0.2/mapspec.overlay.json";
 import mapspec from "../../../../spec/mapspec.schema.json";
 
 const ajv = new Ajv2020({strict:true});
 const proposal = ajv.compile(schema);
-const validDrafts = ajv.compile({
-  type:"object", required:["drafts"], additionalProperties:false,
-  properties:{drafts:{type:"array", minItems:1, maxItems:2, items:mapspec}}
-});
+const reviewed = ajv.compile({...mapspec, properties:{...mapspec.properties, ...overlay},
+  required:[...mapspec.required, "reviewed_proposal"]});
+
+function validDrafts(value:unknown) {
+  if (!value || typeof value !== "object" || !("documents" in value) || Object.keys(value).length !== 1)
+    return false;
+  const docs = value.documents;
+  return Array.isArray(docs) && docs.length >= 1 && docs.length <= 2 &&
+    docs.every(doc => typeof doc === "string" && reviewed(JSON.parse(doc)));
+}
 const headers = {"Cache-Control": "no-store"};
 
 // The browser may request two stateless calculations. Neither registers a draft.
@@ -27,7 +34,7 @@ export async function calculate(request: Request, operation: "proposals" | "prop
   const body = await request.arrayBuffer();
   if (body.byteLength !== Number(length)) return new Response(null, {status:400});
   try {
-    const response = await fetch(factoryUrl(operation), {
+    const response = await fetch(factoryUrl(operation === "proposals" ? operation : "proposal-drafts?version=0.2"), {
       method:"POST", headers:{"Content-Type":"application/json"}, body,
       cache:"no-store", redirect:"error", signal:AbortSignal.timeout(5000)
     });

@@ -147,3 +147,7 @@ The isolated [S9 contract inventory](../spec/v0.3/versions.json) was frozen in `
 ## Agent stages in jobs · 2026-12-31
 
 [ADR-042](adr/042-agent-jobs.md) adds a kind of print job that records an agent's review and its choice of label repair. It replays saved answers, has a zero spending limit and still stops for a person.
+
+## Reviewed proposal field · 2026-12-31
+
+[ADR-043](adr/043-reviewed-mapspec.md) proposes MapSpec 0.2 for new proposal drafts. It keeps the reviewed plan separate from readable restrictions and preserves 0.1 approvals, revisions and job history.

@@ -13,7 +13,7 @@ from .intake import propose
 from .intake.request import read_requirements
 from .store import DraftStore
 from .runner import Runner
-from .contracts import ROOT, WORKSPACE, ContractValidator, canonical
+from .contracts import ROOT, WORKSPACE, ContractValidator, canonical, mapspec_validator
 
 
 class DraftRecord(BaseModel):
@@ -27,7 +27,7 @@ class DraftRecord(BaseModel):
 def create_app(schema_path: Path, db_path: Path) -> FastAPI:
     schema = json.loads(schema_path.read_text())
     ContractValidator.check_schema(schema)
-    validator = ContractValidator(schema)
+    legacy = ContractValidator(schema)
     store = DraftStore(db_path)
     jobs = Runner(db_path.parent)
     app = FastAPI(title="Chart Chandler local registry", version="0.3.1",
@@ -73,12 +73,16 @@ def create_app(schema_path: Path, db_path: Path) -> FastAPI:
         return JSONResponse(propose(request.state.answers), headers={"Cache-Control": "no-store"})
 
     @app.post("/v1/proposal-drafts")
-    def proposal_drafts(request: Request):
+    def proposal_drafts(request: Request, version: str = "0.1"):
         from .intake.bridge import drafts
         try:
-            specs = drafts(request.state.answers)
+            specs = drafts(request.state.answers, version=version)
         except (ValueError, RecursionError, OverflowError) as error:
             raise HTTPException(422, str(error)[:400]) from error
+        if version == "0.2":
+            # Keep canonical numbers intact across JavaScript download and re-registration.
+            documents = [canonical(spec).decode() for spec in specs]
+            return JSONResponse({"documents": documents}, headers={"Cache-Control": "no-store"})
         return JSONResponse({"drafts": specs}, headers={"Cache-Control": "no-store"})
 
     @app.get("/v1/drafts", response_model=list[DraftRecord])
@@ -94,7 +98,8 @@ def create_app(schema_path: Path, db_path: Path) -> FastAPI:
 
     @app.post("/v1/drafts", response_model=DraftRecord, status_code=201)
     def create_draft(spec: dict[str, Any]):
-        errors = list(validator.iter_errors(spec))
+        contract = mapspec_validator(spec, legacy=legacy)
+        errors = list(contract.iter_errors(spec))
         if errors:
             raise HTTPException(422, [{"path": error.json_path, "message": error.message} for error in errors])
         try:

@@ -11,32 +11,28 @@ import threading
 import time
 from contextlib import closing, contextmanager
 from contextvars import ContextVar
-from copy import deepcopy
 from dataclasses import dataclass, field
-from functools import partial
 from pathlib import Path
 from uuid import uuid4
 
-STAGES = {"source": "SOURCING", "design": "DESIGNING", "render": "RENDERING", "evaluate": "EVALUATING"}
-PLANNED_VERSION = "factory-0.3.1-planned"
-ATTEMPT = ("render", "candidate", "evaluate", "evidence")
-PENDING_VERSION = "factory-0.3.1-pending"
-PENDING_STAGES = {
-    "source": "SOURCING", "design": "DESIGNING", "selection": "SELECTING",
-    "render": "RENDERING", "candidate": "RECORDING", "evaluate": "EVALUATING",
-    "evidence": "REVIEW_PENDING",
-}
-AGENT_VERSION = "factory-0.3.1-agents"
-AGENT_ATTEMPT = (*ATTEMPT, "critique", "choice")
-AGENT_STAGES = {**PENDING_STAGES, "critique": "CRITIQUING", "choice": "CHOOSING"}
-# Jobs that archive whole attempts: every stage, then the ones each attempt repeats.
-PLANNED = {PLANNED_VERSION: (PENDING_STAGES, ATTEMPT), AGENT_VERSION: (AGENT_STAGES, AGENT_ATTEMPT)}
+from .. import workspace
+from ..hashing import canonical, digest, digest_bytes
+from .policies import (
+    AGENT_ATTEMPT as AGENT_ATTEMPT,
+    AGENT_STAGES as AGENT_STAGES,
+    AGENT_VERSION as AGENT_VERSION,
+    ATTEMPT as ATTEMPT,
+    PENDING_STAGES as PENDING_STAGES,
+    PENDING_VERSION as PENDING_VERSION,
+    PLANNED as PLANNED,
+    PLANNED_VERSION as PLANNED_VERSION,
+    STAGES as STAGES,
+    Blocked,
+    for_version,
+)
+
 TERMINAL = {"PACKAGED", "BLOCKED", "FAILED", "CANCELLED"}
 _ACTIVE = ContextVar("current_worker", default=None)
-
-
-class Blocked(ValueError):
-    """Permanent policy or input failure."""
 
 
 class TransientError(Exception):
@@ -103,17 +99,9 @@ def wait_process(process: subprocess.Popen, grace: float = 2) -> int:
         raise
 
 
-def _bytes(value):
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode()
-
-
 def _locked(error):
     return (isinstance(error, sqlite3.OperationalError)
             and getattr(error, "sqlite_errorcode", 0) & 0xFF in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED))
-
-
-def _digest(value):
-    return hashlib.sha256(value).hexdigest()
 
 
 def _sync_dir(path):
@@ -193,7 +181,7 @@ def _correction(spec, report, required, repair, number, manifests, records):
     if not isinstance(overrides, dict) or not overrides:
         raise Blocked("invalid repair")
     pins = {("evaluation" if k == "evaluate" else k) + "_manifest": manifests[k] for k in records}
-    return dict(round=number, overrides=json.loads(_bytes(overrides)), blocking=sorted(checks),
+    return dict(round=number, overrides=json.loads(canonical(overrides)), blocking=sorted(checks),
                 failures=sorted(k for k, v in checks.items() if v == "fail"), **pins)
 
 
@@ -311,6 +299,8 @@ class Runner:
 
     def enqueue(self, spec: dict, approval: dict, *, version="0.1") -> str:
         """Store a preverified pair. The worker verifies both again on every claim."""
+        if spec.get("medium") == "web":
+            workspace.require_web_workspace()
         limits = spec["limits"]
         if (not isinstance(approval, dict) or spec.get("synthetic") is not True
                 or any(type(value) not in (int, float) or value != 0
@@ -320,16 +310,16 @@ class Runner:
         path = self.runs / job
         path.mkdir(mode=0o700)
         (path / "attempts").mkdir()
-        if version == PENDING_VERSION or version in PLANNED:
+        if for_version(version).recording:
             (path / "staging").mkdir()
-        spec_raw, approval_raw = _bytes(spec), _bytes(approval)
+        spec_raw, approval_raw = canonical(spec), canonical(approval)
         _write(path / "spec.json", spec_raw)
         _write(path / "approval.json", approval_raw)
         _sync_dir(path)
         _sync_dir(self.runs)
         with self._transaction() as db:
             db.execute("""INSERT INTO jobs(id,state,spec_hash,approval_hash,version,deadline)
-                          VALUES(?,?,?,?,?,?)""", (job, "APPROVED", _digest(spec_raw), _digest(approval_raw),
+                          VALUES(?,?,?,?,?,?)""", (job, "APPROVED", digest_bytes(spec_raw), digest_bytes(approval_raw),
                                                   version, time.time() + min(1200, limits["max_runtime_seconds"])))
             self._event(db, job, "APPROVED", "queued")
         return job
@@ -347,14 +337,14 @@ class Runner:
         base = _checked(_checked(self.runs / job) / "attempts")
         folder = _checked(base / item["key"])
         raw = _checked(folder / "manifest.json").read_bytes()
-        if _digest(raw) != item["manifest"]:
+        if digest_bytes(raw) != item["manifest"]:
             raise Blocked("manifest mismatch")
         expected = json.loads(raw)["files"][name]
         path = _checked(folder / "artifacts")
         for part in Path(name).parts:
             path = _checked(path / part)
         data = path.read_bytes()
-        if _digest(data) != expected:
+        if digest_bytes(data) != expected:
             raise Blocked("artifact changed")
         return data
 
@@ -413,6 +403,25 @@ class Runner:
         finally:
             _ACTIVE.reset(context)
 
+    def _installed_spec_hash(self, job):
+        """Check workspace support before taking a lease or recording a resume."""
+        with self._read() as db:
+            row = self._row(db, job)
+        if row["state"] in TERMINAL:
+            return None
+        if not isinstance(job, str) or not re.fullmatch(r"[0-9a-f]{32}", job):
+            raise Blocked("invalid job id")
+        base = _checked(_checked(self.runs) / job)
+        path = _checked(base / "spec.json")
+        if not path.is_file() or path.stat().st_nlink != 1:
+            raise Blocked("unsupported job input")
+        raw = path.read_bytes()
+        if digest_bytes(raw) != row["spec_hash"]:
+            raise Blocked("job input digest mismatch")
+        if json.loads(raw).get("medium") == "web":
+            workspace.require_web_workspace()
+        return row["spec_hash"]
+
     def run(self, job_id, stages, *, verify, version="0.1", repair=None, verify_evidence=None):
         """Optional trusted policy repair(spec, report, round_number) returns JSON overrides or None.
 
@@ -429,12 +438,16 @@ class Runner:
         Neither evidence pipeline may package a deliverable.
         """
         job, token = job_id, uuid4().hex
+        installed = workspace.INSTALLED
+        checked_hash = self._installed_spec_hash(job) if installed else None
         with self._transaction() as db:
             row = self._row(db, job)
             if row["state"] not in TERMINAL:
+                if installed and row["spec_hash"] != checked_hash:
+                    raise Blocked("job changed before claim")
                 if row["lease"] and row["expires"] > time.time():
                     raise Busy("already claimed")
-                if row["version"] in PLANNED and row["lease"] and row["pending"] is None:
+                if for_version(row["version"]).archives and row["lease"] and row["pending"] is None:
                     last = db.execute("SELECT detail FROM events WHERE job=? ORDER BY id DESC LIMIT 1",
                                       (job,)).fetchone()
                     if last and last["detail"] in {"queued", "checkpoint", "repair", "resume"}:
@@ -472,206 +485,12 @@ class Runner:
         return self.status(job)
 
     def _work(self, row, token, stages, verify, version, repair, verify_evidence):
-        job = row["id"]
-        base = _checked(self.runs / job)
-        attempts = _checked(base / "attempts")
-        raw = _checked(base / "spec.json").read_bytes()
-        approval = _checked(base / "approval.json").read_bytes()
-        if (row["version"] != version or _digest(raw) != row["spec_hash"]
-                or _digest(approval) != row["approval_hash"] or verify(json.loads(raw), json.loads(approval)) is not True):
-            raise Blocked("input or approval mismatch")
-        spec = json.loads(raw)
-        done, repairs = json.loads(row["done"]), json.loads(row["repairs"])
-        pending = json.loads(row["pending"]) if row["pending"] else None
-        planned = version in PLANNED
-        agents = version == AGENT_VERSION
-        recording = planned or version == PENDING_VERSION
-        pipeline, attempt = PLANNED.get(version, (PENDING_STAGES if recording else STAGES, ("render", "evaluate")))
-        staging = attempts
-        if recording:
-            if (not callable(verify_evidence) or set(stages) != pipeline.keys()
-                    or not all(callable(stages[name]) for name in pipeline)):
-                raise Blocked("missing or unexpected evidence adapter")
-            order = list(pipeline)
-            if planned:
-                if not callable(repair):
-                    raise Blocked("missing placement policy")
-                archived = len(_history(done))
-                if archived > min(2, repairs.get("render", 0), spec["limits"]["max_repairs_per_stage"],
-                                  spec["limits"]["max_repairs_total"]):
-                    raise Blocked("invalid archived repair count")
-                order[3:3] = [f"{stage}-{i}" for i in range(archived) for stage in attempt]
-                if archived and len(done) < len(order) - len(attempt):
-                    raise Blocked("incomplete repair archive")
-            else:
-                repair = None
-            if list(done) != order[:len(done)] or (pending and len(done) == len(order)):
-                raise Blocked("invalid evidence checkpoint order")
-            # Preserve the original in-flight rename location for jobs enqueued
-            # before staging was split out. Never trust uncommitted debris.
-            if _checked(base / "staging").exists():
-                staging = base / "staging"
-        limits = spec["limits"]
-        history = _history(done)
-        required = set(spec["acceptance_checks"])
-        for decision in history:
-            required.update(decision["blocking"])
+        return _Attempt(self, row, token, stages, verify, version, repair, verify_evidence).execute()
 
-        def verify_authority():
-            if (_checked(base / "spec.json").read_bytes() != raw
-                    or _checked(base / "approval.json").read_bytes() != approval
-                    or verify(json.loads(raw), json.loads(approval)) is not True):
-                raise Blocked("approval no longer valid")
-
-        def verify_files():
-            for item in done.values():
-                self._validate(_checked(attempts / item["key"]), item["key"], item)
-            verify_authority()
-            checkpoint()
-
-        def stage_key(stage, predecessors, prior):
-            identity = [job, row["spec_hash"], row["approval_hash"], stage, version, predecessors]
-            if prior and stage == "render":
-                identity.append(prior)
-            return _digest(_bytes(identity))
-
-        def verify_attempt(folders, prior):
-            seen = dict(history=[item["overrides"] for item in prior]) if agents else {}
-            return verify_evidence(json.loads(raw), dict(folders), **seen) is True
-
-        def correct(report, number, folders, manifests):
-            policy = partial(repair, inputs=dict(folders)) if agents else repair
-            return _correction(spec, report, required, policy, number, manifests, attempt)
-
-        inputs = {}
-        for stage, state in pipeline.items():
-            checkpoint()
-            upstream = {name: done[name]["manifest"] for name in inputs}
-            if planned and stage == "render" and history:
-                # Rebuild each archived attempt in the original key order. Never
-                # accept an override merely because a row names a prior evaluation.
-                verify_files()
-                for i, previous in enumerate(history):
-                    prior_inputs, manifests = dict(inputs), dict(upstream)
-                    for step in attempt:
-                        item = done[f"{step}-{i}"]
-                        if item["key"] != stage_key(step, manifests, history[:i]):
-                            raise Blocked("unbound prior attempt")
-                        prior_inputs[step] = attempts / item["key"] / "artifacts"
-                        manifests[step] = item["manifest"]
-                    if not verify_attempt(prior_inputs, history[:i]):
-                        raise Blocked("invalid prior evidence")
-                    prior_report = json.loads((prior_inputs["evaluate"] / "evaluation.json").read_bytes())
-                    expected = correct(prior_report, i+1, prior_inputs, manifests)
-                    if expected is None or _bytes(previous) != _bytes(expected):
-                        raise Blocked("changed placement decision")
-            key = stage_key(stage, upstream, history)
-            dest = _checked(attempts / key)
-            if stage in done:
-                self._validate(dest, key, done[stage])
-            else:
-                if pending is None and dest.exists():
-                    raise Blocked("unclaimed stage output")
-                if pending is not None and (
-                        not isinstance(pending, dict) or set(pending) != {"key", "temp", "manifest"}
-                        or pending["key"] != key or not isinstance(pending["temp"], str)
-                        or not re.fullmatch(r"\.stage-[0-9a-f]{32}", pending["temp"])):
-                    raise Blocked("invalid stage intent")
-                with self._transaction() as db:
-                    self._owned(db, job, token)
-                    if recording and pending is None and row["state"] == state:
-                        # The previous lease ended mid-callback. There is no durable
-                        # output intent to recover. Charge before replaying work.
-                        if not _can_spend(limits, repairs, stage):
-                            raise Blocked("interrupted stage budget exhausted")
-                        repairs[stage] = repairs.get(stage, 0) + 1
-                        db.execute("UPDATE jobs SET repairs=? WHERE id=?", (json.dumps(repairs), job))
-                        self._event(db, job, state, "retry")
-                    else:
-                        self._event(db, job, state, "recover" if pending else "start")
-                if pending is None:
-                    while True:
-                        try:
-                            callback = stages[stage]
-                            if recording or (stage == "render" and (repair is not None or history)):
-                                verify_files()
-                            if stage == "render" and history:
-                                callback = partial(callback, repair=deepcopy(history[-1]["overrides"]))
-                            if agents and stage in ("critique", "choice"):
-                                callback = partial(callback, history=[deepcopy(h["overrides"]) for h in history])
-                            pending = self._produce(callback, raw, stage, staging, key, inputs, version)
-                            break
-                        except TransientError:
-                            if not _can_spend(limits, repairs, stage):
-                                raise Blocked("retry budget exhausted") from None
-                            repairs[stage] = repairs.get(stage, 0) + 1
-                            with self._transaction() as db:
-                                self._owned(db, job, token)
-                                db.execute("UPDATE jobs SET repairs=? WHERE id=?", (json.dumps(repairs), job))
-                                self._event(db, job, state, "retry")
-                    # A durable intent authenticates both sides of the rename window.
-                    with self._transaction() as db:
-                        self._owned(db, job, token)
-                        db.execute("UPDATE jobs SET pending=? WHERE id=?", (json.dumps(pending), job))
-                if recording:
-                    verify_files()
-                source = _checked(_checked(staging) / pending["temp"])
-                if source.exists() == dest.exists():
-                    raise Blocked("ambiguous stage recovery")
-                self._validate(source if source.exists() else dest, key, pending)
-                with self._transaction() as db:
-                    self._owned(db, job, token)
-                    if source.exists():
-                        source.rename(dest)
-                        _sync_dir(attempts)
-                        if staging != attempts:
-                            _sync_dir(staging)
-                    # A rename can outlive authority or the lease. Keep the
-                    # intent recoverable until the moved files can be published.
-                    if recording:
-                        verify_authority()
-                        self._owned(db, job, token)
-                    done[stage] = {"key": key, "manifest": pending["manifest"]}
-                    db.execute("UPDATE jobs SET done=?,pending=NULL WHERE id=?", (json.dumps(done), job))
-                    self._event(db, job, state, "checkpoint")
-                pending = None
-            inputs[stage] = dest / "artifacts"
-
-        verify_files()
-        if recording:
-            # Verification also runs on resume after the final rename or commit.
-            if not verify_attempt(inputs, history):
-                raise Blocked("invalid pending evidence")
-            verify_files()
-            if not planned:
-                with self._transaction() as db:
-                    self._owned(db, job, token)
-                    self._event(db, job, "BLOCKED", "independent checks incomplete or failed")
-                return
-
-        report = json.loads((inputs["evaluate"] / "evaluation.json").read_bytes())
-        checks = _blocking_checks(report, required)
-        accepted = bool(not recording and checks and report["accepted"] and all(v == "pass" for v in checks.values()))
-
-        if repair is not None and _can_spend(limits, repairs, "render"):
-            manifests = {name: item["manifest"] for name, item in done.items()}
-            decision = correct(report, len(history)+1, inputs, manifests)
-            if decision and all(item["overrides"] != decision["overrides"] for item in history):
-                return self._schedule_repair(job, token, done, repairs, decision, attempt)
-
-        with self._transaction() as db:
-            self._owned(db, job, token)
-            if not accepted:
-                self._event(db, job, "BLOCKED", "independent checks incomplete or failed")
-            else:
-                self._event(db, job, "ACCEPTED", "independent checks passed")
-                self._event(db, job, "PACKAGED", "immutable local bundle")
-
-    def _schedule_repair(self, job, token, done, repairs, decision, attempt):
-        """Roll over both checkpoints and charge once. Resume from the stored row on restart."""
+    def _schedule_repair(self, job, token, done, repairs, decision, policy):
+        """Archive the attempt and charge once. Resume from the stored row on restart."""
         index = decision["round"] - 1
-        planned = "evidence" in done
-        for name in attempt:
+        for name in policy.attempt:
             done[f"{name}-{index}"] = done.pop(name)
         done[f"evaluate-{index}"]["decision"] = decision
         repairs["render"] = repairs.get("render", 0) + 1
@@ -679,7 +498,7 @@ class Runner:
             self._owned(db, job, token)
             db.execute("UPDATE jobs SET done=?,repairs=? WHERE id=?",
                        (json.dumps(done), json.dumps(repairs), job))
-            self._event(db, job, "REPAIRING" if planned else "RENDERING", "repair")
+            self._event(db, job, "REPAIRING" if policy.archives else "RENDERING", "repair")
             return self._row(db, job)
 
     @staticmethod
@@ -691,18 +510,207 @@ class Runner:
         result = callback(json.loads(raw), dict(inputs), out)
         checkpoint()
         if stage == "evaluate":
-            _write(out / "evaluation.json", _bytes(result))
-        manifest = _bytes({"key": key, "stage": stage, "version": version, "spec_sha256": _digest(raw),
-                           "files": _hashes(out, sync=True)})
+            _write(out / "evaluation.json", canonical(result))
+        manifest = canonical({"key": key, "stage": stage, "version": version, "spec_sha256": digest_bytes(raw),
+                              "files": _hashes(out, sync=True)})
         _write(temp / "manifest.json", manifest)
         _sync_dir(temp)
         _sync_dir(attempts)
-        return {"key": key, "temp": temp.name, "manifest": _digest(manifest)}
+        return {"key": key, "temp": temp.name, "manifest": digest_bytes(manifest)}
 
     @staticmethod
     def _validate(folder, key, item):
         manifest = _checked(_checked(folder) / "manifest.json").read_bytes()
-        if item["key"] != key or _digest(manifest) != item["manifest"]:
+        if item["key"] != key or digest_bytes(manifest) != item["manifest"]:
             raise Blocked("manifest mismatch")
         if _hashes(folder / "artifacts") != json.loads(manifest)["files"]:
             raise Blocked("artifact mismatch")
+
+
+class _Attempt:
+    """One pass over a durable job row. A repair always reloads from SQLite."""
+
+    def __init__(self, worker, row, token, stages, verify, version, repair, verify_evidence):
+        self.worker = worker
+        self.row, self.token, self.job = row, token, row["id"]
+        self.version, self.policy = version, for_version(version)
+        self.stages, self.verify, self.verify_evidence = stages, verify, verify_evidence
+        self.repair = repair if self.policy.allows_repair else None
+        self.base = _checked(worker.runs / self.job)
+        self.attempts = _checked(self.base / "attempts")
+        self.raw = _checked(self.base / "spec.json").read_bytes()
+        self.approval = _checked(self.base / "approval.json").read_bytes()
+        if (row["version"] != version or digest_bytes(self.raw) != row["spec_hash"]
+                or digest_bytes(self.approval) != row["approval_hash"]
+                or verify(json.loads(self.raw), json.loads(self.approval)) is not True):
+            raise Blocked("input or approval mismatch")
+        self.spec = json.loads(self.raw)
+        self.limits = self.spec["limits"]
+        self.done, self.repairs = json.loads(row["done"]), json.loads(row["repairs"])
+        self.pending = json.loads(row["pending"]) if row["pending"] else None
+        self.policy.validate_adapters(stages, verify_evidence, self.repair)
+        self.policy.validate_checkpoints(self.done, self.pending, self.repairs, self.limits)
+        self.history = _history(self.done)
+        # Older jobs have their in-flight rename inside attempts.
+        self.staging = self.attempts
+        if self.policy.recording and _checked(self.base / "staging").exists():
+            self.staging = self.base / "staging"
+        self.required = set(self.spec["acceptance_checks"])
+        for decision in self.history:
+            self.required.update(decision["blocking"])
+
+    def execute(self):
+        inputs, upstream = {}, {}
+        for stage, state in self.policy.pipeline.items():
+            checkpoint()
+            if self.policy.archives and stage == "render" and self.history:
+                self._verify_archive(inputs, upstream)
+            key = self._key(stage, upstream, self.history)
+            dest = _checked(self.attempts / key)
+            if stage in self.done:
+                self.worker._validate(dest, key, self.done[stage])
+            else:
+                self._start(stage, state, key, dest)
+                if self.pending is None:
+                    self._produce(stage, state, key, inputs)
+                self._publish(stage, state, key, dest)
+            inputs[stage] = dest / "artifacts"
+            upstream[stage] = self.done[stage]["manifest"]
+        return self._finish(inputs)
+
+    def _key(self, stage, predecessors, history):
+        identity = [self.job, self.row["spec_hash"], self.row["approval_hash"], stage, self.version, predecessors]
+        if history and stage == "render":
+            identity.append(history)
+        return digest(identity)
+
+    def _verify_authority(self):
+        if (_checked(self.base / "spec.json").read_bytes() != self.raw
+                or _checked(self.base / "approval.json").read_bytes() != self.approval
+                or self.verify(json.loads(self.raw), json.loads(self.approval)) is not True):
+            raise Blocked("approval no longer valid")
+
+    def _verify_files(self):
+        for item in self.done.values():
+            self.worker._validate(_checked(self.attempts / item["key"]), item["key"], item)
+        self._verify_authority()
+        checkpoint()
+
+    def _correct(self, report, number, folders, manifests):
+        repair = self.policy.correction(self.repair, folders)
+        return _correction(self.spec, report, self.required, repair, number, manifests, self.policy.attempt)
+
+    def _verify_archive(self, inputs, upstream):
+        # Replay each archived attempt in key order before trusting an override.
+        self._verify_files()
+        for i, previous in enumerate(self.history):
+            prior, manifests = dict(inputs), dict(upstream)
+            for step in self.policy.attempt:
+                item = self.done[f"{step}-{i}"]
+                if item["key"] != self._key(step, manifests, self.history[:i]):
+                    raise Blocked("unbound prior attempt")
+                prior[step] = self.attempts / item["key"] / "artifacts"
+                manifests[step] = item["manifest"]
+            if not self.policy.verify(self.verify_evidence, json.loads(self.raw), prior, self.history[:i]):
+                raise Blocked("invalid prior evidence")
+            report = json.loads((prior["evaluate"] / "evaluation.json").read_bytes())
+            expected = self._correct(report, i+1, prior, manifests)
+            if expected is None or canonical(previous) != canonical(expected):
+                raise Blocked("changed placement decision")
+
+    def _retry(self, db, stage, state):
+        if not _can_spend(self.limits, self.repairs, stage):
+            raise Blocked("retry budget exhausted") from None
+        self.repairs[stage] = self.repairs.get(stage, 0) + 1
+        db.execute("UPDATE jobs SET repairs=? WHERE id=?", (json.dumps(self.repairs), self.job))
+        self.worker._event(db, self.job, state, "retry")
+
+    def _start(self, stage, state, key, dest):
+        pending = self.pending
+        if pending is None and dest.exists():
+            raise Blocked("unclaimed stage output")
+        if pending is not None and (
+                not isinstance(pending, dict) or set(pending) != {"key", "temp", "manifest"}
+                or pending["key"] != key or not isinstance(pending["temp"], str)
+                or not re.fullmatch(r"\.stage-[0-9a-f]{32}", pending["temp"])):
+            raise Blocked("invalid stage intent")
+        with self.worker._transaction() as db:
+            self.worker._owned(db, self.job, self.token)
+            if self.policy.recording and pending is None and self.row["state"] == state:
+                # Interrupted callback without a durable intent. Charge before replay.
+                self._retry(db, stage, state)
+            else:
+                self.worker._event(db, self.job, state, "recover" if pending else "start")
+
+    def _produce(self, stage, state, key, inputs):
+        while True:
+            try:
+                callback = self.stages[stage]
+                if self.policy.recording or (stage == "render" and (self.repair is not None or self.history)):
+                    self._verify_files()
+                callback = self.policy.callback(stage, callback, self.history)
+                self.pending = self.worker._produce(callback, self.raw, stage, self.staging, key, inputs, self.version)
+                break
+            except TransientError:
+                with self.worker._transaction() as db:
+                    self.worker._owned(db, self.job, self.token)
+                    self._retry(db, stage, state)
+        # A durable intent authenticates both sides of the rename window.
+        with self.worker._transaction() as db:
+            self.worker._owned(db, self.job, self.token)
+            db.execute("UPDATE jobs SET pending=? WHERE id=?", (json.dumps(self.pending), self.job))
+
+    def _publish(self, stage, state, key, dest):
+        if self.policy.recording:
+            self._verify_files()
+        source = _checked(_checked(self.staging) / self.pending["temp"])
+        if source.exists() == dest.exists():
+            raise Blocked("ambiguous stage recovery")
+        self.worker._validate(source if source.exists() else dest, key, self.pending)
+        with self.worker._transaction() as db:
+            self.worker._owned(db, self.job, self.token)
+            if source.exists():
+                source.rename(dest)
+                _sync_dir(self.attempts)
+                if self.staging != self.attempts:
+                    _sync_dir(self.staging)
+            # A rename can outlive authority or the lease. Keep the intent
+            # recoverable until the moved files can be published.
+            if self.policy.recording:
+                self._verify_authority()
+                self.worker._owned(db, self.job, self.token)
+            self.done[stage] = {"key": key, "manifest": self.pending["manifest"]}
+            db.execute("UPDATE jobs SET done=?,pending=NULL WHERE id=?", (json.dumps(self.done), self.job))
+            self.worker._event(db, self.job, state, "checkpoint")
+        self.pending = None
+
+    def _finish(self, inputs):
+        self._verify_files()
+        if self.policy.recording:
+            # Recheck evidence even on resume after the final checkpoint.
+            if not self.policy.verify(self.verify_evidence, json.loads(self.raw), inputs, self.history):
+                raise Blocked("invalid pending evidence")
+            self._verify_files()
+
+            if not self.policy.allows_repair:
+                return self._complete(False)
+
+        report = json.loads((inputs["evaluate"] / "evaluation.json").read_bytes())
+        checks = _blocking_checks(report, self.required)
+        accepted = bool(checks and report["accepted"] and all(v == "pass" for v in checks.values()))
+        if self.repair is not None and _can_spend(self.limits, self.repairs, "render"):
+            manifests = {name: item["manifest"] for name, item in self.done.items()}
+            decision = self._correct(report, len(self.history)+1, inputs, manifests)
+            if decision and all(item["overrides"] != decision["overrides"] for item in self.history):
+                return self.worker._schedule_repair(self.job, self.token, self.done, self.repairs,
+                                                    decision, self.policy)
+        return self._complete(accepted)
+
+    def _complete(self, accepted):
+        with self.worker._transaction() as db:
+            self.worker._owned(db, self.job, self.token)
+            if self.policy.recording or not accepted:
+                self.worker._event(db, self.job, "BLOCKED", "independent checks incomplete or failed")
+            else:
+                self.worker._event(db, self.job, "ACCEPTED", "independent checks passed")
+                self.worker._event(db, self.job, "PACKAGED", "immutable local bundle")

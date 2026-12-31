@@ -26,17 +26,18 @@ flowchart TD
 5. The evaluator inspects the delivered files, not the renderer's own report. Clipping, collisions or ambiguous direct names can trigger bounded repositioning in an atlas. A leader pointing to the wrong name blocks the job. Every attempt is kept.
 6. Every job ends `BLOCKED` until a person has judged the map. Code cannot supply that judgment.
 
-## Three versions of a job
+## Worker policies
 
-The ledger stores the version with each job, and a worker refuses a version it does not know.
+The factory selects a [policy](../services/factory/chart_chandler/runner/policies.py) by the version stored in the ledger. It refuses unknown versions. All policies share one checkpoint and recovery loop. [MapSpec 0.2](adr/043-reviewed-mapspec.md) changes the proposal field independently of this choice.
 
 | Version | Used for | Stages |
 |---|---|---|
 | `factory-0.3.1` | Ordinary synthetic drafts: Meridian Reach, Larchwater guides and route atlases | source, design, render, evaluate |
 | `factory-0.3.1-pending` | Fixed benchmark specs and the six registered reading tasks, under a test approval only | source, design, selection, render, candidate, evaluate, evidence |
 | `factory-0.3.1-planned` | Drafts made from a proposal | The same seven. The last four repeat with a numbered suffix for each attempt |
+| `factory-0.3.1-agents` | Eligible planned print jobs with separate agent authorization | The planned stages plus critique and choice in each attempt |
 
-The first version writes the original run and evaluation records. The other two also write the [v0.3 records](contracts-v0.3.md) that link each decision, candidate and finding. Only planned jobs accept an [owner decision](human-review.md) through the CLI.
+The ordinary worker writes the original run and evaluation records. The other policies also write the [v0.3 records](contracts-v0.3.md) linking each decision, candidate and finding. The planned and agent policies retain complete attempts for [owner review](human-review.md). Agent jobs replay [saved answers](adr/042-agent-jobs.md).
 
 ## Where things live
 

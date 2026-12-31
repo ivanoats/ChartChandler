@@ -6,7 +6,7 @@ import re
 import tempfile
 from uuid import uuid4
 
-from .contracts import save, validate
+from .contracts import require_web_workspace, save, validate
 from .workflow import hashes
 
 
@@ -32,6 +32,7 @@ def _copy_proofs(root, entry, dest):
 
 
 def prepare(runs: Path, printed: Path, web: Path, decision: Path | None = None):
+    require_web_workspace()
     from .evaluate.review import template_with_report, assess
 
     roots = {"print":printed,"web":web}

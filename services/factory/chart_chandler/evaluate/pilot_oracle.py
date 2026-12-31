@@ -8,7 +8,7 @@ from pyproj import Transformer
 from shapely.geometry import LineString, Point
 
 from ..contracts import ROOT, validate
-from .atlas import PILOT_PINS, PRACTICE_PINS, PINS, require
+from .atlas import CRS, PROJECTED_CRS, PILOT_PINS, PRACTICE_PINS, PINS, SOURCES, require
 from .planned import expected_layout
 
 # Freeze the entire A6 roster, including the private keys and distractors.
@@ -22,7 +22,7 @@ def _source(slug):
     require(uri in PINS, "Unregistered pilot geography")
     raw = (ROOT / uri).read_bytes()
     require(sha256(raw).hexdigest() == PINS[uri], "Pilot geography changed")
-    project = Transformer.from_crs(4326, 32626, always_xy=True).transform
+    project = Transformer.from_crs(CRS, PROJECTED_CRS, always_xy=True).transform
     stops = {}
     lines = {"road": [], "stream": [], "route": []}
     for feature in json.loads(raw)["features"]:
@@ -127,7 +127,7 @@ def _validated(items, sources, masked):
                             purpose=item["purpose"], audience=item["audience"], needs=["paper", *item["needs"]])
         if masked:
             requirements["imprint"] = "neutral"
-        validate("intake/requirements", requirements)
+        validate("intake/requirements", requirements, source_slugs=tuple(SOURCES))
         expected_layout(dict(answers=requirements, family="overview" if item["pages"] == 1 else "series",
                              page_count=item["pages"], scale=item["scale"]), route)
         choices = item["choices"]

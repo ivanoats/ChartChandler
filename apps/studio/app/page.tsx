@@ -1,10 +1,10 @@
 import {redirect} from "next/navigation";
 import {factoryOrigin, factoryUrl} from "./factory";
 import JobProgress from "./JobProgress";
-import type {ChartChandlerMapSpecV01} from "../../../spec/mapspec";
+import type {MapSpec} from "./mapspec";
 
 export const dynamic = "force-dynamic";
-type Draft = {id:string; spec_sha256:string; spec:ChartChandlerMapSpecV01};
+type Draft = {id:string; spec_sha256:string; spec:MapSpec};
 type Job = {id:string; spec_sha256:string; state:string; completed:string[]};
 type Check = {id:string; verdict:string; observation:string};
 type Decision = {round:number; overrides:{placement?:string}; failures:string[]};
@@ -21,7 +21,7 @@ async function registry<T>(path:string):Promise<T | null> {
   return null;
 }
 
-async function AtlasReview({job, spec, query}:{job:Job; spec:ChartChandlerMapSpecV01; query:Query}) {
+async function AtlasReview({job, spec, query}:{job:Job; spec:MapSpec; query:Query}) {
   const base = `jobs/${job.id}`;
   const current = job.completed.includes("render");
   const archived = [0,1].filter(i => job.completed.includes(`render-${i}`));

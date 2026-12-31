@@ -11,8 +11,8 @@ from hashlib import sha256
 from pathlib import Path
 import sqlite3
 
-from ..contracts import canonical, digest, validate
-from ..s9 import Evidence, check_bundle
+from chart_chandler.contracts import canonical, digest, validate
+from chart_chandler.s9 import Evidence, check_bundle
 
 
 @dataclass(frozen=True)

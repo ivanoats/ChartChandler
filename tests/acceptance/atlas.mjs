@@ -91,7 +91,9 @@ try {
              JSON.stringify(points(backing))!==JSON.stringify(path))throw Error("Invalid label leader");
           leaders.push(path);
         }
+        const {a,b,c,d}=map.getScreenCTM();
         return {frame:[0,0,frameWidth,r.height*scale],leaders,
+          viewportLinear:[a,b,c,d].map(value=>value*scale),
           labels:marks(".stop-label"), symbols,
           hatches:nodes(".woodland-hatch").filter(visible).map(points),
           hatchInk:nodes(".woodland-hatch").filter(visible).map(n=>

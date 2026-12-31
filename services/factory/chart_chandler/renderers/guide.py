@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 
-from ..contracts import ROOT, canonical, save
+from ..contracts import ROOT, require_web_workspace, canonical, save
 from ..runner import wait_process
 from .batch import renderer, run_batch
 
@@ -34,6 +34,8 @@ def web_guide(guide, output):
 
 
 def render_guide(spec, guide, source, output):
+    if spec.get("medium") == "web":
+        require_web_workspace()
     executable = renderer("plates")
     with tempfile.TemporaryDirectory(dir=output.parent) as home:
         directory = Path(home).resolve()

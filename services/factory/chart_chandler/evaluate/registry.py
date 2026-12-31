@@ -34,7 +34,9 @@ _PROFILES = {
 }
 _LEGEND = dict(route="Trail", stop="Stop", road="Road", stream="Stream",
                water="Water", contour="Contour", woodland="Woodland")
-_COUNTS = {"copper-vale": 2, "juniper-wash": 3}
+SCALES = (20000, 25000, 30000, 40000, 50000)
+# Keep the historical experiment cohort separate from future series registrations.
+_BLIND_SERIES = ("copper-vale", "juniper-wash")
 
 
 def _palette(key):
@@ -170,7 +172,7 @@ def inspect_profile(profile, *, version=_CURRENT):
         title, purpose, _ = _PROFILES[key]
         expected = dict(
             profile_id=key, revision=1, title=title, purpose=purpose, palette=_palette(key),
-            grayscale=key == "atlas-ink-v1", scales=[20000, 25000, 30000, 40000, 50000],
+            grayscale=key == "atlas-ink-v1", scales=list(SCALES),
             media=["print", "web"], license="Synthetic test data, permitted for project testing",
             permitted_use="local-synthetic-test", legend=_LEGEND,
             roles={k: dict(route="focus", stop="reference").get(k, "context") for k in _LEGEND},
@@ -199,14 +201,15 @@ def _controls(slug, raw):
     """Independently project the frozen vertices and clip each sheet about the route midpoint."""
     if sha256(raw).hexdigest() != atlas.PINS[f"fixtures/{slug}.geojson"]:
         raise ValueError("Atlas control digest differs")
-    project = Transformer.from_crs(4326, 32626, always_xy=True)
+    project = Transformer.from_crs(atlas.CRS, atlas.PROJECTED_CRS, always_xy=True)
     geo = {}
     for feature in json.loads(raw)["features"]:
         prop = feature["properties"]
         geom = transform(shape(feature["geometry"]), project.transform, interleaved=False)
         geo[feature["id"]] = (prop["kind"], prop["name"], geom)
-    n = _COUNTS[slug]
-    unit = 72 / (.0254 * 20000)
+    series = atlas.SOURCES[slug]
+    n = series.sheets
+    unit = 72 / (.0254 * series.scale)
     center = geo["route"][2].envelope.centroid
     sheets = []
     for i in range(n):
@@ -221,7 +224,7 @@ def _controls(slug, raw):
             objects[key] = (kind, placed)
             if kind == "stop" and .08 <= placed.x/342 <= .92 and .08 <= placed.y/468 <= .92:
                 stops[key] = name, (placed.x, placed.y)
-        sheets.append(dict(objects=objects, stops=stops, unit=unit, scale=20000))
+        sheets.append(dict(objects=objects, stops=stops, unit=unit, scale=series.scale))
     return sheets
 
 
@@ -271,7 +274,7 @@ def _visible(page, control, colors, result):
             if not readable(words[name]) or not near(x, 603, "ink" if role == "stop" else role):
                 _fault(result, number, "legend", f"{name} swatch or lettering obscured or incorrect")
     if not near(left+30, 581, "ink") or not all(
-            any(readable(rect) for rect in page.search_for(text)) for text in ("500 m", "1:20,000")):
+            any(readable(rect) for rect in page.search_for(text)) for text in ("500 m", f'1:{control["scale"]:,}')):
         _fault(result, number, "scale", "Hidden bar or incorrect scale label")
     result["observations"].append(dict(page=number, stops=len(control["stops"]), route_samples=len(probes)-probes.count(None),
                                        route_visible=round(fraction, 4), longest_gap=longest, legend_words=sorted(words)))
@@ -283,7 +286,10 @@ def _inspect(raw, slug, key):
     try:
         colors = _palette(key)
         result["palette"] = palette_metrics(colors)
-        count = _COUNTS[slug]
+        series = atlas.SOURCES[slug]
+        if series.group != "standard":
+            raise ValueError("Reviewed print proposal required")
+        count = series.sheets
         controls = _controls(slug, local(ROOT/"fixtures", slug+".geojson").read_bytes())
         # Reuse A6's original extraction on this exact byte snapshot, never a mutable candidate path.
         with TemporaryDirectory() as temp:
@@ -407,7 +413,7 @@ def blind_suite(paths, seed=731):
     Denominators are observed cases and seeded faults, not extrapolated estimates.
     Unreadable cases count as abstentions and cannot make the suite pass.
     """
-    if set(paths) != {(s, k) for s in _COUNTS for k in _PROFILES}:
+    if set(paths) != {(s, k) for s in _BLIND_SERIES for k in _PROFILES}:
         raise ValueError("Need the two complete three-treatment series")
     controls = {"clean": None, "folio": None, "wrong-key": "legend", "false-scale": "scale",
                 "covered-stop": "stop", "hidden-name": "label", "faint-trail": "trail", "clipped-sheet": "sheet"}
@@ -417,7 +423,7 @@ def blind_suite(paths, seed=731):
         path = Path(path)
         raw = local(path.parent, path.name).read_bytes()
         for case, element in controls.items():
-            page = random.randint(1, _COUNTS[slug])
+            page = random.randint(1, atlas.SOURCES[slug].sheets)
             blob = _alter(raw, page, case)
             code = sha256(blob).hexdigest()
             if code in answers:

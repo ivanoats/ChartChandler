@@ -61,3 +61,12 @@ The [first critique](reviews/atlas-01.md) led to a Water swatch, road-aware plac
 ## Limits and next work
 
 The general planner is tested on two pinned sources in the same UTM zone. A new source requires approved rights, registration and independent controls. These atlases provide editable GeoJSON. The specialist Larchwater renderer still supplies a QGIS project, DEM and book pages. The new label policy does not run on that renderer. The current web atlas uses fixed SVG coordinates. A fitted 320 px viewport reduces 11-unit lettering to about 9.4 CSS pixels. The stop list and zoom provide a larger view. Paper, assistive technology and the visual suitability of each treatment remain separate review tasks.
+
+## Register a synthetic route
+
+1. Put one invented `<slug>.geojson` in `fixtures/`. Follow the existing atlas inventory, including one west-to-east trail, attached stops and named endpoints. Use WGS84 coordinates in the supported UTM zone. Record the SHA-256 of the file bytes.
+2. Add one `standard` entry to [the catalog](../spec/atlas-catalog.json) with the title, file, digest, default series scale and sheet count. Leave the six historical trials unchanged. The [loader](../services/factory/chart_chandler/data/catalog.py) validates the registrations at startup. Restart the factory and rebuild Studio to pick up changes. Pilot and practice entries stay out of the selector.
+3. Have an independent evaluator register the expected source group, scale, sheet count and file digest in [the evaluator controls](../services/factory/chart_chandler/evaluate/atlas.py). Check the map against the actual source. The evaluator never takes expected results from the producer catalog.
+4. Run `services/factory/.venv/bin/python scripts/check_portability.py` in the [prepared workspace](../README.md#set-up-the-workspace). The [drift check](../tests/acceptance/test_atlas_catalog.py) names any differing field. The [producer tests](../tests/data/test_atlas_catalog.py) recalculate the default series and exercise a temporary extra registration.
+
+The catalog supplies the live source allowlist when the factory loads the frozen intake schema. Standalone readers of the original schema see its historical list. A catalog entry grants no rights, job approval or permission to use real data.
