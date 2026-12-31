@@ -72,6 +72,8 @@ The isolated [S9 contract inventory](../spec/v0.3/versions.json) was frozen in `
 
 [ADR-022](adr/022-candidate-review.md) adds offline review and explicitly confirmed, replayable owner receipts to the planned synthetic atlas workflow. [Revision drafts](human-review.md) preserve the exact request and response and require new approval. The worker keeps its original evidence and terminal state.
 
+[ADR-033](adr/033-rubric-reliability.md) adds separate synthetic score records and paired agreement estimates for the original nine dimensions. Owner receipts and independent vetoes remain unchanged.
+
 ## Core and renderer licensing · 2026-12-30
 
 [ADR-023](adr/023-apache-core-gpl-adapter.md) applies Apache 2.0 to the core. The [separate GPLv3 adapter](../adapters/qgis/README.md) and [PDF migration](adr-023-verification.md) passed local synthetic checks. Distribution still requires rights and dependency review.

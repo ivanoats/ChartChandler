@@ -56,7 +56,20 @@ def main():
     record.add_argument("directory", type=Path)
     record.add_argument("file", type=Path)
     record.add_argument("--confirm-owner-review", action="store_true", required=True)
-    commands.add_parser("review-status", help="Revalidate a candidate and its receipt").add_argument("id")
+    status = commands.add_parser("review-status", help="Revalidate a candidate and its receipt")
+    status.add_argument("id")
+    status.add_argument("--rubric", action="store_true", help="Include separate synthetic agreement diagnostics")
+    blank = commands.add_parser("rubric-template", help="Print an empty synthetic score sheet for a planned job")
+    blank.add_argument("id")
+    blank.add_argument("--reviewer-id", required=True)
+    blank.add_argument("--round", type=int, required=True)
+    score = commands.add_parser("rubric-record", allow_abbrev=False, help="Record one synthetic control score")
+    score.add_argument("id")
+    score.add_argument("file", type=Path)
+    score.add_argument("--synthetic", action="store_true", required=True, help="Confirm a generated control")
+    summary = commands.add_parser("rubric-report", help="Compare independent synthetic scores by pair and round")
+    summary.add_argument("jobs", nargs="+")
+    summary.add_argument("--seed", type=int, default=0)
     revise = commands.add_parser("revision-draft", help="Answer a revision request with a new proposal")
     revise.add_argument("id")
     revise.add_argument("file", type=Path)
@@ -122,7 +135,16 @@ def main():
             print(json.dumps(draft(args.source, args.medium, args.style), indent=2))
             return 0
         factory = Factory(Path(os.environ.get("CHART_CHANDLER_ROOT", WORKSPACE)) / "runs")
-        if cmd in ("prepare-review", "record-review", "review-status", "revision-draft"):
+        if cmd.startswith("rubric-"):
+            from . import rubric_scores
+            if cmd == "rubric-template":
+                result = rubric_scores.template(factory, args.id, args.reviewer_id, args.round)
+            elif cmd == "rubric-record":
+                from .human_review import read_json
+                result = rubric_scores.record(factory, args.id, read_json(args.file))
+            else:
+                result = rubric_scores.report(factory, args.jobs, seed=args.seed)
+        elif cmd in ("prepare-review", "record-review", "review-status", "revision-draft"):
             from . import human_review
             if cmd == "prepare-review":
                 result = human_review.prepare(factory, args.id, args.output, repeat=args.repeat_job)
@@ -131,6 +153,9 @@ def main():
                                              confirm_owner_review=args.confirm_owner_review)
             elif cmd == "review-status":
                 result = human_review.status(factory, args.id)
+                if args.rubric:
+                    from . import rubric_scores
+                    result["synthetic_rubric"] = rubric_scores.report(factory, [args.id])
             else:
                 result = human_review.revise(factory, args.id, human_review.read_json(args.file),
                                              receipt_sha256=args.receipt_sha256, response=args.response)

@@ -1,0 +1,42 @@
+{
+  "version": "rubric-1",
+  "provenance": {
+    "source": "docs/quality.md and tests/acceptance/review.md",
+    "scope": "Original nine-dimension benchmark",
+    "provisional": true,
+    "calibrated": false
+  },
+  "scale": {
+    "0": "Fails",
+    "1": "Needs revision",
+    "2": "Meets purpose"
+  },
+  "thresholds": {
+    "minimum": 1,
+    "mean": 1.5,
+    "no_blocking_failures": true,
+    "owner_required": true
+  },
+  "legacy_optional": ["terrain_contrast"],
+  "dimensions": {
+    "visual_hierarchy": {"label": "Visual hierarchy", "not_applicable_when": null},
+    "figure_ground": {"label": "Figure–ground", "not_applicable_when": null},
+    "legibility_and_label_placement": {"label": "Legibility and label placement", "not_applicable_when": null},
+    "selection_and_generalization": {"label": "Selection and generalization", "not_applicable_when": null},
+    "symbols_and_legend": {"label": "Symbols and legend", "not_applicable_when": null},
+    "typography_composition_marginalia": {"label": "Typography, composition and marginalia", "not_applicable_when": null},
+    "terrain_contrast": {"label": "Terrain contrast", "not_applicable_when": "No relief or terrain layer"},
+    "edge_matching": {"label": "Edge matching", "not_applicable_when": "No adjacent sheets"},
+    "accessibility_and_audience_fit": {"label": "Accessibility and audience fit", "not_applicable_when": null}
+  },
+  "agreement": {
+    "coefficient": "Cohen's kappa",
+    "weights": "Linear agreement weights 1 - abs(a - b) / 2",
+    "strata": "Reviewer pair and scoring round",
+    "interval": {
+      "method": "Whole-artifact percentile bootstrap using defined estimates only",
+      "level": 0.95,
+      "resamples": 2000
+    }
+  }
+}

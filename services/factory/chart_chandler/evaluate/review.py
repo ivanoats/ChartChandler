@@ -10,13 +10,9 @@ import re
 import sqlite3
 
 from .benchmark import _canonical, _ledger, _require, _verified, compare_benchmarks
+from .rubric import DIMENSIONS, config
 
 
-DIMENSIONS = (
-    "visual_hierarchy", "figure_ground", "legibility_and_label_placement",
-    "selection_and_generalization", "symbols_and_legend", "typography_composition_marginalia",
-    "terrain_contrast", "edge_matching", "accessibility_and_audience_fit",
-)
 EVIDENCE = ("actual_size", "grayscale", "color_vision", "web_viewports", "keyboard", "editable_gis")
 
 
@@ -90,6 +86,7 @@ def _score(review, blank, latest):
                  f"Incomplete or unexpected {field}")
     for key, note in review["evidence"].items():
         _note(note, f"{key} observation")
+    protocol = config()
     scores = []
     for key, item in review["dimensions"].items():
         _require(isinstance(item, dict) and item.keys() == {"score", "notes", "remedy"},
@@ -97,13 +94,15 @@ def _score(review, blank, latest):
         _note(item["notes"], f"{key} rationale")
         _require(isinstance(item["remedy"], str), f"Invalid remedy for {key}")
         score = item["score"]
-        if key == "terrain_contrast" and score == "n/a":
+        if key in protocol["legacy_optional"] and score == "n/a":
             continue
-        _require(type(score) is int and 0 <= score <= 2, f"Invalid score for {key}")
-        if score < 2:
+        _require(type(score) is int and str(score) in protocol["scale"], f"Invalid score for {key}")
+        if score < max(map(int, protocol["scale"])):
             _note(item["remedy"], f"{key} remedy")
         scores.append(score)
-    _require(min(scores) >= 1 and 2 * sum(scores) >= 3 * len(scores), "Visual threshold not met")
+    limits = protocol["thresholds"]
+    _require(min(scores) >= limits["minimum"] and sum(scores) >= limits["mean"] * len(scores),
+             "Visual threshold not met")
     return f"Owner approved {len(scores)} applicable dimensions, mean {sum(scores)/len(scores):.2f}"
 
 
