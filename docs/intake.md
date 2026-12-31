@@ -45,6 +45,8 @@ Open `index.html` in the directory printed first. The script uses the two synthe
 
 The comparison counts text bounds touching centerlines. The combined option also checks the wider painted background against the road casing and stream stroke. Read `measurements.json` for per-sheet counts, total and maximum leader lengths, intersections including those under symbols, and lengths running within 3 pt and 15 degrees of either network. Treat these as review aids. A short line can still point ambiguously.
 
+Check `stream_clearance_fallback` in the render manifest for each sheet and placement mode. In the combined search, `limited:best` means the search stopped with a complete layout and alternatives left to try. The `limited:retained` and `no-fit:retained` outcomes keep the prior positions for independent checks. See [ADR-049](adr/049-road-clearance.md).
+
 ## From the command line
 
 ```sh

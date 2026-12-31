@@ -16,7 +16,7 @@ Use the full label backing when checking both networks. Preserve the trail, poin
 
 Try direct labels within 16 print points and straight leaders up to 90 points. Exclude candidate rectangles touching either centerline buffered by 1.6 points. After scoring, keep up to 48 spatially distinct positions per stop and try additional attachment points on their near edges. Charge for line length, each contact with a road or stream, running close to linework and covering open water. Long lines incur an extra penalty beyond 45 points. These are design heuristics.
 
-Place the most constrained stop first. Eliminate conflicting positions for all remaining stops and prune combinations that cannot improve the current sheet. At 5,000 candidate visits, return the best complete layout found. Without a complete layout, retain the original positions and record why. Normal placement checks still apply. The two existing repair actions try direct alternatives and a finer grid with leaders respectively. A targeted move can only change its named stop.
+Place the most constrained stop first. Eliminate conflicting positions for all remaining stops and prune combinations that cannot improve the current sheet. If the 5,000-visit budget cuts off the search, record `limited:best` for the best complete layout found or `limited:retained` when no complete layout was found. If all available choices fail, record `no-fit:retained`. Both retained outcomes keep the original positions. Normal placement checks still apply. The two existing repair actions try direct alternatives and a finer grid with leaders respectively. A targeted move can only change its named stop.
 
 ## Evidence and limits
 

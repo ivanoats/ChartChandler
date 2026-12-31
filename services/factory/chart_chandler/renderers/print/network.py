@@ -9,10 +9,13 @@ from shapely.geometry import Point
 
 from .clearance import Clearance
 
+VISIT_LIMIT = 5000
+
 
 def _best(choices):
     """Bounded branch and bound. Keep the best complete layout found."""
-    remaining = 5000
+    remaining = VISIT_LIMIT
+    limited = False
     best, total, chosen = None, float("inf"), {}
 
     @cache
@@ -34,7 +37,7 @@ def _best(choices):
         return a.conflicts(b)
 
     def search(pools, cost):
-        nonlocal remaining, best, total
+        nonlocal remaining, limited, best, total
         if not pools:
             total, best = cost, chosen.copy()
             return
@@ -43,7 +46,10 @@ def _best(choices):
         key = min(pools, key=lambda k: (len(pools[k]), -pools[k][0][0]))
         bound = cost + sum(pool[0][0] for k, pool in pools.items() if k != key)
         for score, label in pools[key]:
-            if not remaining or score + bound >= total:
+            if score + bound >= total:
+                break
+            if not remaining:
+                limited = True
                 break
             remaining -= 1
             rest = {}
@@ -59,7 +65,7 @@ def _best(choices):
 
     if all(choices.values()):
         search(choices, 0.0)
-    return best, not remaining
+    return best, limited
 
 
 class NetworkClearance(Clearance):
@@ -196,6 +202,8 @@ class NetworkClearance(Clearance):
         if best is None:
             self.fallbacks.append(f"{mode}:{'limited' if limited else 'no-fit'}:retained")
             return preferred
+        if limited:
+            self.fallbacks.append(f"{mode}:limited:best")
         return {key: best[key] for key in preferred}
 
     def reposition(self, stop, labels, action):

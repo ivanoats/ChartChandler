@@ -2,10 +2,12 @@
 
 from itertools import combinations
 from unittest import TestCase
+from unittest.mock import patch
 
 from shapely import LineString, MultiLineString, Point, Polygon, box
 
 from chart_chandler.renderers.atlas import Label, Plate
+from chart_chandler.renderers.print import network
 from chart_chandler.renderers.print.network import NetworkClearance, _best
 from chart_chandler.renderers.typefaces import typeface
 from tests.renderers.print.test_stream_clearance import plan
@@ -58,6 +60,25 @@ class NetworkPlacement(TestCase):
         best, limited = _best({"a": [(2, a), (5, b)], "b": [(1, a), (18, c)]})
         self.assertFalse(limited)
         self.assertEqual(best, {"a": b, "b": a})
+
+    def test_limit_distinguishes_truncated_complete_layout_from_failure(self):
+        self.assertEqual(network.VISIT_LIMIT, 5000)
+        stops = [dict(id=key, point=xy) for key, xy in [("a", (30, 30)), ("b", (90, 30))]]
+        policy = NetworkClearance(stops, (160, 160), LineString(), LineString(), LineString(), Polygon())
+        a, b, c = (Label(x, 10, 20) for x in (10, 60, 110))
+        pools = [[(2, a), (5, b)], [(1, a), (18, c)]]
+        preferred = {"a": b, "b": c}
+        for limit, expected, notes in (
+            (1, preferred, ["preferred:limited:retained"]),
+            (2, {"a": a, "b": c}, ["preferred:limited:best"]),
+            (4, {"a": b, "b": a}, []),
+        ):
+            policy.fallbacks.clear()
+            with self.subTest(limit=limit), patch.object(network, "VISIT_LIMIT", limit), patch.object(
+                policy, "_pool", side_effect=pools
+            ):
+                self.assertEqual(policy.layout(preferred, "preferred"), expected)
+                self.assertEqual(policy.fallbacks, notes)
 
     def test_no_clear_road_position_records_fallback_and_does_not_hide_name(self):
         stop = dict(id="marker", point=(80, 80))
