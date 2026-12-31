@@ -12,7 +12,7 @@ Start with the [workshop example](#try-a-map-proposal), [cartographic design gui
 
 ## Quickstart
 
-You need Git and [uv](https://docs.astral.sh/uv/getting-started/installation/) **0.12.5 or later** on macOS or Linux. Check with `uv --version`. [uv 0.12.5](https://github.com/astral-sh/uv/releases/tag/0.12.5) was the first release able to download the project's pinned Python 3.12.14. The first sync downloads the dependencies and Python if needed. The proposal exercise needs no Node.js, QGIS or API key.
+On macOS or Linux, install Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). To download Python 3.12.14 automatically, use **uv 0.12.5 or later**. Check with `uv --version`. Older versions may work if the pinned Python is already installed. The first sync downloads dependencies and Python if needed. The proposal exercise needs no Node.js, QGIS or API key.
 
 ```sh
 git clone https://github.com/ivanoats/ChartChandler.git
@@ -26,7 +26,7 @@ From the repository root, verify the installation with one command. After the fi
 uv run --project services/factory --frozen python scripts/verify_setup.py
 ```
 
-Look for `2 sheets at 1:30,000`, `1 sheet at 1:40,000` and `Setup verified`. The check runs the installed CLI on the Juniper Wash example and checks both JSON proposals and their HTML reviews in a temporary directory. It leaves existing work alone. If uv cannot find Python 3.12.14, update uv and repeat the sync.
+The check confirms that the CLI uses this checkout and the pinned Python. Look for `2 sheets at 1:30,000`, `1 sheet at 1:40,000` and `Setup verified`. The check runs the installed CLI on the Juniper Wash example and checks both JSON proposals and their HTML reviews in a temporary directory. It leaves existing work alone. If uv cannot find Python 3.12.14, update uv and repeat the sync.
 
 ### Try a map proposal
 

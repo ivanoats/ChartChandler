@@ -70,8 +70,9 @@ export default function Docs() {
               <a href="https://docs.astral.sh/uv/getting-started/installation/">
                 uv
               </a>{" "}
-              0.12.5 or later. The first sync downloads the dependencies
-              and Python 3.12.14 if needed.
+              0.12.5 or later so the first sync can download Python 3.12.14
+              automatically if needed. Check your version with{" "}
+              <code>uv --version</code>.
             </p>
             <Command text={setup} />
             <p>
@@ -96,7 +97,8 @@ export default function Docs() {
               Open <code>runs/proposal.html</code> in a browser. Look for a
               two-sheet series at 1:30,000 for Juniper Wash, a fictional trail.
               The proposal explains the layout and lists the other scales it
-              considered.
+              considered. The command won’t overwrite an existing HTML file.
+              For another run, choose a new filename after <code>--html</code>.
             </p>
           </section>
           <section id="scale">

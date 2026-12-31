@@ -15,7 +15,11 @@ concurrency:
 
 jobs:
   quickstart:
-    name: Linux quickstart with minimum uv
+    name: Linux quickstart with uv ${{ matrix.uv }}
+    strategy:
+      fail-fast: false
+      matrix:
+        uv: ["0.12.5", "0.14.0"]
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -24,7 +28,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.12.5"
+          version: ${{ matrix.uv }}
           enable-cache: false
       - name: Install the pinned Python from scratch and verify both proposals offline
         shell: bash
@@ -33,11 +37,9 @@ jobs:
           export UV_PYTHON_INSTALL_DIR="$RUNNER_TEMP/quickstart-python"
           export UV_PYTHON_PREFERENCE=only-managed
           unset UV_PYTHON PYTHONPATH
-          cmp .python-version services/factory/.python-version
           uv --version
           uv sync --project services/factory --frozen
           export UV_OFFLINE=1
-          test "$(services/factory/.venv/bin/python -c 'import platform; print(platform.python_version())')" = "$(cat .python-version)"
           uv run --project services/factory --frozen python scripts/verify_setup.py
           test ! -e runs
           mkdir -p runs
@@ -46,7 +48,7 @@ jobs:
             uv run --project services/factory --frozen chart-chandler propose - --html runs/one-sheet.html > /dev/null
           grep -q '<dt>Reference scale</dt><dd>1:30,000</dd>' runs/proposal.html
           grep -q '<dt>Reference scale</dt><dd>1:40,000</dd>' runs/one-sheet.html
-          git diff --exit-code
+          test -z "$(git status --porcelain --untracked-files=all)"
 
   verify:
     name: Factory, web and packages

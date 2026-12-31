@@ -1,28 +1,48 @@
 """Smoke-test the installed proposal CLI without registering a job or keeping its output."""
+from importlib.util import find_spec
 import json
 import os
 from pathlib import Path
+import platform
 import subprocess
 import sys
 import sysconfig
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
+FACTORY = ROOT / "services/factory"
 BRIEF = ROOT / "examples/intake/workshop.json"
 CLI = Path(sysconfig.get_path("scripts")) / "chart-chandler"
+
+
+def verify_environment():
+    expected = (ROOT / ".python-version").read_text().strip()
+    if (FACTORY / ".python-version").read_text().strip() != expected:
+        raise ValueError("the repository and factory Python pins disagree")
+    if platform.python_version() != expected:
+        raise ValueError(f"expected Python {expected}, found {platform.python_version()}. "
+                         "Run uv sync --project services/factory --frozen")
+    module = find_spec("chart_chandler")
+    if (Path(sys.prefix).resolve() != (FACTORY / ".venv").resolve()
+            or not module or not module.origin
+            or Path(module.origin).resolve() != FACTORY / "chart_chandler/__init__.py"):
+        raise ValueError("use the checkout's environment. Run "
+                         "uv run --project services/factory --frozen python scripts/verify_setup.py")
+    if not CLI.is_file():
+        raise ValueError("chart-chandler is missing. Run uv sync --project services/factory --frozen")
+    print(f"Python {expected} | CLI {CLI}")
 
 
 def check(folder, source, sheets, scale, *, payload=None):
     review = folder / f"review-{sheets}.html"
     env = dict(os.environ, CHART_CHANDLER_ROOT=str(folder))
-    env.pop("PYTHONPATH", None)
+    for key in ("PYTHONPATH", "PYTHONHOME", "PYTHONUSERBASE", "PYTHONSTARTUP"):
+        env.pop(key, None)
     result = subprocess.run([CLI, "propose", source, "--html", review], cwd=folder, env=env,
                             input=payload, capture_output=True, timeout=60)
     if result.returncode:
-        raise ValueError(
-            f"the installed CLI could not propose the {sheets}-sheet workshop plan. "
-            "Run the example under 'Try a map proposal' in the README to see the CLI error."
-        )
+        detail = result.stderr.decode(errors="replace").strip()[-400:] or f"exit code {result.returncode}"
+        raise ValueError(f"the installed CLI failed for the {sheets}-sheet workshop plan. {detail}")
     proposal = json.loads(result.stdout)
     design = proposal["design"]
     if (proposal["status"] != "proposed" or proposal["answers"]["geography"]["source"] != "juniper-wash"
@@ -39,8 +59,7 @@ def check(folder, source, sheets, scale, *, payload=None):
 
 
 def main():
-    if not CLI.is_file():
-        raise ValueError("chart-chandler is missing. Run uv sync --project services/factory --frozen")
+    verify_environment()
     with TemporaryDirectory() as tmp:
         folder = Path(tmp)
         check(folder, BRIEF, 2, 30000)
