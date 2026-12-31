@@ -163,3 +163,7 @@ The isolated [S9 contract inventory](../spec/v0.3/versions.json) was frozen in `
 ## Visual repair and model budgets · 2026-12-31
 
 The owner confirmed the software user approves the proposed models and one combined budget in USD per map job. [ADR-045](adr/045-paid-model-access.md) records that unit. [ADR-046](adr/046-visual-repair.md) proposes a separate zero-cost worker for targeted sheet repairs, preserving the old triggers, independent vetoes and final human decision.
+
+## Paired local trials · 2026-12-31
+
+[ADR-047](adr/047-local-agent-trials.md) proposes a separately approved, zero-dollar local recorder for two synthetic print tasks. The software user confirms the drafts, roles, exact model revision, repeat count and combined per-job limit. The worker remains replay-only.

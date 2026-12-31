@@ -263,6 +263,8 @@ Today the worker can only move labels, using a fixed policy. This agent picks a 
 
 ### 7.6 Prove that each agent earns its place
 
+The [first paired screen](local-agent-trials.md) compares live visual review and label repair with rules for two synthetic print tasks. The software user approves a separate $0 local capture. The factory replays its answers. The full comparison below still requires independent holdouts, human timing and broader agent conditions.
+
 Set the pass marks before the first real model run. The evaluator owner writes the expected answers and keeps some cases back.
 
 | Agent | Test set | Measure | Compare with |

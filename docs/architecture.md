@@ -26,6 +26,8 @@ flowchart TD
 5. The evaluator inspects the delivered files, not the renderer's own report. Clipping, collisions or ambiguous direct names can trigger bounded repositioning in an atlas. A leader pointing to the wrong name blocks the job. Every attempt is kept.
 6. Every job ends `BLOCKED` until a person has judged the map. Code cannot supply that judgment.
 
+The [local paired screen](adr/047-local-agent-trials.md) records model answers outside the worker, under a separate user confirmation. The existing visual worker then replays the saved turns. The API and Studio cannot start a screen.
+
 ## Worker policies
 
 The factory selects a [policy](../services/factory/chart_chandler/runner/policies.py) by the version stored in the ledger. It refuses unknown versions. All policies share one checkpoint and recovery loop. [MapSpec 0.2](adr/043-reviewed-mapspec.md) changes the proposal field independently of this choice.

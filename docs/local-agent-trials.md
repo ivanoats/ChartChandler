@@ -1,0 +1,47 @@
+# Run a paired local trial
+
+This opt-in experiment compares two synthetic Juniper Wash print tasks. Each repeat runs a rules-only control and the same approved MapSpec with one local model for review and label repair. The upstream designs are held constant. The [public protocol](../fixtures/oracles/agent-trials.md) defines the controls and screening measures.
+
+## Propose before calling a model
+
+Use the [checkout environment](../README.md#quickstart), activate `services/factory/.venv` and use a new directory under `runs/`. Choose a local vision model already installed in the default Ollama library. Replace the example name and tag with an installed model. The proposal reads manifest files only.
+
+```sh
+mkdir -p runs
+python -m chart_chandler.agents.local_trials propose runs/juniper-screen \
+  --model MODEL:TAG --repeats 1
+```
+
+Review `proposal.json`, `sketch.mapspec.json` and `walk.mapspec.json`. Confirm the full printed SHA-256, the two drafts, number of repeats and the installed model. Each live map job costs **$0 USD in provider fees**, with at most eight inference calls across critique and repair and two placement changes. Three repeats mean six live jobs and six controls. Local compute takes time and power. This command cannot authorize hosting, spending, map approval or publication.
+
+## Run only with the software user's explicit approval
+
+The approved local Ollama service must already be available on this computer. Replace the placeholders only after the software user has approved the exact proposal.
+
+```sh
+python -m chart_chandler.agents.local_trials run runs/juniper-screen \
+  --sha256 PROPOSAL_SHA256 --reviewer 'YOUR NAME' --confirm-local-trials
+```
+
+Use `--limit 2` to stop after the first pair. Repeat the same approved command without the limit to continue. The caller records consent separately from the zero-cost replay grant. The command records a call reservation before inference and reuses saved answers on recovery. A reserved call that lacks a saved answer fails closed. Finished or failed slots remain in the record. Preserve the entire directory after an interruption. A disagreement between the schedule and ledger requires investigation. Never clear a reservation to force another call.
+
+## Score without model access
+
+After the run stops, open the comparison locally. The report links to the exact selected PDFs and both sheets, and keeps model observations collapsed until you open them.
+
+```sh
+python -m chart_chandler.agents.local_report runs/juniper-screen
+# Open runs/juniper-screen/index.html
+```
+
+To score the whole schedule separately, use the independent evaluator. Missing jobs and failures stay visible.
+
+```sh
+cd runs/juniper-screen
+python -m chart_chandler.evaluate.agent_screen --runs ledger \
+  --proposal proposal.json --activity activity.json schedule.json > report.json
+```
+
+A negative `delta_unresolved_faults` means fewer measured problems in the selected local candidate. Check the selected PDF hashes to distinguish changed maps from different commentary on identical maps. The automatic checks count overlapping names. An additional probe flags a stream centerline hidden by a label for more than one type size. It is a proxy for lost detail. A matching sheet and feature alone earns a localization hit. No score establishes the quality of the prose, reader success or readiness for public use.
+
+The printed time includes capture, independent checks and fresh replay for the local arm. Repeats of the same two tasks are not independent geographies. Keep the ledger, answers, images and judgments private. See [ADR-047](adr/047-local-agent-trials.md) for the consent, transport and recovery boundaries.

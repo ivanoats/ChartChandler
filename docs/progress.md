@@ -292,3 +292,9 @@ Built from the merge of [PR #35](https://github.com/ivanoats/ChartChandler/pull/
 The workshop rehearsal saved six scripted replies. A measured collision triggered alternate positions. A serious finding on sheet 1 then moved Willow Draw off a stream with a leader, leaving sheet 2 for inspection. We inspected both sheet 1 images. The selected candidate stopped for human review. A separate regression trial retained the earlier PDF. Tests also interrupted the worker after answers, resumed it, and rejected changes to model, proposal and target.
 
 The [A6 screen](../fixtures/oracles/agent-trials.md) froze five brief cases and two map tasks. In the first public rules run the reader missed “sketchers” (10 of 11 values). After extending the audience vocabulary it recovered 11 of 11 without inventing values or losing unsupported requests on that same public set. This is development feedback. In a single two-map rules repetition, six collisions cleared, six stream-interference proxies remained and one new proxy appeared during repair. The baseline missed the preset pass marks. No withheld cases, live provider, human timing, blind preference or approval evidence was collected. No claim of model effectiveness.
+
+## Paired local inference · 2026-12-31
+
+Based on the merge of [PR #36](https://github.com/ivanoats/ChartChandler/pull/36) at `5501980`. [ADR-047](adr/047-local-agent-trials.md) separates local capture permission from the existing replay-only visual grant. The independent [paired screen](local-agent-trials.md) rechecks both selected maps, covers all scheduled slots and keeps failed captures, invalid evidence and abstentions visible.
+
+The public checks use offline doubles. The local report links the selected print artifacts to the paired measurements. Keep operator decisions, local timing and all model outputs outside version control.
