@@ -118,9 +118,15 @@ def main():
     decision.add_argument("--decision", choices=["approve", "revise", "reject"], required=True)
     decision.add_argument("--notes", required=True)
     decision.add_argument("--confirm-owner-review", action="store_true", required=True)
+    from . import agent_cli
+    agent_cli.register(commands)
     args = parser.parse_args()
     cmd = args.command
     try:
+        if cmd in ("agent-brief", "agent-design"):
+            result = agent_cli.prepare(args)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return int(result.get("status") == "needs_input")
         if cmd == "salish-proof":
             from .salish import build
             print(json.dumps(build(args.output), indent=2))
@@ -223,7 +229,9 @@ def main():
             print(json.dumps(draft(args.source, args.medium, args.style), indent=2))
             return 0
         factory = Factory(Path(os.environ.get("CHART_CHANDLER_ROOT", WORKSPACE)) / "runs")
-        if cmd.startswith("rubric-"):
+        if cmd.startswith("agent-"):
+            result = agent_cli.run(factory, args)
+        elif cmd.startswith("rubric-"):
             from . import rubric_scores
             if cmd == "rubric-template":
                 result = rubric_scores.template(factory, args.id, args.reviewer_id, args.round)

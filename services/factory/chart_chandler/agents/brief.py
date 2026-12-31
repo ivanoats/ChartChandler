@@ -44,7 +44,7 @@ OPTIONAL = {
     "layout": {"overview": r"overview", "series": r"series"},
 }
 TASK = r"(?:trace|follow|find|see|locate|compare|identify|spot|read|recognize|explore|plan|mark|navigate)"
-READERS = r"(?:(?:[\w'-]+ ){0,4}(?:leaders|walkers|hikers|volunteers|families|readers|groups|teachers|students|visitors|children|guides|members))"
+READERS = r"(?:(?:[\w'-]+ ){0,4}(?:leaders|walkers|hikers|volunteers|families|readers|groups|teachers|students|visitors|children|guides|members|artists|sketchers|photographers))"
 # A clause containing any unrecognized word stays visible even when another
 # part of that clause populated a field. This includes novel themes and places.
 FILLER = re.compile(

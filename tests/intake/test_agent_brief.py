@@ -23,6 +23,9 @@ class BriefAgent(TestCase):
 
     def test_complete_literal_drafts_match_typed_proposals(self):
         for text, typed in [
+            ("Help photographers follow the trail in Juniper Wash. Use two printed pages.",
+             dict(audience="photographers", purpose="follow the trail in Juniper Wash",
+                  needs=["paper"], geography=dict(source="juniper-wash"), page_budget=2)),
             (COPPER, dict(audience="walk leaders", purpose="trace the trail near streams in Copper Vale",
                           needs=["water", "paper", "large_type"], geography=dict(source="copper-vale"),
                           page_budget=2)),

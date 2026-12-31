@@ -221,10 +221,13 @@ def imports(path):
 
 
 class BoundaryTests(TestCase):
-    def test_only_the_command_line_imports_agents(self):
+    def test_only_the_cli_and_local_brief_endpoint_import_agents(self):
         users = {path.relative_to(CORE).as_posix() for path in CORE.rglob("*.py")
                  if any(name.startswith("chart_chandler.agents") for name in imports(path))}
-        self.assertEqual({u for u in users if not u.startswith("agents/")}, {"cli.py"})
+        self.assertEqual({u for u in users if not u.startswith("agents/")},
+                         {"cli.py", "agent_cli.py", "api.py"})
+        api_imports = {name for name in imports(CORE / "api.py") if name.startswith("chart_chandler.agents")}
+        self.assertEqual(api_imports, {"chart_chandler.agents.brief", "chart_chandler.agents.brief.draft"})
 
     def test_normal_jobs_never_load_agents(self):
         code = ("import sys, chart_chandler.api, chart_chandler.cli, chart_chandler.workflow\n"
