@@ -10,6 +10,58 @@ Explore the [interactive examples](https://chartchandler.netlify.app/#examples),
 
 Start with the [workshop example](#try-a-map-proposal), [cartographic design guide](docs/cartography.md), [quality checks](docs/quality.md) or [architecture decisions](docs/ADL.md).
 
+## Quickstart
+
+You need Git and [uv](https://docs.astral.sh/uv/getting-started/installation/) on macOS or Linux. The first `uv sync` downloads the Python packages, and Python too if you lack a supported version. After that, the proposal runs offline.
+
+```sh
+git clone https://github.com/ivanoats/ChartChandler.git
+cd ChartChandler
+uv sync --project services/factory --frozen
+```
+
+### Try a map proposal
+
+A sketch club wants a large-print field map and an offline tablet view. The readers need to find where a trail leaves tree cover near a stream. Their [workshop brief](examples/intake/workshop.json) covers the fictional Juniper Wash trail and allows two sheets of paper.
+
+```sh
+mkdir -p runs
+uv run --project services/factory --frozen chart-chandler propose examples/intake/workshop.json --html runs/proposal.html > runs/proposal.json
+```
+
+Open `runs/proposal.html` in a browser. It proposes two overlapping sheets at 1:30,000, explains why and lists the other layouts it considered. This is a plan for a map. You haven't approved or drawn anything yet.
+
+What if the club can only afford one sheet? Change the page budget and compare.
+
+```sh
+sed 's/"page_budget": 2/"page_budget": 1/' examples/intake/workshop.json > runs/one-sheet-brief.json
+uv run --project services/factory --frozen chart-chandler propose runs/one-sheet-brief.json --html runs/one-sheet.html > runs/one-sheet.json
+```
+
+The whole trail now fits on one sheet at 1:40,000, with less room for detail. Edit the purpose or needs in your copy of the brief and try again. The command won't overwrite an existing HTML file, so give each attempt a new name.
+
+### Make a web map
+
+This part also needs the Node.js version in `.nvmrc` and the pnpm version in `package.json`. It draws a small interactive map of Meridian Reach, another fictional place, and checks it in Chromium.
+
+```sh
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm build
+pnpm exec playwright install chromium
+uv run --project services/factory --frozen python scripts/benchmark.py --example fictional-web
+```
+
+The script makes the map twice and interrupts the first run on purpose to test recovery. Both runs end as `BLOCKED` because no person has reviewed the map. That's the expected result. Serve the newest map locally to look at it.
+
+```sh
+MAP="$(ls -t runs/benchmark-*/*/attempts/*/artifacts/index.html | head -n 1)"
+uv run --project services/factory --frozen python -m http.server 8080 --bind 127.0.0.1 --directory "$(dirname "$MAP")"
+```
+
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080), and press Ctrl+C in the terminal when you're done. The page needs a local server, so opening `index.html` directly shows no map.
+
+To draft and approve a map yourself, [set up the full workspace](#set-up-the-workspace) and follow [the operator workflow](#interview-draft-and-run). Stuck, or made something good? [Open an issue](https://github.com/ivanoats/ChartChandler/issues).
+
 ## What runs where
 
 | Workflow | Requirements |
@@ -51,17 +103,6 @@ For native sheets, both Larchwater guide media and the terrain study, install `c
 export CHART_CHANDLER_RENDERER="$PWD/adapters/qgis/chart-render"
 "$CHART_CHANDLER_RENDERER" --capabilities
 ```
-
-## Try a map proposal
-
-A sketch club wants a large-print field map and an offline tablet view. The readers need to find where a trail leaves tree cover near a stream. Try the [workshop brief](examples/intake/workshop.json) on the fictional Juniper Wash trail.
-
-```sh
-mkdir -p runs
-uv run --project services/factory --frozen chart-chandler propose examples/intake/workshop.json --html runs/proposal.html
-```
-
-Open `runs/proposal.html` to inspect the proposed two-sheet layout at 1:30,000. Change the reading task or the page budget and compare the result. This step needs neither QGIS nor an approval.
 
 ## Interview, draft and run
 
