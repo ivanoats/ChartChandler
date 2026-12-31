@@ -207,7 +207,7 @@ flowchart TD
 
 Write a decision record that extends [ADR-003](adr/003-orchestration.md), then build the shared part. It must also change two earlier decisions. [ADR-011](adr/011-bounded-repair.md) limits repairs to label placement under a fixed policy, and [ADR-015](adr/015-quality-authorities.md) makes model critique advisory. Here a review can also start a repair, but independent checks keep their veto and approval stays with a person.
 
-- Done for detached proofs in [ADR-041](adr/041-saved-answers.md): answers saved before use, restarts that reuse them, and import tests. Connecting the worker remains.
+- Done for detached proofs in [ADR-041](adr/041-saved-answers.md): answers saved before use, restarts that reuse them, and import tests. [ADR-042](adr/042-agent-jobs.md) connects the worker: a separate kind of job records a review and a repair choice as stages, on saved answers only. A finding cannot start a repair until 7.4, and no job calls a model.
 - Put the agents in a new `agents` package. The runner calls them through one interface. The renderers and evaluator must not import it, and a test enforces that. With no model configured, the factory behaves exactly as it does now.
 - Use one small provider-neutral call: instructions, input and a JSON Schema go in, validated JSON comes out. Reject anything that fails the schema. The existing worker coordinates the agents as recorded stages, so no separate agent framework is needed.
 - Give the agents no tools, file access, approval token or ledger access. Treat request text and map labels as data, never as instructions.

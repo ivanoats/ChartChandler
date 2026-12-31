@@ -26,6 +26,11 @@ PENDING_STAGES = {
     "render": "RENDERING", "candidate": "RECORDING", "evaluate": "EVALUATING",
     "evidence": "REVIEW_PENDING",
 }
+AGENT_VERSION = "factory-0.3.1-agents"
+AGENT_ATTEMPT = (*ATTEMPT, "critique", "choice")
+AGENT_STAGES = {**PENDING_STAGES, "critique": "CRITIQUING", "choice": "CHOOSING"}
+# Jobs that archive whole attempts: every stage, then the ones each attempt repeats.
+PLANNED = {PLANNED_VERSION: (PENDING_STAGES, ATTEMPT), AGENT_VERSION: (AGENT_STAGES, AGENT_ATTEMPT)}
 TERMINAL = {"PACKAGED", "BLOCKED", "FAILED", "CANCELLED"}
 _ACTIVE = ContextVar("current_worker", default=None)
 
@@ -69,6 +74,14 @@ def checkpoint():
     if active := _ACTIVE.get():
         with active.worker._read() as db:
             active.worker._owned(db, active.job, active.token)
+
+
+def time_left() -> float:
+    """Seconds before the approved time limit ends the active job."""
+    active = _ACTIVE.get()
+    if active is None:
+        raise RuntimeError("no active job")
+    return active.deadline - time.time()
 
 
 def wait_process(process: subprocess.Popen, grace: float = 2) -> int:
@@ -170,7 +183,7 @@ def _blocking_checks(report, required):
     return blocking if set(required) <= blocking.keys() else None
 
 
-def _correction(spec, report, required, repair, number, manifests, *, planned):
+def _correction(spec, report, required, repair, number, manifests, records):
     checks = _blocking_checks(report, required)
     if not checks or report["accepted"] or "fail" not in checks.values():
         return None
@@ -179,7 +192,6 @@ def _correction(spec, report, required, repair, number, manifests, *, planned):
         return None
     if not isinstance(overrides, dict) or not overrides:
         raise Blocked("invalid repair")
-    records = ATTEMPT if planned else ("render", "evaluate")
     pins = {("evaluation" if k == "evaluate" else k) + "_manifest": manifests[k] for k in records}
     return dict(round=number, overrides=json.loads(_bytes(overrides)), blocking=sorted(checks),
                 failures=sorted(k for k, v in checks.items() if v == "fail"), **pins)
@@ -308,7 +320,7 @@ class Runner:
         path = self.runs / job
         path.mkdir(mode=0o700)
         (path / "attempts").mkdir()
-        if version in (PENDING_VERSION, PLANNED_VERSION):
+        if version == PENDING_VERSION or version in PLANNED:
             (path / "staging").mkdir()
         spec_raw, approval_raw = _bytes(spec), _bytes(approval)
         _write(path / "spec.json", spec_raw)
@@ -411,6 +423,9 @@ class Runner:
         PENDING_VERSION requires verify_evidence(spec, inputs) to validate the
         complete checkpoint set. This path cannot repair or approve a candidate.
         PLANNED_VERSION also preserves each complete attempt before any repair.
+        AGENT_VERSION adds two stages to each attempt that record what the agents
+        said. They and verify_evidence receive the earlier overrides as history=,
+        and repair reads the recorded choice from inputs=. It never calls a model.
         Neither evidence pipeline may package a deliverable.
         """
         job, token = job_id, uuid4().hex
@@ -419,7 +434,7 @@ class Runner:
             if row["state"] not in TERMINAL:
                 if row["lease"] and row["expires"] > time.time():
                     raise Busy("already claimed")
-                if row["version"] == PLANNED_VERSION and row["lease"] and row["pending"] is None:
+                if row["version"] in PLANNED and row["lease"] and row["pending"] is None:
                     last = db.execute("SELECT detail FROM events WHERE job=? ORDER BY id DESC LIMIT 1",
                                       (job,)).fetchone()
                     if last and last["detail"] in {"queued", "checkpoint", "repair", "resume"}:
@@ -468,9 +483,10 @@ class Runner:
         spec = json.loads(raw)
         done, repairs = json.loads(row["done"]), json.loads(row["repairs"])
         pending = json.loads(row["pending"]) if row["pending"] else None
-        planned = version == PLANNED_VERSION
+        planned = version in PLANNED
+        agents = version == AGENT_VERSION
         recording = planned or version == PENDING_VERSION
-        pipeline = PENDING_STAGES if recording else STAGES
+        pipeline, attempt = PLANNED.get(version, (PENDING_STAGES if recording else STAGES, ("render", "evaluate")))
         staging = attempts
         if recording:
             if (not callable(verify_evidence) or set(stages) != pipeline.keys()
@@ -484,8 +500,8 @@ class Runner:
                 if archived > min(2, repairs.get("render", 0), spec["limits"]["max_repairs_per_stage"],
                                   spec["limits"]["max_repairs_total"]):
                     raise Blocked("invalid archived repair count")
-                order[3:3] = [f"{stage}-{i}" for i in range(archived) for stage in ATTEMPT]
-                if archived and len(done) < len(order) - len(ATTEMPT):
+                order[3:3] = [f"{stage}-{i}" for i in range(archived) for stage in attempt]
+                if archived and len(done) < len(order) - len(attempt):
                     raise Blocked("incomplete repair archive")
             else:
                 repair = None
@@ -519,6 +535,14 @@ class Runner:
                 identity.append(prior)
             return _digest(_bytes(identity))
 
+        def verify_attempt(folders, prior):
+            seen = dict(history=[item["overrides"] for item in prior]) if agents else {}
+            return verify_evidence(json.loads(raw), dict(folders), **seen) is True
+
+        def correct(report, number, folders, manifests):
+            policy = partial(repair, inputs=dict(folders)) if agents else repair
+            return _correction(spec, report, required, policy, number, manifests, attempt)
+
         inputs = {}
         for stage, state in pipeline.items():
             checkpoint()
@@ -529,16 +553,16 @@ class Runner:
                 verify_files()
                 for i, previous in enumerate(history):
                     prior_inputs, manifests = dict(inputs), dict(upstream)
-                    for step in ATTEMPT:
+                    for step in attempt:
                         item = done[f"{step}-{i}"]
                         if item["key"] != stage_key(step, manifests, history[:i]):
                             raise Blocked("unbound prior attempt")
                         prior_inputs[step] = attempts / item["key"] / "artifacts"
                         manifests[step] = item["manifest"]
-                    if verify_evidence(json.loads(raw), prior_inputs) is not True:
+                    if not verify_attempt(prior_inputs, history[:i]):
                         raise Blocked("invalid prior evidence")
                     prior_report = json.loads((prior_inputs["evaluate"] / "evaluation.json").read_bytes())
-                    expected = _correction(spec, prior_report, required, repair, i+1, manifests, planned=True)
+                    expected = correct(prior_report, i+1, prior_inputs, manifests)
                     if expected is None or _bytes(previous) != _bytes(expected):
                         raise Blocked("changed placement decision")
             key = stage_key(stage, upstream, history)
@@ -573,6 +597,8 @@ class Runner:
                                 verify_files()
                             if stage == "render" and history:
                                 callback = partial(callback, repair=deepcopy(history[-1]["overrides"]))
+                            if agents and stage in ("critique", "choice"):
+                                callback = partial(callback, history=[deepcopy(h["overrides"]) for h in history])
                             pending = self._produce(callback, raw, stage, staging, key, inputs, version)
                             break
                         except TransientError:
@@ -614,7 +640,7 @@ class Runner:
         verify_files()
         if recording:
             # Verification also runs on resume after the final rename or commit.
-            if verify_evidence(json.loads(raw), dict(inputs)) is not True:
+            if not verify_attempt(inputs, history):
                 raise Blocked("invalid pending evidence")
             verify_files()
             if not planned:
@@ -629,9 +655,9 @@ class Runner:
 
         if repair is not None and _can_spend(limits, repairs, "render"):
             manifests = {name: item["manifest"] for name, item in done.items()}
-            decision = _correction(spec, report, required, repair, len(history)+1, manifests, planned=planned)
+            decision = correct(report, len(history)+1, inputs, manifests)
             if decision and all(item["overrides"] != decision["overrides"] for item in history):
-                return self._schedule_repair(job, token, done, repairs, decision)
+                return self._schedule_repair(job, token, done, repairs, decision, attempt)
 
         with self._transaction() as db:
             self._owned(db, job, token)
@@ -641,11 +667,11 @@ class Runner:
                 self._event(db, job, "ACCEPTED", "independent checks passed")
                 self._event(db, job, "PACKAGED", "immutable local bundle")
 
-    def _schedule_repair(self, job, token, done, repairs, decision):
+    def _schedule_repair(self, job, token, done, repairs, decision, attempt):
         """Roll over both checkpoints and charge once. Resume from the stored row on restart."""
         index = decision["round"] - 1
         planned = "evidence" in done
-        for name in ATTEMPT if planned else ("render", "evaluate"):
+        for name in attempt:
             done[f"{name}-{index}"] = done.pop(name)
         done[f"evaluate-{index}"]["decision"] = decision
         repairs["render"] = repairs.get("render", 0) + 1

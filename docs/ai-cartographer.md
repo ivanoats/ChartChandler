@@ -29,7 +29,19 @@ Each answer is saved in a folder beside the output, such as `runs/proof-answers`
 
 Open each `attempt-N/render/atlas.pdf` and compare it with `attempt-N/qa.json`. The producer sees the findings and the measured label failure. It can stop, try other positions or allow leader lines. Each strategy can run once, up to two changes. Other failures block repair. Visual concerns alone go to the reviewer. A fresh report is required after every render.
 
-`summary.json` lists decisions and issues. `advice.json` records raw input, prompts, responses, model identity and digests. Treat it as private, untrusted evidence. The proof cannot write acceptance, satisfy VIS-01 or RUN-01, or publish. Run the [normal worker](proposal-trials.md) separately for a durable job. It retains its deterministic repair policy and may produce different sheets.
+`summary.json` lists decisions and issues. `advice.json` records raw input, prompts, responses, model identity and digests. Treat it as private, untrusted evidence. The proof cannot write acceptance, satisfy VIS-01 or RUN-01, or publish. Run the [normal worker](proposal-trials.md) separately for a durable job. It retains its deterministic repair policy and may produce different sheets, unless you give it these answers as described below.
+
+## Use the answers in a normal job
+
+A finished proof leaves its answers in `runs/proof-answers`. A job can replay them with the durable worker, so the agents' choices become recorded stages of the job. No model runs. See [ADR-042](adr/042-agent-jobs.md).
+
+```sh
+chart-chandler approve-agents APPROVAL_ID --critic-model qwen3-vl:4b --repair-model qwen3-vl:4b --reviewer "YOUR NAME"
+chart-chandler enqueue AGENT_APPROVAL_ID
+chart-chandler work JOB_ID --answers runs/proof-answers
+```
+
+Use the approval ID from the proof and the same model names. The first command prints a second approval, which is a person's permission for those agents to work on that draft. It works for print maps without the stream and inset options. A missing answer or another model blocks the job. The job then stops for [review](proposal-trials.md#prepare-a-review) like any other. Its `choice` outputs hold `agent-run.json`, with each turn, finding and decision.
 
 ## Use a ChatGPT or Claude conversation
 

@@ -1,14 +1,15 @@
 """Read a complete planned job from the caller's consistent view of the jobs ledger."""
+from functools import partial
 import json
 import re
 
-from .. import pending
+from .. import agent_records, pending
 from ..contracts import canonical, digest
 from ..data.atlas import is_planned
-from . import ATTEMPT, PENDING_STAGES, PLANNED_VERSION, Blocked, _can_spend, _checked, _correction, _digest
+from . import AGENT_VERSION, PLANNED, PLANNED_VERSION, Blocked, _can_spend, _checked, _correction, _digest
 
 
-def _trace(db, job, order, limits, charges):
+def _trace(db, job, order, limits, charges, version=PLANNED_VERSION):
     """Only a durable rename recovery proves interruption. Retry and repair are ambiguous."""
     events = [dict(row) for row in db.execute("SELECT * FROM events WHERE job=? ORDER BY id", (job,))]
     trace = iter((entry["state"], entry["detail"]) for entry in events if entry["detail"] != "resume")
@@ -17,6 +18,7 @@ def _trace(db, job, order, limits, charges):
                 not index or events[index-1]["state"] != event["state"]
                 or events[index-1]["detail"] not in {"queued", "checkpoint", "repair", "resume"}):
             raise Blocked("unexpected between-stage resume")
+    stages, attempt = PLANNED[version]
     spent = {}
     recovered = False
 
@@ -32,7 +34,7 @@ def _trace(db, job, order, limits, charges):
     expect("APPROVED", "queued")
     for name in order:
         stage, _, suffix = name.partition("-")
-        state = PENDING_STAGES[stage]
+        state = stages[stage]
         expect(state, "start")
         event = next(trace, None)
         while event == (state, "retry"):
@@ -43,7 +45,7 @@ def _trace(db, job, order, limits, charges):
             event = next(trace, None)
         if event != (state, "checkpoint"):
             raise Blocked("missing review checkpoint")
-        if stage == "evidence" and suffix:
+        if stage == attempt[-1] and suffix:
             expect("REPAIRING", "repair")
             spend("render")
     expect("BLOCKED", "independent checks incomplete or failed")
@@ -71,9 +73,12 @@ def _read(path, expected):
 def _authority(factory, base, row):
     spec = _read(base / "spec.json", row["spec_hash"])
     approval = _read(base / "approval.json", row["approval_hash"])
-    if not is_planned(spec) or not factory.authority.verify(spec, approval):
+    agents = row["version"] == AGENT_VERSION
+    verify = factory.authority.verify_agents if agents else factory.authority.verify
+    if not is_planned(spec) or not verify(spec, approval):
         raise Blocked("invalid planned spec or approval")
-    return spec, approval
+    # An approval for agents wraps the one that the map itself was drawn under.
+    return (spec, approval["approval"], approval) if agents else (spec, approval, None)
 
 
 def _ledger(db, row):
@@ -100,21 +105,23 @@ def _verify(factory, job, db):
     if not isinstance(job, str) or not re.fullmatch("[0-9a-f]{32}", job):
         raise Blocked("invalid job id")
     row = factory.jobs._row(db, job)
-    if (row["version"] != PLANNED_VERSION or row["state"] != "BLOCKED"
+    if (row["version"] not in PLANNED or row["state"] != "BLOCKED"
             or any(row[k] is not None for k in ("pending", "lease", "expires"))):
         raise Blocked("expected a completed planned review stop")
     base = _checked(_checked(factory.jobs.runs) / job)
     attempts = _checked(base / "attempts")
-    spec, approval = _authority(factory, base, row)
+    spec, approval, grant = _authority(factory, base, row)
+    version = row["version"]
+    stages, attempt = PLANNED[version]
     done = json.loads(row["done"])
     charges = json.loads(row["repairs"])
     count = sum(name.startswith("evaluate-") for name in done)
-    shared = [name for name in PENDING_STAGES if name not in ATTEMPT]
-    archived = [f"{name}-{i}" for i in range(count) for name in ATTEMPT]
-    if count > 2 or list(done) != [*shared, *archived, *ATTEMPT]:
+    shared = [name for name in stages if name not in attempt]
+    archived = [f"{name}-{i}" for i in range(count) for name in attempt]
+    if count > 2 or list(done) != [*shared, *archived, *attempt]:
         raise Blocked("unexpected review checkpoint order")
-    recovery, events_sha256 = _trace(db, job, done, spec["limits"], charges)
-    _, verify = pending.adapters(job, dict(approval=approval, hash=row["approval_hash"]), {})
+    recovery, events_sha256 = _trace(db, job, done, spec["limits"], charges, version)
+    _, verify = pending.adapters(job, dict(approval=approval, hash=digest(approval)), {})
     history = []
     required = set(spec["acceptance_checks"])
 
@@ -124,7 +131,7 @@ def _verify(factory, job, db):
         fields = {"key", "manifest"}
         if stage == "evaluate" and suffix:
             fields.add("decision")
-        identity = [job, row["spec_hash"], row["approval_hash"], stage, PLANNED_VERSION, manifests]
+        identity = [job, row["spec_hash"], row["approval_hash"], stage, version, manifests]
         if stage == "render" and history:
             identity.append(history)
         key = digest(identity)
@@ -132,7 +139,7 @@ def _verify(factory, job, db):
             raise Blocked("unbound review checkpoint")
         folder = _checked(attempts / key)
         manifest = _read(folder / "manifest.json", item["manifest"])
-        if manifest != dict(key=key, stage=stage, version=PLANNED_VERSION,
+        if manifest != dict(key=key, stage=stage, version=version,
                             spec_sha256=row["spec_hash"], files=manifest["files"]):
             raise Blocked("invalid review manifest")
         factory.jobs._validate(folder, key, item)
@@ -144,15 +151,19 @@ def _verify(factory, job, db):
     for index in range(count + 1):
         suffix = f"-{index}" if index < count else ""
         inputs, manifests = dict(upstream), dict(common)
-        for stage in ATTEMPT:
+        for stage in attempt:
             inputs[stage] = checkpoint(stage + suffix, manifests)
         if verify(spec, inputs) is not True:
             raise Blocked("invalid review evidence")
+        policy = repair_labels
+        if grant:
+            agent_records.check(spec, grant, inputs, [item["overrides"] for item in history])
+            policy = partial(agent_records.repair, inputs=dict(inputs))
         placement = history[-1]["overrides"]["placement"] if history else "preferred"
         if json.loads((inputs["render"] / "run.json").read_bytes())["versions"]["placement"] != placement:
             raise Blocked("unbound placement")
         original = json.loads((inputs["evaluate"] / "evaluation.json").read_bytes())
-        expected = _correction(spec, original, required, repair_labels, index + 1, manifests, planned=True)
+        expected = _correction(spec, original, required, policy, index + 1, manifests, attempt)
         if suffix:
             if not expected or canonical(done["evaluate" + suffix]["decision"]) != canonical(expected):
                 raise Blocked("invalid archived repair")
@@ -164,7 +175,7 @@ def _verify(factory, job, db):
     candidate = json.loads((inputs["candidate"] / "candidate-manifest.json").read_bytes())
     qa = json.loads((inputs["evidence"] / "qa-report.json").read_bytes())
     binding = dict(job_id=job, medium=spec["medium"], spec_sha256=row["spec_hash"],
-                   approval_sha256=row["approval_hash"], attempt_id=candidate["attempt_id"],
+                   approval_sha256=digest(approval), attempt_id=candidate["attempt_id"],
                    candidate_sha256=digest(candidate), qa_sha256=digest(qa),
                    artifacts={a["path"]: a["sha256"] for a in candidate["artifacts"]})
     return dict(spec=spec, approval=approval, candidate=candidate, qa=qa, original=original,
