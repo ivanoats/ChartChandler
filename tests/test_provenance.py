@@ -36,15 +36,25 @@ class ProvenanceTests(TestCase):
         with self.assertRaises(ValueError):
             verify_advice(self.valid, base=dict(self.base, run_id="other"), **MATERIAL)
 
+    def test_identical_bytes_in_different_roles_are_valid(self):
+        material = dict(MATERIAL, output=MATERIAL["inputs"])
+        model = advisory_model(**material)
+        self.assertEqual(model["input_sha256"], model["output_sha256"])
+        verify_advice(record_run(self.base, model=model), base=self.base, **material)
+
     def test_invalid_payloads_stay_out_of_diagnostics(self):
         secret = "private answer sentinel"
         model = dict(self.valid["model"], output=secret)
         with self.assertRaises(ValueError) as error:
             record_run(self.base, model=model)
         self.assertNotIn(secret, str(error.exception))
+        self.assertIsNone(error.exception.__context__)
+        self.assertIsNone(error.exception.__cause__)
         with self.assertRaises(ValueError) as error:
             validate_run(self.valid, base=dict(self.base, prompt=secret))
         self.assertNotIn(secret, str(error.exception))
+        self.assertIsNone(error.exception.__context__)
+        self.assertIsNone(error.exception.__cause__)
 
     def test_nonempty_raw_material_and_qualified_identity(self):
         for key in MATERIAL:

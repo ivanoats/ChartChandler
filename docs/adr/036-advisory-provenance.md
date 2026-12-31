@@ -8,6 +8,8 @@ Keep the [v0.3 run](../../spec/v0.3/run-manifest.schema.json) intact, with a req
 
 Add a separate [v0.4 run manifest](../../spec/v0.4/run-manifest.schema.json) in the Apache-2.0 core. This version applies only to this record. The worker, QGIS adapter, journal and evaluation protocols stay unchanged. Store each companion separately from the sealed evidence. A deterministic companion still requires `model: null`. A populated companion describes one piece of advice.
 
+For private storage, use a separate root and the key `advisory/v0.4/<base_run_sha256>/<companion_sha256>.json`. Compute the last component from the full validated companion with `cc-python-json-v1`. Distinct answers for the same run get distinct keys. Never overwrite existing evidence or use inherited `id` or `run_id` as a storage key. Both identify the source run. These helpers perform no file writes.
+
 ## What the digests cover
 
 All pins use lowercase hexadecimal SHA-256. The [offline helpers](../../services/factory/chart_chandler/provenance.py) use two distinct inputs.
@@ -24,6 +26,8 @@ All pins use lowercase hexadecimal SHA-256. The [offline helpers](../../services
 | `output_sha256` | Exact returned answer, before parsing or display. |
 | `advisory_only` | Literal boolean true. Unknown fields, including verdicts and permissions, are rejected. |
 
+The field names distinguish the four roles. Identical bytes may legitimately produce identical pins, for example when the answer echoes the input. Python computes structured digests. Ajv checks shape only. The model ID is a caller-supplied label with no independent authentication.
+
 Keep source material private. Digests allow a holder to detect a mismatch. They cannot authenticate a provider or prove a call took place. If an immutable artifact is unavailable, this proposal cannot verify its provenance.
 
 ## Authority and verification
@@ -32,7 +36,7 @@ Keep source material private. Digests allow a holder to detect a mismatch. They 
 2. Use `record_run(base)` for the null example or pass the result of `advisory_model` as `model`. The helper makes a detached copy.
 3. `validate_run(record, base=base)` checks shape and binding. Use `verify_advice` with independently supplied identity and all four byte strings to check actual material. A null companion cannot pass that check. Neither helper approves a candidate, changes a stage, repairs a map or records a human decision.
 
-The inherited status and cost describe only the frozen run. E4 uses synthetic bytes and authorizes no model calls, spend or new study conditions. Any future live use requires a separate decision on model access, data handling and cost accounting.
+A6, the runner, S9 and the QGIS adapter must never read a companion as an input or import the helper. The inherited status and cost describe only the frozen run. A companion marked `reviewed` gives no indication that anyone reviewed the advice. E4 uses synthetic bytes and authorizes no model calls, spend or new study conditions. Any future live use requires a separate decision on model access, data handling and cost accounting.
 
 ## Reproduction
 

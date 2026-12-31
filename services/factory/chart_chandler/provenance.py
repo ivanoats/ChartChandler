@@ -15,8 +15,11 @@ def _check(schema: str, record: Document) -> None:
     # default diagnostic includes the rejected value, even for unknown keys.
     try:
         validate(schema, record)
+        return
     except (TypeError, ValueError):
-        raise ValueError(f"Invalid {schema} record") from None
+        pass
+    # Raise outside the handler so __context__ cannot expose the rejected payload.
+    raise ValueError(f"Invalid {schema} record")
 
 
 def _sha(raw: bytes) -> str:

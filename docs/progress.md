@@ -231,4 +231,4 @@ The four orders and the standalone export passed keyboard and narrow-screen chec
 
 ## E4 advisory provenance · 2026-12-31 Pacific
 
-The [proposal](adr/036-advisory-provenance.md) adds a separately pinned v0.4 record. Both Python and Ajv accepted the null and synthetic advisory examples and rejected the malformed one. Independent tests replayed frozen print and web bundles and rejected both companion variants even with replacement run pins. Changing one byte of any supplied material failed verification. No model condition ran. Adoption is pending.
+A0 implemented the [proposal](adr/036-advisory-provenance.md) and its TypeScript checks. A6 independently authored the acceptance tests. The proposal adds a separately pinned v0.4 record. Both Python and Ajv accepted the null and synthetic advisory examples and rejected the malformed one. Independent tests replayed frozen print and web bundles and rejected both companion variants even with replacement run pins. Changing one byte of any supplied material failed verification. No model condition ran. Adoption is pending.

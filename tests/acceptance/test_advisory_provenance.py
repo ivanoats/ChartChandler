@@ -1,12 +1,14 @@
 """E4 adversarial controls using the throwaway S9 benchmark registries."""
+import ast
 from copy import deepcopy
 from dataclasses import replace
 from hashlib import sha256
+from importlib.util import resolve_name
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from chart_chandler.contracts import digest, validate
+from chart_chandler.contracts import ROOT, digest, validate
 from chart_chandler.provenance import advisory_model, record_run, validate_run
 from chart_chandler.s9 import check_bundle
 from tests.test_s9_contracts import example
@@ -110,3 +112,34 @@ class AdvisoryProvenanceTests(TestCase):
                     record_run(self.base, model=model)
                 with self.assertRaises(ValueError):
                     validate_run(successor(self.base, model), base=self.base)
+
+
+def e4_references(source, package):
+    """Direct imports and literal schema paths only. Dynamic and transitive use still needs review."""
+    target = "chart_chandler.provenance"
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            if any(alias.name == target for alias in node.names):
+                yield node.lineno
+        elif isinstance(node, ast.ImportFrom):
+            module = resolve_name("." * node.level + (node.module or ""), package)
+            if module == target or any(f"{module}.{alias.name}" == target for alias in node.names):
+                yield node.lineno
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if "v0.4" in node.value.split("/"):
+                yield node.lineno
+
+
+class AdvisoryIsolationTests(TestCase):
+    def test_worker_evaluator_and_adapter_stay_on_frozen_contracts(self):
+        factory = ROOT / "services/factory"
+        core = factory / "chart_chandler"
+        adapter = ROOT / "adapters/qgis"
+        for root, files in [
+            (factory, [core / "s9.py", *(core / "runner").rglob("*.py"), *(core / "evaluate").rglob("*.py")]),
+            (adapter, [adapter / "chart-render", *(adapter / "qgis_renderer").rglob("*.py")]),
+        ]:
+            for path in files:
+                with self.subTest(path=path.relative_to(ROOT)):
+                    package = ".".join(path.parent.relative_to(root).parts)
+                    self.assertEqual(list(e4_references(path.read_bytes(), package)), [])
