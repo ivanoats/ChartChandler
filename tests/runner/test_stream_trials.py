@@ -60,6 +60,10 @@ class StreamTrials(TestCase):
         self.assertNotIn("stream_clearance", resolve(original)["answers"])
         self.assertTrue(resolve(spec)["answers"]["stream_clearance"])
         self.assertNotEqual(spec["id"], original["id"])
+        for change in [dict(lettering="compositor"), dict(crossing_insets=True), dict(paired_insets=True)]:
+            result = propose(chosen | change)
+            self.assertEqual(result["status"], "needs_input")
+            self.assertTrue(any("Stream clearance" in question for question in result["questions"]))
         for change in [dict(stream_clearance=False), dict(medium="both"), dict(imprint="neutral"),
                        dict(needs=["paper"]), dict(stream_review=True), dict(geography={"source": "mica-pass"})]:
             self.assertEqual(propose(chosen | change)["status"], "needs_input")
@@ -72,9 +76,10 @@ class StreamTrials(TestCase):
         self.assertNotEqual(fresh["sha256"], legacy["sha256"])
         self.assertEqual(len(fresh["proposal"]["specs"]), 4)
         self.assertEqual(fresh["proposal"]["grounding"], "printed-names-1")
-        for p in (legacy, fresh | dict(sha256=legacy["sha256"])):
-            with self.assertRaises(ValueError):
-                local_trials._confirm(folder, p["sha256"], "TEST DOUBLE")
+        with self.assertRaises(ValueError):
+            local_trials._confirm(folder, legacy["sha256"], "TEST DOUBLE")
+        with self.assertRaises(ValueError):
+            local_trials._confirm(self.root / "ordinary", fresh["sha256"], "TEST DOUBLE")
         edited = dict(fresh["proposal"], grounding="changed")
         local_trials._write(folder / "proposal.json", edited)
         with self.assertRaises(ValueError):

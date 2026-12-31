@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 from contextlib import closing
+from itertools import pairwise
 import json
 from pathlib import Path
 import re
@@ -136,9 +137,13 @@ def _pair(control, local_job):
     return dict(**result, status="missing-candidate")
 
 
-def _opportunities(evidence):
-    """Measure localization only on attempts the critic actually saw."""
+def _opportunities(evidence, *, critic=True):
+    """Keep unchanged attempts in the repair budget, and distinguish them in the fresh report."""
     counts = evidence["counts"]
+    counts["unchanged_repairs"] = sum(a["pdf_sha256"] == b["pdf_sha256"]
+                                      for a, b in pairwise(evidence["attempts"]))
+    if not critic:
+        return
     reviewed = [a["faults"] for a in evidence["attempts"] if not any(f[1] == "collision" for f in a["faults"])]
     positive = sum(len({f[0] for f in faults}) for faults in reviewed)
     counts["sheets_with_targets"] = positive
@@ -155,6 +160,7 @@ def _placements(rows, tasks):
         if not tasks[case].get("stream_clearance"):
             continue
         reference = case + "-reference"
+        require(reference in tasks and (reference, condition, repeat) in by_slot, "Missing reference task")
         require(tasks[reference] | dict(stream_clearance=True) == tasks[case], "Different reference task")
         before, after = by_slot[reference, condition, repeat], row
         result = dict(case=case, reference_case=reference, condition=condition, repeat=repeat,
@@ -214,8 +220,8 @@ def score(schedule, runs, activity=None, *, proposal=None):
     extra = {}
     if fresh:
         for row in rows:
-            if row["condition"] == LOCAL and "evidence" in row:
-                _opportunities(row["evidence"])
+            if "evidence" in row:
+                _opportunities(row["evidence"], critic=row["condition"] == LOCAL)
         extra["placement_pairs"] = list(_placements(rows, oracle["maps"]))
     return dict(**extra, protocol_sha256=frozen["protocol_sha256"], plan_sha256=digest(frozen),
                 schedule_sha256=digest(schedule),

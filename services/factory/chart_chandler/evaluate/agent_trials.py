@@ -144,6 +144,32 @@ def _label_verdict(qa):
     return placement
 
 
+def _check_target(finding, stops, names):
+    """The target and any explicit citations must agree with the sheet."""
+    if finding["verdict"] in ("abstain", "clear"):
+        return
+    fields = ("location", "observation", "remedy", "uncertainty")
+    mentions = set()
+    described = set()
+    for field in fields:
+        text = finding[field].casefold()
+        pages = re.findall(r"\b(?:page|sheet)\s*#?\s*(\d+)\b", text)
+        require(all(int(number) == finding["sheet"] for number in pages), "Wrong sheet citation")
+        marked = names.findall(text) if names else []
+        mentions.update(marked)
+        if field in ("location", "observation"):
+            described.update(marked)
+    key = finding["feature"]
+    if key in ("title", "legend", "route", "sheet"):
+        require(not mentions, "General finding names a stop")
+        return
+    require(key in stops, "Off-sheet feature")
+    name = stops[key][0].casefold()
+    require(sum(value[0].casefold() == name for value in stops.values()) == 1, "Ambiguous stop name")
+    require(name in described, "Grounded finding does not name the stop")
+    require(mentions == {name}, "Conflicting stop names")
+
+
 def _grounded(record, critique, choice, controls, grounding):
     """Verify the extra model identity and the exact answer behind each manifested turn."""
     require(isinstance(critique, list) and isinstance(choice, list)
@@ -157,16 +183,16 @@ def _grounded(record, critique, choice, controls, grounding):
                 and digest(entry["answer"]) == entry["answer_sha256"] == turn["answer_sha256"]
                 and request["role"] == turn["role"] and request["image_sha256"] == turn["image_sha256"]
                 and request["input"].get("sheet") == turn["sheet"], "Unbound grounded turn")
+    # atlas.controls verifies complete coverage. Match the longest full name
+    # across all sheets so another sheet's "East Bend" cannot credit "Bend".
+    names = {value[0].casefold() for control in controls for value in control["stops"].values()}
+    alternatives = "|".join(map(re.escape, sorted(names, key=len, reverse=True)))
+    pattern = re.compile(r"(?<![\w'’-])(?:" + alternatives + r")(?![\w'’-])") if names else None
     for entry, finding, control in zip(critique, record["findings"], controls if critique else [], strict=True):
         require(entry["request"]["role"] == "critic"
                 and dict(sheet=entry["request"]["input"]["sheet"], **entry["answer"]) == finding,
                 "Grounded finding changed")
-        key = finding["feature"]
-        if key not in (None, "title", "legend", "route", "sheet"):
-            require(key in control["stops"], "Off-sheet feature")
-            name = control["stops"][key][0].casefold()
-            require(any(name in finding[k].casefold() for k in ("location", "observation")),
-                    "Grounded finding does not name the stop")
+        _check_target(finding, control["stops"], pattern)
     if choice:
         require(choice[0]["request"]["role"] == "repair" and choice[0]["answer"] == record["decision"],
                 "Grounded repair changed")

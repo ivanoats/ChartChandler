@@ -76,6 +76,17 @@ class StreamScreen(TestCase):
         with self.assertRaisesRegex(ValueError, "Unrequested"):
             print_stages.check_versions(self.tasks["fork-reference"], {"stream_clearance": "1"})
 
+    def test_fallbacks_require_an_opted_in_sheet_and_a_defined_outcome(self):
+        versions = dict(stream_clearance="1", stream_clearance_fallback=(
+            "1:preferred:no-clear-fit:relaxed,2:leaders:no-target-fit:retained"))
+        print_stages.check_versions(self.tasks["fork"], versions)
+        for note in ("", "3:preferred:limited:retained", "1:leaders:no-fit:relaxed", "1:preferred:no-target-fit:retained"):
+            with self.assertRaisesRegex(ValueError, "Invalid stream clearance fallback"):
+                print_stages.check_versions(self.tasks["fork"], dict(versions, stream_clearance_fallback=note))
+        with self.assertRaisesRegex(ValueError, "Unrequested stream clearance fallback"):
+            print_stages.check_versions(self.tasks["fork-reference"],
+                                        dict(stream_clearance_fallback="1:preferred:limited:relaxed"))
+
     def test_printed_names_clear_the_measured_streams(self):
         from chart_chandler.workflow import stages
 
@@ -122,6 +133,8 @@ class StreamScreen(TestCase):
         issue = (1, "stream", ("high",))
         blocked = (1, "collision", ("high", "low"))
         attempts = [dict(faults=[blocked, issue]), dict(faults=[issue, (1, "stream", ("east",))]), dict(faults=[])]
+        for item in attempts:
+            item["pdf_sha256"] = digest(item)
         counts = Counter(sheets_reviewed=4, automatic_hits=1, faults_found=2)
         screen._opportunities(dict(attempts=attempts, counts=counts))
         self.assertEqual((counts["sheets_with_targets"], counts["sheets_without_targets"]), (1, 3))
@@ -132,18 +145,67 @@ class StreamScreen(TestCase):
         pair, = screen._placements([trial, control], self.tasks)
         self.assertEqual((pair["delta_unresolved_faults"], pair["delta_stream_faults"]), (-2, -2))
 
-    def test_critic_and_repair_require_matching_grounded_advice(self):
-        def advice(role, inputs, answer):
-            request = dict(role=role, input=inputs, image_sha256="b"*64 if role == "critic" else None)
-            entry = dict(model=dict(MODEL, grounding=GROUNDING), request=request, request_sha256=digest(request),
-                         answer=answer, answer_sha256=digest(answer))
-            turn = dict(role=role, sheet=inputs.get("sheet"), model=MODEL, image_sha256=request["image_sha256"],
-                        request_sha256=digest(request), answer_sha256=digest(answer))
-            return entry, turn
+        for rows, tasks in [([trial], self.tasks), ([trial, control], {"fork": self.tasks["fork"]})]:
+            with self.assertRaisesRegex(ValueError, "Missing reference"):
+                list(screen._placements(rows, tasks))
 
+    def test_unchanged_repairs_are_reported_without_returning_the_budget(self):
+        for critic in (True, False):
+            for hashes, unchanged in (("aaa", 2), ("abb", 1), ("aba", 0), ("a", 0)):
+                attempts = [dict(pdf_sha256=h*64, faults=[]) for h in hashes]
+                counts = Counter(repairs=len(attempts)-1, sheets_reviewed=2*len(attempts))
+                screen._opportunities(dict(attempts=attempts, counts=counts), critic=critic)
+                self.assertEqual(counts["repairs"], len(attempts)-1)
+                self.assertEqual(counts["unchanged_repairs"], unchanged)
+                self.assertEqual("critic_targets" in counts, critic)
+
+    @staticmethod
+    def advice(role, inputs, answer):
+        request = dict(role=role, input=inputs, image_sha256="b"*64 if role == "critic" else None)
+        entry = dict(model=dict(MODEL, grounding=GROUNDING), request=request, request_sha256=digest(request),
+                     answer=answer, answer_sha256=digest(answer))
+        turn = dict(role=role, sheet=inputs.get("sheet"), model=MODEL, image_sha256=request["image_sha256"],
+                    request_sha256=digest(request), answer_sha256=digest(answer))
+        return entry, turn
+
+    def test_stop_name_and_sheet_are_exact_across_the_whole_route(self):
+        controls = [dict(stops={"bend": ("Bend", ()), "run": ("Beech Run", ())}),
+                    dict(stops={"east": ("East Bend", ())})]
+        concern = dict(verdict="concern", feature="bend", location="Bend, sheet #01",
+                       observation="Inspect this name", remedy="Move the label", uncertainty="Low")
+        other = dict(concern, feature="east", location="Near EAST BEND, page 2")
+
+        def check(first, second=other):
+            critique, turns = zip(self.advice("critic", {"sheet": 1}, first),
+                                  self.advice("critic", {"sheet": 2}, second), strict=True)
+            record = dict(turns=turns, findings=[dict(first, sheet=1), dict(second, sheet=2)], decision=None)
+            agent_trials._grounded(record, list(critique), [], controls, GROUNDING)
+
+        check(concern)
+        check(dict(concern, feature="route", location="Lower left"))
+        check(dict(concern, location='At "Bend", page 1'))
+        for text in ("East Bend", "Bendigo", "HorseshoeBend", "Bend's Ford", "Bend’s Ford", "Bend-Over", "Big-Bend"):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, "does not name"):
+                check(dict(concern, location=text))
+        for change in (dict(observation="East Bend"), dict(remedy="Move Beech Run"),
+                       dict(uncertainty="Could be East Bend")):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "Conflicting"):
+                check(concern | change)
+        for feature in ("route", "sheet", "legend", "title"):
+            with self.subTest(feature=feature), self.assertRaisesRegex(ValueError, "General finding"):
+                check(dict(concern, feature=feature))
+        for change in (dict(remedy="See PAGE 02"), dict(uncertainty="sheet #2")):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "Wrong sheet"):
+                check(concern | change)
+        for verdict in ("clear", "abstain"):
+            check(dict(concern, feature=None, verdict=verdict, location="East Bend on page 2"))
+
+    def test_critic_and_repair_require_matching_grounded_advice(self):
         controls = [dict(stops={"high": ("High Arch", (3, 0))})]
-        critique, first = advice("critic", dict(sheet=1), dict(feature="high", location="High Arch", observation="Test"))
-        choice, second = advice("repair", {}, dict(action="alternates"))
+        answer = dict(verdict="concern", feature="high", location="High Arch", observation="Test",
+                      remedy="Move", uncertainty="Low")
+        critique, first = self.advice("critic", dict(sheet=1), answer)
+        choice, second = self.advice("repair", {}, dict(action="alternates"))
         record = dict(turns=[first, second], findings=[dict(critique["answer"], sheet=1)], decision=choice["answer"])
         agent_trials._grounded(record, [critique], [choice], controls, GROUNDING)
         for entry in [critique, choice]:

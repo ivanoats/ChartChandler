@@ -827,6 +827,9 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
     tools = {"atlas": "2" if family else "1", **pdf_versions(), "shapely": shapely.__version__}
     if clearance:
         tools["stream_clearance"] = "1"
+        fallbacks = [f"{i}:{note}" for i, plate in enumerate(plates, 1) for note in plate.clearance.fallbacks]
+        if fallbacks:
+            tools["stream_clearance_fallback"] = ",".join(fallbacks)
     if not edition:
         tools["fonts"] = FONT_SET
     return _versions(tools, stages)

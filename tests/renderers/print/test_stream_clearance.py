@@ -94,6 +94,8 @@ class StreamClearance(TestCase):
         before = labels.copy()
         policy.reposition(stop, labels, "leaders")
         self.assertEqual(labels, before)
+        self.assertTrue(any("no-clear-fit" in reason or "no-fit" in reason for reason in policy.fallbacks))
+        self.assertEqual(policy.fallbacks[-1], "leaders:no-target-fit:retained")
 
     def test_renderer_marks_only_the_approved_print_policy(self):
         spec, data = plan("juniper-wash", True)

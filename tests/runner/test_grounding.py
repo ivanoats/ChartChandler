@@ -78,6 +78,7 @@ class Grounding(TestCase):
     def test_conflicting_missing_and_off_sheet_mentions_abstain_without_retargeting(self):
         wire = vision._wire(self.request, NAMES, positions={"Fox Spring": [24, 22], "East Bend": [75, 30]})
         for changed in (dict(finding="minor:route"), dict(location="East Bend"), dict(location="upper right"),
+                        dict(location="Fox Spring’s Ford"), dict(location="Fox Spring-east"),
                         dict(observation="Also Dry Gulch"), dict(remedy="Move East Bend instead"),
                         dict(uncertainty="Maybe East Bend"), dict(location="Fox Spring, sheet 02")):
             with self.subTest(changed=changed):

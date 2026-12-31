@@ -70,9 +70,13 @@ def _clarify(answers):
     if not questions and _medium(answers) != "print":
         if "imprint" in answers or answers["geography"].get("source") in (PILOT_CATALOG.keys() | PRACTICE_CATALOG.keys()):
             questions.append("Neutral imprints and pilot sources support print only. Can you use print?")
+    if answers.get("stream_clearance") is True and (
+            {"stream_review", "paired_insets", "crossing_insets", "lettering"}.intersection(answers)):
+        questions.append("Stream clearance uses standard lettering without insets or separate stream review. "
+                         "Can you remove the other print options?")
     if not questions and answers.get("stream_clearance") and (
             _medium(answers) != "print" or "water" not in answers["needs"] or "imprint" in answers
-            or answers.get("stream_review") or answers["geography"].get("source") not in CATALOG):
+            or answers["geography"].get("source") not in CATALOG):
         questions.append("Stream clearance needs a standard print map with water and no separate stream review.")
     if not questions and answers.get("stream_review") and (
             _medium(answers) != "print" or "water" not in answers["needs"] or "imprint" in answers

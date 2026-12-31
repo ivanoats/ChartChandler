@@ -8,6 +8,7 @@ from shapely.geometry import LineString, Point, box
 class Clearance:
     def __init__(self, stops, frame, route, roads, streams, water):
         self.stops, self.frame = stops, frame
+        self.fallbacks = []
         self.route, self.roads, self.water = route, roads, water
         self.markers = {s["id"]: Point(s["point"]) for s in stops}
         # The trail casing extends 2.25 pt from centre and the stream stroke
@@ -97,6 +98,7 @@ class Clearance:
         choices = {s["id"]: self._options(s, preferred[s["id"]], mode) for s in self.stops}
         # Tightest stop first, deterministic ties in route order. Only retry
         # with partial obstruction when the fully clear search cannot fit.
+        limited = False
         for strict in (True, False):
             offers = {key: [label for loss, label in pool if not strict or not loss]
                       for key, pool in choices.items()}
@@ -107,12 +109,13 @@ class Clearance:
             remaining = 5000
 
             def search(i):
-                nonlocal remaining
+                nonlocal remaining, limited
                 if i == len(order):
                     return True
                 key = order[i]
                 for label in offers[key]:
                     if remaining <= 0:
+                        limited = True
                         break
                     remaining -= 1
                     if any(label.conflicts(other) for other in chosen.values()):
@@ -124,7 +127,12 @@ class Clearance:
                 return False
 
             if search(0):
+                if not strict:
+                    reason = "limited" if limited else "no-clear-fit"
+                    self.fallbacks.append(f"{mode}:{reason}:relaxed")
                 return {k: chosen[k] for k in preferred}
+        reason = "limited" if limited else "no-fit"
+        self.fallbacks.append(f"{mode}:{reason}:retained")
         # Preserve every stop for the independent collision and attachment checks.
         return preferred
 
@@ -135,3 +143,4 @@ class Clearance:
             if not loss and all(not label.conflicts(other) for k, other in labels.items() if k != key):
                 labels[key] = label
                 return
+        self.fallbacks.append(f"{action}:no-target-fit:retained")

@@ -6,6 +6,7 @@ encoder for the reference output, without consuming the producer's PPM.
 from importlib.metadata import version
 from io import BytesIO
 from pathlib import Path
+import re
 import subprocess
 
 from PIL import Image
@@ -31,6 +32,14 @@ def check_versions(answers, versions):
         require(versions.get("stream_clearance") == "1", "Missing or different stream clearance version")
     else:
         require("stream_clearance" not in versions, "Unrequested stream clearance")
+    if "stream_clearance_fallback" in versions:
+        require(answers.get("stream_clearance") is True, "Unrequested stream clearance fallback")
+        for note in versions["stream_clearance_fallback"].split(","):
+            match = re.fullmatch(r"([1-6]):(preferred|alternates|leaders):"
+                                 r"((?:limited|no-clear-fit):relaxed|(?:limited|no-fit|no-target-fit):retained)", note)
+            require(match and int(match[1]) <= answers["page_budget"]
+                    and not (match[2] == "preferred" and match[3] == "no-target-fit:retained"),
+                    "Invalid stream clearance fallback")
     if "rasterizer" not in answers:
         require(not (CHOICES.keys() & versions.keys()) and not {"pdftoppm", "pdftoppm_sha256"} & versions.keys(),
                 "Unrequested print stages")

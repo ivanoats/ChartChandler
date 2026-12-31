@@ -108,9 +108,11 @@ def _grounded_wire(names, positions, data, features, prompt):
 def _grounded_target(request, wire, names, target, result):
     """Never redirect a critique to a different stop based on prose alone."""
     labels = wire["input"]["label_centers_percent"]
+    if not names:
+        return None if target.startswith("stop:") else target
     # Longest name first so 'East Bend' does not also match a stop called 'Bend'.
     pattern = "|".join(re.escape(n) for n in sorted(set(names.values()), key=len, reverse=True))
-    cited = re.compile(r"(?<!\w)(?:" + pattern + r")(?!\w)", re.I)
+    cited = re.compile(r"(?<![\w'’\-])(?:" + pattern + r")(?![\w'’\-])", re.I)
     text = "\n".join(result[field] for field in ("location", "observation", "remedy", "uncertainty"))
     if any(int(n) != request["input"]["sheet"] for n in re.findall(r"\b(?:sheet|page)\s*#?\s*(\d+)\b", text, re.I)):
         return None
