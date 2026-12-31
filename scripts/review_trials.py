@@ -10,6 +10,7 @@ from chart_chandler.contracts import ROOT, digest, save
 from chart_chandler.intake import propose
 from chart_chandler.intake.bridge import drafts
 from chart_chandler.workflow import Factory
+from benchmark import CRASH_LEASE
 
 
 def crash(root, job):
@@ -25,7 +26,7 @@ def crash(root, job):
         return result
 
     Path.rename = interrupt
-    Factory(root, lease_seconds=1).work(job)
+    Factory(root, lease_seconds=CRASH_LEASE).work(job)
 
 
 def main():
@@ -49,7 +50,7 @@ def main():
                 ], cwd=Path(__file__).resolve().parent, timeout=120)
                 if child.returncode != 42:
                     raise RuntimeError("Expected a forced exit during render commit")
-                time.sleep(1.1)
+                time.sleep(CRASH_LEASE + .1)
             result = factory.work(job)
             if result["state"] != "BLOCKED" or "evidence" not in result["outputs"]:
                 raise RuntimeError(f"Review gate missing for {job}")
