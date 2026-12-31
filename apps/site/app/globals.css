@@ -3,6 +3,7 @@
   --ink: #173b32;
   --muted: #475850;
   --line: #d2d6ca;
+  --focus: #be491e;
   --serif: "Newsreader Variable", Georgia, serif;
   --sans: "DM Sans Variable", Arial, sans-serif;
   --gutter: clamp(24px, 6.1vw, 120px);
@@ -48,8 +49,13 @@ a:focus-visible,
 button:focus-visible,
 summary:focus-visible,
 [tabindex]:focus-visible {
-  outline: 3px solid #be491e;
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
+}
+/* The orange ring is too faint against dark green. */
+footer,
+.command {
+  --focus: #ffc9a3;
 }
 .wrap {
   width: min(100% - var(--gutter) * 2, 1420px);
@@ -287,7 +293,7 @@ nav a[aria-current],
   font: 600 21px var(--sans);
 }
 .sheet .height {
-  font-size: 17px;
+  font-size: 18px;
   letter-spacing: 0.02em;
   font-weight: 520;
 }
@@ -312,7 +318,7 @@ nav a[aria-current],
   stroke: #e7f1e4ae;
   letter-spacing: 0.05em;
 }
-.sheet .water-name text:first-child {
+.sheet .water-name:not(.creeks) text {
   font-size: 29px;
 }
 .sheet text.sea-title {
@@ -354,7 +360,7 @@ nav a[aria-current],
 }
 .soundings text {
   font:
-    italic 15px Georgia,
+    italic 17px Georgia,
     serif;
   stroke: none;
   fill: #334d54;
@@ -498,14 +504,11 @@ nav a[aria-current],
   background: #e8e5d3;
 }
 .thumb .sheet {
-  transform: scale(1.36);
+  transform: scale(1.25);
   transition: transform 0.5s;
 }
-.sound .sheet {
-  transform: scale(1.5);
-}
 .town .sheet {
-  transform: scale(1.65);
+  transform: scale(1.4);
 }
 .thumb span {
   position: absolute;
@@ -520,7 +523,7 @@ nav a[aria-current],
   box-shadow: 0 1px 5px #143d3720;
 }
 .sample:hover .sheet {
-  transform: scale(1.85);
+  transform: scale(1.5);
 }
 .sample:hover span {
   color: white;

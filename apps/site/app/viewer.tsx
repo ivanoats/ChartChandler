@@ -41,8 +41,28 @@ function North() {
   );
 }
 
-type View = { z: number; x: number; y: number };
-const initial = { z: 1, x: 0, y: 0 };
+// The view keeps the map position at the centre of the frame, so it survives a
+// resize or a rotated phone.
+type View = { z: number; cx: number; cy: number };
+const initial: View = { z: 1, cx: 600, cy: 410 };
+const clamp = (v: number, low: number, high: number) =>
+  Math.min(Math.max(v, low), high);
+
+// Screen pixels per map unit when the map covers its frame.
+function useCover() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      const { width: w, height: h } = entry.contentRect;
+      if (w > 0 && h > 0) setSize({ w, h });
+    });
+    observer.observe(ref.current!);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, size, unit: Math.max(size.w / 1200, size.h / 820) };
+}
+
 function MapFrame({
   name,
   expand,
@@ -53,9 +73,8 @@ function MapFrame({
   point?: number | null;
 }) {
   const data = maps[name];
-  const ref = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState(initial);
-  const [size, setSize] = useState({ w: 0, h: 0 });
+  const { ref, size, unit } = useCover();
+  const [stored, setView] = useState(initial);
   const [layers, setLayers] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const [labels, setLabels] = useState(true);
@@ -67,65 +86,52 @@ function MapFrame({
     py: number;
     view: View;
   } | null>(null);
-  const { z, x, y } = view;
-  const unit = Math.max(size.w / 1200, size.h / 820);
   const width = unit * 1200,
     height = unit * 820;
-  const clip = (v: number, bound: number) =>
-    Math.min(Math.max(v, -Math.max(0, bound)), Math.max(0, bound));
-  const limit = ({ z, x, y }: View) => ({
-    z,
-    x: clip(x, (width * z - size.w) / 2),
-    y: clip(y, (height * z - size.h) / 2),
-  });
+  const limit = ({ z, cx, cy }: View): View => {
+    if (!unit) return { z, cx, cy };
+    const halfW = size.w / (2 * unit * z),
+      halfH = size.h / (2 * unit * z);
+    return {
+      z,
+      cx: clamp(cx, halfW, 1200 - halfW),
+      cy: clamp(cy, halfH, 820 - halfH),
+    };
+  };
+  const view = limit(stored);
+  const { z, cx, cy } = view;
+  const x = (600 - cx) * unit * z,
+    y = (410 - cy) * unit * z;
   const apply = (next: View) => {
     setView(limit(next));
     setActive(null);
   };
+  // Move the map by a distance in screen pixels.
+  const pan = (from: View, dx: number, dy: number) =>
+    apply({
+      ...from,
+      cx: from.cx - dx / (unit * from.z),
+      cy: from.cy - dy / (unit * from.z),
+    });
   function zoom(direction: number) {
-    const next = Math.max(1, Math.min(4, z * direction));
-    apply(
-      next === 1 ? initial : { z: next, x: (x * next) / z, y: (y * next) / z },
-    );
+    const next = clamp(z * direction, 1, 4);
+    apply(next === 1 ? initial : { ...view, z: next });
   }
   function choose(i: number) {
     const [a, b] = data.points[i];
-    const scale = Math.max(2, z);
     setActive(i);
     setLayers(false);
-    setView(
-      limit({
-        z: scale,
-        x: (600 - a) * unit * scale,
-        y: (410 - b) * unit * scale,
-      }),
-    );
+    setView({ z: Math.max(2, z), cx: a, cy: b });
   }
   useEffect(() => {
-    const element = ref.current!;
-    const observer = new ResizeObserver(([entry]) => {
-      const { width: w, height: h } = entry.contentRect;
-      if (w > 0 && h > 0) {
-        setSize({ w, h });
-      }
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  useEffect(() => {
+    setActive(point);
     if (point === null) {
       setView(initial);
-      setActive(null);
       return;
     }
     const [a, b] = data.points[point];
-    setActive(point);
-    setView({
-      z: 2,
-      x: clip((600 - a) * unit * 2, width - size.w / 2),
-      y: clip((410 - b) * unit * 2, height - size.h / 2),
-    });
-  }, [point, data, width, height, size, unit]);
+    setView({ z: 2, cx: a, cy: b });
+  }, [point, data]);
   const bar =
     [5000, 2000, 1000, 500, 200, 100, 50].find(
       (v) => (v * unit * z) / data.metres < 116,
@@ -169,16 +175,16 @@ function MapFrame({
                 apply(initial);
                 break;
               case "ArrowLeft":
-                apply({ ...view, x: x + 50 });
+                pan(view, 50, 0);
                 break;
               case "ArrowRight":
-                apply({ ...view, x: x - 50 });
+                pan(view, -50, 0);
                 break;
               case "ArrowUp":
-                apply({ ...view, y: y + 50 });
+                pan(view, 0, 50);
                 break;
               case "ArrowDown":
-                apply({ ...view, y: y - 50 });
+                pan(view, 0, -50);
                 break;
               default:
                 return;
@@ -204,11 +210,7 @@ function MapFrame({
           onPointerMove={(e) => {
             const d = dragging.current;
             if (d?.id === e.pointerId)
-              apply({
-                ...d.view,
-                x: d.view.x + e.clientX - d.px,
-                y: d.view.y + e.clientY - d.py,
-              });
+              pan(d.view, e.clientX - d.px, e.clientY - d.py);
           }}
           onLostPointerCapture={() => {
             dragging.current = null;
@@ -222,7 +224,13 @@ function MapFrame({
               transform: `translate(calc(-50% + ${x}px),calc(-50% + ${y}px))`,
             }}
           >
-            <Plate name={name} labels={labels} route={route} points={route} />
+            <Plate
+              name={name}
+              labels={labels}
+              route={route}
+              points={route}
+              scale={unit ? unit * z : undefined}
+            />
             {route &&
               data.points.map(([a, b, t], i) => (
                 <button
@@ -349,12 +357,31 @@ function MapFrame({
             ))}
           </div>
           <small>
-            Fictional geography for illustration only. Unsuitable for
-            navigation.
+            Illustration drawn for this site, not ChartChandler output. The
+            geography is fictional and unsuitable for navigation.
           </small>
         </div>
       )}
     </>
+  );
+}
+
+// How far each card is cropped in from the whole map. Match .thumb in globals.css.
+const crops = { alpine: 1.25, sound: 1.25, town: 1.4 };
+function Thumb({ name }: { name: MapName }) {
+  const { ref, unit } = useCover();
+  return (
+    <div className="thumb" ref={ref}>
+      {/* Names do not fit on the narrow cards of a tablet. */}
+      <Plate
+        name={name}
+        labels={!unit || unit > 0.25}
+        scale={(unit || 0.33) * crops[name]}
+      />
+      <span>
+        <Icon name="expand" size={17} />
+      </span>
+    </div>
   );
 }
 
@@ -381,8 +408,9 @@ export function Showcase() {
               and screen.
             </h1>
             <p>
-              ChartChandler is an open-source toolkit for making detailed print
-              maps and interactive web maps from the same geography.
+              ChartChandler is an experimental, open-source toolkit for making
+              detailed print maps and interactive web maps from the same
+              geography.
             </p>
             <div className="actions">
               <a href="#examples" className="btn primary">
@@ -408,12 +436,7 @@ export function Showcase() {
                 className={"sample " + id}
                 onClick={() => open(id)}
               >
-                <div className="thumb">
-                  <Plate name={id} />
-                  <span>
-                    <Icon name="expand" size={17} />
-                  </span>
-                </div>
+                <Thumb name={id} />
                 <h3>{maps[id].title}</h3>
                 <p>{maps[id].type}</p>
               </button>
@@ -421,8 +444,8 @@ export function Showcase() {
           })}
         </div>
         <p className="note">
-          These maps use invented places to illustrate cartographic choices.
-          Please don’t use them for navigation.
+          These maps are illustrations drawn for this site, not ChartChandler
+          output. The places are invented. Please don’t use them for navigation.
         </p>
       </section>
       <dialog
