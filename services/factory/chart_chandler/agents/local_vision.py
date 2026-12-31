@@ -260,7 +260,7 @@ class LocalVision:
             raise ValueError("Grounding PDF changed")
         backed = manifest.get("versions", {}).get("road_clearance") == "2"
         positions = _positions(raw, sheet, set(self.names.values()), backed=backed)
-        self.sheet = (sheet, hashes[f"page-{sheet:02}.png"], hashes["atlas.pdf"], positions)
+        self.sheet = (sheet, hashes[f"page-{sheet:02}.png"], hashes["atlas.pdf"], backed, positions)
 
     def answer(self, request, png, deadline):
         if request["role"] not in ("critic", "repair") or (request["role"] == "critic") != bool(png):
@@ -273,14 +273,21 @@ class LocalVision:
         self.runtime.revision = runtime
         context = {}
         positions = None
+        backed = False
         if self.grounding:
             context["grounding"] = self.grounding
             if png:
                 if self.sheet is None or self.sheet[:2] != (request["input"]["sheet"], request["image_sha256"]):
                     raise ValueError("Critic image differs from the grounded sheet")
-                _, _, context["pdf_sha256"], positions = self.sheet
+                _, _, context["pdf_sha256"], backed, positions = self.sheet
                 context["names_sha256"] = digest(self.names)
         wire = _wire(request, self.names, positions=positions)
+        if backed:
+            # Check the actual eligible targets after filtering duplicates, before reserving a call.
+            expected = len(request["input"]["stops"])
+            located = len(wire["input"]["label_centers_percent"])
+            if located != expected:
+                raise ValueError(f"Sheet {request['input']['sheet']} grounded {located} of {expected} stop names")
         preview = _preview(png)
         self.check()
         key = digest(request)

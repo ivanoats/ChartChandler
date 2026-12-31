@@ -10,6 +10,7 @@ from shapely.geometry import Point
 from .clearance import Clearance
 
 VISIT_LIMIT = 5000
+PAIR_LIMIT = 2_500_000
 POSITION_LIMIT = 48
 
 
@@ -43,6 +44,7 @@ def _distinct(label, stop, stops):
 def _best(choices):
     """Bounded branch and bound. Keep the best complete layout found."""
     remaining = VISIT_LIMIT
+    pairs = PAIR_LIMIT
     limited = False
     best, total, chosen = None, float("inf"), {}
 
@@ -54,7 +56,7 @@ def _best(choices):
             return min(a, x), min(b, y), max(c, x), max(d, y)
         return a, b, c, d
 
-    @lru_cache(maxsize=32768)
+    @lru_cache(maxsize=65536)
     def conflict(a, b):
         # Most candidate pairs are far apart. Only build line geometry
         # when their envelopes, including inter-label spacing, could touch.
@@ -66,7 +68,7 @@ def _best(choices):
         return a.conflicts(b) or _crowded(a, b)
 
     def search(pools, cost):
-        nonlocal remaining, limited, best, total
+        nonlocal remaining, pairs, limited, best, total
         if not pools:
             total, best = cost, chosen.copy()
             return
@@ -84,6 +86,12 @@ def _best(choices):
             rest = {}
             for k, pool in pools.items():
                 if k != key:
+                    # Count the entire filter, including cache hits. Do not
+                    # pass a partially filtered pool down the search tree.
+                    if len(pool) > pairs:
+                        limited = True
+                        return
+                    pairs -= len(pool)
                     rest[k] = [item for item in pool if not conflict(label, item[1])]
                     if not rest[k]:
                         break
@@ -91,9 +99,13 @@ def _best(choices):
                 chosen[key] = label
                 search(rest, cost + score)
                 del chosen[key]
+                if limited:
+                    return
 
     if all(choices.values()):
         search(choices, 0.0)
+        conflict.cache_clear()
+        envelope.cache_clear()
     return best, limited
 
 

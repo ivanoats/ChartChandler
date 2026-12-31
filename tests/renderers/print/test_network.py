@@ -123,6 +123,13 @@ class NetworkPlacement(TestCase):
                 self.assertEqual(policy.layout(preferred, "preferred"), expected)
                 self.assertEqual(policy.fallbacks, notes)
 
+    def test_pair_budget_stops_before_using_a_partial_pool(self):
+        a, b, c = (Label(x, 10, 20) for x in (10, 60, 110))
+        choices = {"a": [(2, a), (5, b)], "b": [(1, a), (18, c)]}
+        for limit, expected, limited in ((1, None, True), (2, {"a": a, "b": c}, True), (4, {"a": b, "b": a}, False)):
+            with self.subTest(limit=limit), patch.object(network, "PAIR_LIMIT", limit):
+                self.assertEqual(_best(choices), (expected, limited))
+
     def test_no_clear_road_position_records_fallback_and_does_not_hide_name(self):
         stop = dict(id="marker", point=(80, 80))
         roads = MultiLineString([[(x, 0), (x, 160)] for x in range(0, 161, 10)])
