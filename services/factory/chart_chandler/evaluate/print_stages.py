@@ -27,6 +27,10 @@ def check_request(answers):
 
 def check_versions(answers, versions):
     check_request(answers)
+    if answers.get("stream_clearance"):
+        require(versions.get("stream_clearance") == "1", "Missing or different stream clearance version")
+    else:
+        require("stream_clearance" not in versions, "Unrequested stream clearance")
     if "rasterizer" not in answers:
         require(not (CHOICES.keys() & versions.keys()) and not {"pdftoppm", "pdftoppm_sha256"} & versions.keys(),
                 "Unrequested print stages")

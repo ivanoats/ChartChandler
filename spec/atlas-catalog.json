@@ -48,6 +48,22 @@
       "scale": 20000,
       "sheets": 3
     },
+    "alder-fork": {
+      "group": "standard",
+      "file": "alder-fork.geojson",
+      "sha256": "8f7923cf0c2e49b708eeee809076d9bfe742a92764bd962e72c9bb4f851f1595",
+      "title": "Alder Fork",
+      "scale": 20000,
+      "sheets": 2
+    },
+    "basalt-brook": {
+      "group": "standard",
+      "file": "basalt-brook.geojson",
+      "sha256": "066fc5b525ada619b854bb0d889b38bda76331f50eb928516abdc495612ec782",
+      "title": "Basalt Brook",
+      "scale": 20000,
+      "sheets": 3
+    },
     "reed-fen": {
       "group": "pilot",
       "file": "reed-fen.geojson",
