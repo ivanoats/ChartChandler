@@ -1,14 +1,33 @@
 # Chart Chandler implementation plan
 
-Revised 2026-12-30 · Local working plan based on the supplied Linux review and four evaluation findings
+Revised 2026-12-31 · The [original vision](research-and-original-plan.md#1-original-request-and-product-vision) is a cartographer who can take a brief, make a map, inspect the result and improve it without prompting at each step. The first synthetic example now runs through two revisions and stops for human review. Keep the existing deterministic factory as a comparison and as the authority for geographic and technical checks.
 
 This plan reconciles the original Linux review at `0c65b58` with [issue #2](https://github.com/ivanoats/ChartChandler/issues/2) and the work merged through `042ae73`. Prioritize the remaining ledger and lease risks while completing the S13 synthetic rehearsal. The four evaluation findings add a parallel workstream. They leave release policy unchanged.
 
-## Order of work
+## First priority · AI cartography
+
+Use the same fictional trail and reader task throughout. Can walk leaders find each bend relative to a stream on two legible sheets? Compare the original and revised sheets at delivery size. [ADR-037](adr/037-ai-proofs.md) defines the first local experiment.
+
+| Order | Build | Evidence required |
+|---|---|---|
+| A · Cartographer | Interpret a plain-language brief. Ask about missing facts, recommend a design, explain the tradeoffs and submit structured requirements to the existing planner. | An incomplete brief ends with questions. A supported brief yields reviewable draft files. Only a person can approve an exact draft. |
+| B · Independent visual critic | Give a fresh session each rendered sheet and the reader task. Withhold producer reasoning, check results, answer keys and prior critiques. | Record the image digest, observation, location and uncertainty. Demonstrate both a visible defect and abstention. Compare critiques with independent measurements. |
+| C · Autonomous repair | Have the cartographer interpret the criticism and measured failures, choose a permitted change, rerender and repeat both checks. Start with label placement. | Retain each attempt. Stop on unsafe changes, unresolved faults, exhausted budget or insufficient evidence. Show a corrected defect and a case requiring human judgment. |
+| D · Production integration | Bring the proven loop into a versioned worker with durable advice, cancellation and recovery. Add an approved ChatGPT or Claude connection, cross-sheet review, web screenshots and more design tools. | Resume without duplicate calls or stale decisions. Reject authority drift. Compare time, cost, interventions, errors and reader outcomes with the scripted baseline before changing defaults. |
+
+This experiment is the first working version of [Phase 7](#phase-7--put-agents-to-work-in-the-factory), which stays the plan for normal jobs. A leads to its brief and design agents, B to its review agent, C to its repair agent, and D is step 7.1.
+
+A–C start with opt-in, detached print proofs using a local vision model or an operator-mediated exchange. A shared model with fresh conversations isolates context but can share blind spots. The Copper Vale benchmark pairs Codex and Claude Code through an explicit subscription option. Never send data off-device automatically. Keep paid APIs, real datasets and publication out of this milestone. Approval for a changed brief, source, scale, style or feature set requires a new draft.
+
+The [first local trial](ai-cartographer.md#first-synthetic-trial) exercised A–C on one synthetic brief. In the [stream visibility trial](ai-cartographer.md#stream-visibility-trial), Codex responded to Claude Code and cleared four labels from streams. The [enlarged crossing trial](ai-cartographer.md#enlarged-crossing-trial) added scale and framing choices. Claude could trace the Pine Flats bend, but flagged another crossing outside the measured candidates. The [paired trial](ai-cartographer.md#paired-crossing-trial) detected the crowded approach east of Gull Point and added a second detail beside Pine Flats. Next, compare location symbols with exact extent boxes at print size, check how walk leaders trace cropped approaches and test critic abstention on unreadable sheets.
+
+## Supporting work
+
+Keep safety and recovery fixes moving alongside A–C. Finish worker reliability before D. Additional pilot treatments and rubric calibration can wait. Retain the original Linux review at `0c65b58` and the four evaluation findings below as supporting work.
 
 | Sequence | Result | Dependency |
 |---|---|---|
-| In progress · S13 | Independently selectable geography, labels and rasterization with matched proofs, attachment checks and sealed replay | Synthetic inputs only, no recruitment |
+| Baseline · S13 | Independently selectable geography, labels and rasterization with matched proofs, attachment checks and sealed replay | Synthetic inputs only, no recruitment |
 | 1 · Worker | Read isolation, bounded contention handling, recoverable diagnostics and versioned local storage | Finish the 1.1 follow-up and preserve race tests |
 | E1 and E2 · Measurement | Instrument the rubric and compare color metrics in separate changes | Independent tests, synthetic scores only |
 | E3 · Diversity | Within-brief comparisons in the operator report | E2 |
@@ -84,6 +103,8 @@ The [frozen run schema](../spec/v0.3/run-manifest.schema.json) requires a null m
 
 The owner approved [ADR-036](adr/036-advisory-provenance.md) on 2026-12-31. The [v0.4 example](../tests/fixtures/provenance/valid.json) shows how to bind advice to frozen evidence. Model access and spending remain separate decisions.
 
+A–C keep separate, advisory-only records for model identity, request and response, candidate and evidence. External handoffs carry unverified attribution. Reject malformed replies before acting. For D, review a successor schema, preserve old validators and replay historical fixtures before enabling model-assisted jobs in the ledger.
+
 ## Phase 2 · Tests on Linux and in CI
 
 [PR #6](https://github.com/ivanoats/ChartChandler/pull/6) merged the bundled Liberation 2.1.5 faces, synthetic CI trials, strict skip reporting, Python checks and scheduled dependency auditing. [ADR-027](adr/027-bundled-typefaces.md) documents the compatibility boundary. Preserve earlier hashes for historical profiles.
@@ -132,7 +153,7 @@ Adding one map source today means editing about ten files, so this comes before 
 
 ## Phase 6 · First real map
 
-The largest product gap is that the factory can only draw the fictional places built into it. Close it with one small public dataset, not a general importer.
+The factory can currently draw only the fictional places built into it. Start with one small public dataset after approval.
 
 1. Choose a dataset with a clear open license, and record its source, date, license, required credit and hash.
 2. Import it as a pinned local file. Do not add live downloads yet.
@@ -146,11 +167,11 @@ The runner refuses anything not marked synthetic. Relax that check only for the 
 
 ## Phase 7 · Put agents to work in the factory
 
-A software factory is a set of agents that coordinate to build software. ChartChandler should do the same for maps. No model runs in the factory today: every step from proposal to evaluation is rule-based Python. This phase adds agents that help make each map and review it, and automates as much of the review as the evidence supports. A person still decides whether a map is good.
+A software factory is a set of agents that coordinate to build software. ChartChandler should do the same for maps. No model runs in a normal job today: every step from proposal to evaluation is rule-based Python. The separate [AI cartographer](ai-cartographer.md) tries these agents on fictional proofs. This phase adds agents that help make each map and review it, and automates as much of the review as the evidence supports. A person still decides whether a map is good.
 
 Code keeps drawing the geography. An agent chooses how the map looks and what to fix, never where something is or what it is called.
 
-This is a plan only. It authorizes no model calls, spending or new dependencies.
+This is a plan only. It authorizes no model calls in normal jobs, spending or new dependencies.
 
 ```mermaid
 flowchart TD
@@ -270,7 +291,7 @@ Out of scope: an agent that draws geography, writes drawing code, finds data, ap
 
 ## Remaining owner decisions
 
-None of these block Phase 1. The [launch checklist](launch-checklist.md) already holds the first two open.
+The local AI experiment can proceed independently. The [launch checklist](launch-checklist.md) already holds the first two open.
 
 - [ ] Review the synthetic print and web pair, and record a decision. This opens Phase 6.
 - [ ] Choose the first public dataset and approve its license. This also opens Phase 6.

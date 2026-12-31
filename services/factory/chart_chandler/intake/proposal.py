@@ -16,6 +16,9 @@ _PROMPTS = {
                   "or a WGS84 bbox in west, south, east, north order."),
     "page_budget": "How many map pages are available at most? Choose a whole number from 1 to 6.",
     "medium": "Which delivery is required? Choose auto, print, web or both.",
+    "paired_insets": "Enable paired insets with true or omit the field.",
+    "crossing_insets": "Enable crossing insets with true or omit the field.",
+    "stream_review": "Enable stream review with true or omit the field.",
     "preparation": "Which geographic preparation method should we use, atlas or survey?",
     "lettering": "Which placement method should we use, classic or compositor?",
     "rasterizer": "Which rasterizer should we use, pdfium or poppler?",
@@ -65,6 +68,18 @@ def _clarify(answers):
     if not questions and _medium(answers) != "print":
         if "imprint" in answers or answers["geography"].get("source") in (PILOT_CATALOG.keys() | PRACTICE_CATALOG.keys()):
             questions.append("Neutral imprints and pilot sources support print only. Can you use print?")
+    if not questions and answers.get("stream_review") and (
+            _medium(answers) != "print" or "water" not in answers["needs"] or "imprint" in answers
+            or "monochrome" in answers["needs"]
+            or answers["geography"].get("source") not in {"copper-vale", "juniper-wash"}):
+        questions.append("Stream review needs a standard color print atlas of Copper Vale or Juniper Wash with water.")
+    if not questions and answers.get("crossing_insets") and (
+            not answers.get("stream_review") or answers["geography"].get("source") != "copper-vale"
+            or "large_type" not in answers["needs"] or answers["page_budget"] != 2
+            or answers.get("priority", "detail") != "detail"):
+        questions.append("Crossing insets need the two-page Copper Vale stream review with large type and detail priority.")
+    if not questions and answers.get("paired_insets") and not answers.get("crossing_insets"):
+        questions.append("Paired details require crossing insets.")
     return questions
 
 
@@ -213,6 +228,8 @@ def propose(answers):
             feasible = [c for c in ranked if not _changes(c, answers)]
             if not feasible:
                 result.update(status="blocked", questions=_tradeoffs(ranked, answers))
+            elif answers.get("stream_review") and feasible[0]["family"] != "series":
+                result["questions"].append("Stream review needs portrait sheets. Can you select the series layout?")
             else:
                 design = _design(answers, fit, feasible[0])
                 steps = [

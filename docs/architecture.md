@@ -85,7 +85,7 @@ Approving, running, cancelling and reviewing a job are CLI commands. There is no
 
 ## Trust
 
-- Schemas and deterministic checks decide what is valid. No model runs in the factory.
+- Schemas and deterministic checks decide what is valid. No model runs in a normal job. The opt-in [AI cartographer](ai-cartographer.md) makes separate advisory proofs and cannot approve or accept a map.
 - Sources must be registered synthetic files with matching hashes. Paths outside the allowed folders, symlinks and remote addresses are refused.
 - The evaluator and its expected values are maintained separately from the renderers. See the [ownership rules](../AGENTS.md).
 - The guarantees assume one machine, trusted local files and cooperating processes. A shared or hosted version would need authentication, isolation and a new decision record.

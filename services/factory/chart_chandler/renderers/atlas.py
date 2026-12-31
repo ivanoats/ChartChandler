@@ -265,7 +265,9 @@ class Plate:
             self._prepare(features, page, hatch)
         else:
             raise ValueError("Unknown geographic preparation")
-        if lettering == "compositor":
+        if placement in ("stream_labels", "stream_rings", "crossing_clearance"):
+            from .print.stream_labels import layout
+        elif lettering == "compositor":
             from .print.compositor import layout
         elif lettering == "classic":
             layout = _layout
@@ -322,7 +324,15 @@ class Plate:
     def draw(self, canvas):
         w, h = self.frame
         canvas.area([(0, 0), (w, 0), (w, h), (0, h)], "land")
+        foreground = getattr(canvas, "open_stops", False)
+        mark = getattr(canvas, "detail", None)
         for kind, coords in self.paths:
+            if mark and kind == "route":
+                from .print.crossings import locator
+                locator(canvas)
+                mark = None
+            if foreground and kind == "stream":
+                continue
             if kind in STROKES:
                 if kind == "road":
                     canvas.line(coords, "ink", canvas.road_casing)
@@ -342,6 +352,14 @@ class Plate:
                 canvas.line(label.leader, "ink", .75)
         for stop in self.stops:
             canvas.stop(stop, self.labels[stop["id"]])
+        if foreground:
+            # Draw each original path exactly once. The stream remains visible
+            # through the open center, including where trail and stream meet.
+            for kind, coords in self.paths:
+                if kind == "stream":
+                    if canvas.stream_edge:
+                        canvas.line(coords, "paper", STROKES[kind] + .85)
+                    canvas.line(coords, kind, STROKES[kind])
 
 
 class Svg:
@@ -380,6 +398,9 @@ class Svg:
 class Paper:
     top = 92
     symbols = "round"
+    open_stops = False
+    stream_edge = False
+    detail = None
     road_casing = STROKES["road"] + .8
 
     def __init__(self, page, fonts, palette, left, edition=None):
@@ -456,6 +477,19 @@ class Paper:
             self.line(coords, "contour", STROKES["contour"])
 
     def marker(self, xy, *, key=False):
+        if self.open_stops:
+            # One annular filled path with a transparent aperture. A white
+            # center would erase the very crossing the reader needs to see.
+            x, y = xy[0], self.page.height - xy[1]
+            canvas = self.page.canvas
+            ring = canvas.beginPath()
+            ring.arc(x-4, y-4, x+4, y+4, 0, 360)
+            ring.arcTo(x-2.65, y-2.65, x+2.65, y+2.65, 0, -360)
+            ring.close()
+            canvas.setFillColorRGB(*self.palette["ink"])
+            canvas.drawPath(ring, stroke=0, fill=1)
+            return
+
         def paint(r, fill, stroke=None):
             if self.symbols == "round":
                 self.page.draw_circle(xy, r, color=stroke, width=1.4 if stroke else 1, fill=fill)
@@ -487,35 +521,39 @@ class Paper:
         p, ink, paper = self.page, self.palette["ink"], self.palette["paper"]
         w, h = plate.frame
         p.draw_rect(p.rect, color=None, fill=paper)
-        imprint = "" if neutral else "CHART CHANDLER    /    "
-        overview = plate.frame == LANDSCAPE
-        self.text(0, 44, imprint + ("ROUTE OVERVIEW" if overview else "ROUTE ATLAS"), 8, "Strong")
-        self.text(w, 44, "TRAIL ENDPOINTS" if overview else f"SHEET   {number:02}   /   {count:02}", 8, "Strong", True)
         left, right = self.left, self.left+w
-        route = self.palette["route"]
-        if self.edition == "field":
-            p.draw_line((left, 49), (right, 49), color=route, width=1.5)
-        elif self.edition == "classic":
-            p.draw_line((left, 49), (right, 49), color=ink, width=.45)
-            p.draw_line((left, 51), (right, 51), color=ink, width=.25)
-        elif self.edition == "transit":
-            p.draw_rect((left, 50, right, 92), color=None, fill=ink)
-        elif self.edition == "alpine":
-            p.draw_rect((left, 56, left+4, 78), color=None, fill=route)
-        head = "paper" if self.edition == "transit" else "ink"
-        inset = {"transit": 6, "alpine": 10}.get(self.edition, 0)
-        end = 6 if self.edition == "transit" else 0
-        self.text(inset, 77, title, 25, "Title", fit=(w/2-12 if overview else w-70)-inset-end, color=head)
-        if overview:
-            start, finish = min(plate.stops, key=lambda s:s["km"]), max(plate.stops, key=lambda s:s["km"])
-            self.text(w-end, 77, f"{start['name']} to {finish['name']}", 11, "Strong", True, fit=w/2, color=head)
+        if self.detail:
+            from .print.crossings import header
+            header(self, title, plate, number, count)
         else:
-            # Overlapping intervals show the actual shared fraction of adjoining sheets.
-            interval = 58 / (1 + .8*(count-1))
-            for index in range(count):
-                x = right-58-end+index*.8*interval
-                p.draw_rect((x, 65, x+interval, 76), color=self.palette[head], width=.55,
-                            fill=self.palette[head] if number == index+1 else None)
+            imprint = "" if neutral else "CHART CHANDLER    /    "
+            overview = plate.frame == LANDSCAPE
+            self.text(0, 44, imprint + ("ROUTE OVERVIEW" if overview else "ROUTE ATLAS"), 8, "Strong")
+            self.text(w, 44, "TRAIL ENDPOINTS" if overview else f"SHEET   {number:02}   /   {count:02}", 8, "Strong", True)
+            route = self.palette["route"]
+            if self.edition == "field":
+                p.draw_line((left, 49), (right, 49), color=route, width=1.5)
+            elif self.edition == "classic":
+                p.draw_line((left, 49), (right, 49), color=ink, width=.45)
+                p.draw_line((left, 51), (right, 51), color=ink, width=.25)
+            elif self.edition == "transit":
+                p.draw_rect((left, 50, right, 92), color=None, fill=ink)
+            elif self.edition == "alpine":
+                p.draw_rect((left, 56, left+4, 78), color=None, fill=route)
+            head = "paper" if self.edition == "transit" else "ink"
+            inset = {"transit": 6, "alpine": 10}.get(self.edition, 0)
+            end = 6 if self.edition == "transit" else 0
+            self.text(inset, 77, title, 25, "Title", fit=(w/2-12 if overview else w-70)-inset-end, color=head)
+            if overview:
+                start, finish = min(plate.stops, key=lambda s:s["km"]), max(plate.stops, key=lambda s:s["km"])
+                self.text(w-end, 77, f"{start['name']} to {finish['name']}", 11, "Strong", True, fit=w/2, color=head)
+            else:
+                # Overlapping intervals show the actual shared fraction of adjoining sheets.
+                interval = 58 / (1 + .8*(count-1))
+                for index in range(count):
+                    x = right-58-end+index*.8*interval
+                    p.draw_rect((x, 65, x+interval, 76), color=self.palette[head], width=.55,
+                                fill=self.palette[head] if number == index+1 else None)
         self.tree_origin = plate.tree_origin
         plate.draw(self)
         p.draw_rect((left, 92, right, 92+h), color=ink, width=self.style.border if self.style else .5)
@@ -568,6 +606,8 @@ class Paper:
             else:
                 if key == "road":
                     self.line([(x, h+43), (x+13, h+43)], "ink", self.road_casing)
+                if key == "stream" and self.stream_edge:
+                    self.line([(x, h+43), (x+13, h+43)], "paper", STROKES[key] + .85)
                 self.line([(x, h+43), (x+13, h+43)], key, STROKES[key])
             self.text(x+16, h+138, name, 9)
             x += advance + gap
@@ -599,11 +639,26 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
         if type(size) is not int or size not in (11, 14) or type(hatch) is not bool:
             raise ValueError("Unsupported label size or woodland treatment")
         placement = "preferred"
+    answers = atlas.get("proposal", {}).get("answers", {})
+    insets = {}
+    if repair is not None and "insets" in repair:
+        if (not answers.get("crossing_insets") or repair.get("placement") != "crossing_clearance"
+                or not isinstance(repair["insets"], dict) or not repair["insets"]
+                or set(repair["insets"]) - {"1", "2"}):
+            raise ValueError("Unsupported inset repair")
+        insets = repair["insets"]
+        if answers.get("paired_insets"):
+            from .print.crossings import validate_pair
+            validate_pair(insets)
+        repair = {k: v for k, v in repair.items() if k != "insets"}
     if repair is not None:
-        if repair not in ({"placement": "alternates"}, {"placement": "leaders"}):
+        allowed = ["alternates", "leaders"]
+        if (answers.get("stream_review") is True and spec["medium"] == "print"
+                and "water" in answers["needs"] and "imprint" not in answers):
+            allowed.extend(["stream_labels", "stream_rings", "crossing_clearance"])
+        if repair not in [{"placement": name} for name in allowed]:
             raise ValueError("Unsupported atlas repair")
         placement = repair["placement"]
-    answers = atlas.get("proposal", {}).get("answers", {})
     neutral = answers.get("imprint") == "neutral"
     edition = answers.get("edition")
     pipeline = answers.get("pipeline", "reportlab")
@@ -665,7 +720,16 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
         for i, plate in enumerate(plates, 1):
             sheets.start()
             paper = paper_class(sheets, fonts, palette, 63 if i%2 else 36, edition)
+            paper.open_stops = placement in ("stream_rings", "crossing_clearance")
+            paper.stream_edge = placement == "crossing_clearance"
             paper.symbols = answers.get("symbols", "round")
+            if str(i) in insets:
+                from .print.crossings import resolve
+                choice = insets[str(i)]
+                if answers.get("paired_insets") and isinstance(choice, list):
+                    paper.detail = [resolve(plate, choice[0]), resolve(plate, choice[1], additional=True)]
+                else:
+                    paper.detail = resolve(plate, choice)
             paper.sheet(title, plate, i, len(plates), neutral=neutral)
         sheets.save(rasterize=rasterize)
     elif spec["medium"] == "web":

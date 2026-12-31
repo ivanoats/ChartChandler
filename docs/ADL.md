@@ -123,3 +123,19 @@ The isolated [S9 contract inventory](../spec/v0.3/versions.json) was frozen in `
 ## Visual convergence within a brief · 2026-12-30
 
 [ADR-035](adr/035-visual-convergence.md) records a separate operator comparison for guided S13 rehearsals. A6 measures the delivered print marks and preserves exact sheet groups alongside provisional visual clusters. The sealed evidence and reader decks stay unchanged.
+
+## AI cartography experiment · 2026-12-30
+
+[ADR-037](adr/037-ai-proofs.md) isolates AI planning, per-sheet visual critique and bounded label repair from the deterministic worker and owner decisions.
+
+## Stream visibility experiment · 2026-12-31
+
+[ADR-038](adr/038-stream-review.md) lets a separately scoped synthetic proof respond to visual concerns about stream visibility after machine checks pass. The operator must opt in before the draft is created.
+
+## Enlarged crossing details · 2026-12-31
+
+[ADR-039](adr/039-crossing-insets.md) lets Codex select and frame one measured crossing per sheet in the Copper Vale proof. Claude Code reviews each new sheet independently.
+
+## Paired crossing details · 2026-12-31
+
+[ADR-040](adr/040-paired-insets.md) detects sustained crowding beyond a crossing and lets Codex add a second verified detail to the Copper Vale sheet that contains Pine Flats.
