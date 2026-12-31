@@ -12,7 +12,7 @@ This plan reconciles the original Linux review at `0c65b58` with [issue #2](http
 | 1 · Worker | Read isolation, bounded contention handling, recoverable diagnostics and versioned local storage | Finish the 1.1 follow-up and preserve race tests |
 | E1 and E2 · Measurement | Instrument the rubric and compare color metrics in separate changes | Independent tests, synthetic scores only |
 | E3 · Diversity | Within-brief comparisons in the operator report | E2 |
-| E4 · Provenance | Review a nullable advisory record in isolation | Separate schema decision before adoption |
+| E4 · Provenance | Offline advisory record, approved 2026-12-31 | No live model access |
 | 2 · Portability | Font reproducibility, Linux tests, local CI-equivalent checks | Verify remaining gaps after PR #6 |
 | 3 · Documentation | Repository rules and link checks landed in [PR #7](https://github.com/ivanoats/ChartChandler/pull/7) | Verify the Linux quickstart |
 | 4 · Studio | Helpful errors, isolation, live status and correct coordinates | Live status depends on 1 |
@@ -81,6 +81,8 @@ Show per-brief pairwise summaries, the count of candidates with a close neighbor
 ### E4 · Review advisory model provenance separately
 
 The [frozen run schema](../spec/v0.3/run-manifest.schema.json) requires a null model. Propose a separate ADR and versioned successor retaining the frozen validator for old evidence. A deterministic record keeps null. Require model identity, immutable revision, prompt or configuration digest and explicit advisory-only status when populated. Document the digest domain, reject incomplete or malformed advice and prevent it from becoming a QA authority. Phase 7 later extends this record to design and repair decisions. Exercise valid, malformed and null examples and replay old fixtures before adoption. No model calls or model conditions are authorized.
+
+The owner approved [ADR-036](adr/036-advisory-provenance.md) on 2026-12-31. The [v0.4 example](../tests/fixtures/provenance/valid.json) shows how to bind advice to frozen evidence. Model access and spending remain separate decisions.
 
 ## Phase 2 · Tests on Linux and in CI
 

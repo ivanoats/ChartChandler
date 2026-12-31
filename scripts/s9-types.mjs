@@ -32,3 +32,5 @@ for(const [file,contents] of [["contracts.d.ts",declarations],["versions.json",J
   else assert.equal(await readFile(url,"utf8"),contents,"Stale "+file);
 }
 console.log(types.length+" S9 contracts and TypeScript declarations checked");
+
+await import("./advisory-types.mjs");
