@@ -1,0 +1,31 @@
+"""Offline comparison pairs labels by identity across changed print positions."""
+from copy import deepcopy
+from unittest import TestCase
+
+from scripts.clearance_view import comparison, detail, document
+
+
+class ClearanceView(TestCase):
+    def setUp(self):
+        name = "Mill & Pond"
+        sheet = dict(origin=(30, 50), media=(450, 666), labels=[dict(name=name, box=(10, 80, 45, 96))])
+        control = dict(stops={"a": (name, (51, 80))}, frame=(0, 0, 342, 468))
+        readings = {name: dict(stop_id="a", leader_pt=0, center_margin_pt=None, water_backing_pt2=0,
+                               stacked_with=[], road_outside_dot=0, stream_outside_dot=0)}
+        row = dict(page=1, leaders=0, leader_total_pt=0, leader_max_pt=0, road_outside_dot=0, stream_outside_dot=0,
+                   road_hits=0, stream_hits=0)
+        before = dict(render="original", evidence="checks", details=[detail(sheet, control, readings)], sheets=[row])
+        self.pair = {"Before": before, "After": deepcopy(before)}
+
+    def test_one_toggle_two_maps_with_matched_extents(self):
+        self.pair["After"]["details"][0]["stops"]["Mill & Pond"]["box"] = (54, 70, 72, 110)
+        result = document([comparison("Test", self.pair)])
+        self.assertEqual(result.count('data-id="0"'), 1)
+        self.assertEqual(result.count('data-stop="0"'), 2)
+        self.assertEqual(result.count('viewBox="30 65.0 342 150"'), 2)
+        self.assertIn("Mill &amp; Pond", result)
+
+    def test_refuse_to_pair_a_changed_location(self):
+        self.pair["After"]["details"][0]["stops"]["Mill & Pond"]["point"] = (48, 89)
+        with self.assertRaisesRegex(ValueError, "Unmatched"):
+            comparison("Test", self.pair)
