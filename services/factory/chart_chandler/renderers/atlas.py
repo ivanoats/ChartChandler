@@ -258,7 +258,7 @@ def _layout(stops, route, roads, font, placement, frame, streams=None, water=Non
 class Plate:
     """Everything drawn in a map frame, including clipped multipart intersections."""
     def __init__(self, features, page, font, placement, *, size=LABEL_SIZE, hatch=False,
-                 preparation="atlas", lettering="classic", stream_clearance=False):
+                 preparation="atlas", lettering="classic", stream_clearance=False, road_clearance=False):
         if preparation == "survey":
             from ..design.survey import prepare
             vars(self).update(prepare(features, page, hatch))
@@ -281,8 +281,13 @@ class Plate:
             streams = shapely.MultiLineString([p for k, p in self.paths if k == "stream"])
             water = shapely.union_all([Polygon(p) for k, p in self.paths if k == "water"])
         self.clearance = None
+        if road_clearance and not stream_clearance:
+            raise ValueError("Road clearance requires stream clearance")
         if stream_clearance:
-            from .print.clearance import Clearance
+            if road_clearance:
+                from .print.network import NetworkClearance as Clearance
+            else:
+                from .print.clearance import Clearance
             if streams is None or layout is not _layout:
                 raise ValueError("Stream clearance requires planned classic lettering")
             self.clearance = Clearance(self.stops, self.frame, route, roads, streams, water)
@@ -682,6 +687,9 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
         placement = "preferred"
     answers = atlas.get("proposal", {}).get("answers", {})
     clearance = answers.get("stream_clearance") is True
+    roads = answers.get("road_clearance") is True
+    if roads and not clearance:
+        raise ValueError("Road clearance requires stream clearance")
     if clearance and (spec["medium"] != "print" or "water" not in answers.get("needs", [])
                       or {"stream_review", "imprint", "crossing_insets", "paired_insets"} & answers.keys()):
         raise ValueError("Stream clearance requires a standard water-aware print request")
@@ -769,7 +777,8 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
     if hatch:
         palette = {**palette, "woodland-hatch": palette["stream"]}
     plates = [Plate(atlas["features"], page, fonts["Strong"], placement, size=size, hatch=hatch, stream_clearance=clearance,
-                    preparation=answers.get("preparation", "atlas"), lettering=answers.get("lettering", "classic"))
+                    road_clearance=roads, preparation=answers.get("preparation", "atlas"),
+                    lettering=answers.get("lettering", "classic"))
               for page in atlas["pages"]]
     for target in targets:
         plates[target["sheet"] - 1].reposition(target["feature"], target["action"])
@@ -827,6 +836,8 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
     tools = {"atlas": "2" if family else "1", **pdf_versions(), "shapely": shapely.__version__}
     if clearance:
         tools["stream_clearance"] = "1"
+        if roads:
+            tools["road_clearance"] = "1"
         fallbacks = [f"{i}:{note}" for i, plate in enumerate(plates, 1) for note in plate.clearance.fallbacks]
         if fallbacks:
             tools["stream_clearance_fallback"] = ",".join(fallbacks)
