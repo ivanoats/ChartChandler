@@ -10,14 +10,13 @@ from typing import NamedTuple
 
 from PIL import Image
 from pypdf import PdfReader
-from . import pdf
 from pyproj import Transformer
 from shapely.affinity import affine_transform
 from shapely.geometry import GeometryCollection, MultiLineString, Point, box, shape
 from shapely.ops import transform
 
 from ..contracts import ROOT, digest as canonical_hash, require_web_workspace, validate
-from chart_chandler.evaluate import digest, local, paper
+from . import digest, local, paper, pdf
 
 
 class Source(NamedTuple):

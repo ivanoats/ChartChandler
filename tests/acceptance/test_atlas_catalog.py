@@ -2,6 +2,7 @@
 from hashlib import sha256
 import json
 from unittest import TestCase
+from unittest.mock import patch
 
 from chart_chandler.contracts import ROOT, canonical, digest
 from chart_chandler.evaluate import atlas, pipelines, planned, registry
@@ -54,22 +55,37 @@ def controls():
                 sources=sources, profiles=profiles, trials=trials)
 
 
+def differences(expected, actual, path="atlas-catalog"):
+    if isinstance(expected, dict) and isinstance(actual, dict):
+        for field in sorted(expected.keys() | actual.keys()):
+            child = f"{path}.{field}"
+            if field not in actual:
+                yield f"{child} missing from catalog"
+            elif field not in expected:
+                yield f"{child} has no A6 control"
+            else:
+                yield from differences(expected[field], actual[field], child)
+    elif canonical(expected) != canonical(actual):
+        # Canonical comparison distinguishes 1 from true and 20000 from 20000.0.
+        yield f"{path} expected {expected!r}, got {actual!r}"
+
+
 class AtlasCatalog(TestCase):
     def test_production_matches_independent_controls(self):
         actual = json.loads((ROOT / "spec/atlas-catalog.json").read_bytes())
-        self.compare_fields("atlas-catalog", controls(), actual)
+        drift = list(differences(controls(), actual))
+        self.assertFalse(drift, "\n".join(drift))
 
-    def compare_fields(self, path, expected, actual):
-        if isinstance(expected, dict) and isinstance(actual, dict):
-            for field in sorted(expected.keys() | actual.keys()):
-                child = f"{path}.{field}"
-                with self.subTest(path=child):
-                    self.assertIn(field, actual, f"{child} missing from catalog")
-                    self.assertIn(field, expected, f"{child} has no A6 control")
-                    self.compare_fields(child, expected[field], actual[field])
-        else:
-            # Canonical comparison distinguishes 1 from true and 20000 from 20000.0.
-            self.assertEqual(canonical(expected), canonical(actual), path)
+    def test_new_source_requires_an_independent_control(self):
+        actual = json.loads((ROOT / "spec/atlas-catalog.json").read_bytes())
+        # Simulate adding a real, correctly hashed catalog source before A6 registers it.
+        with patch.dict(atlas.SOURCES), patch.dict(atlas.PINS):
+            del atlas.SOURCES["copper-vale"]
+            del atlas.PINS["fixtures/copper-vale.geojson"]
+            drift = list(differences(controls(), actual))
+            self.assertIn("atlas-catalog.sources.copper-vale has no A6 control", drift)
+            self.assertFalse(atlas.registered({"id": "planned-example", "medium": "print"},
+                                              "fixtures/copper-vale.geojson"))
 
     def test_pins_match_original_fixtures(self):
         for uri, pin in atlas.PINS.items():

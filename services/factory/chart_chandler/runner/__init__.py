@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import uuid4
 
+from .. import workspace
 from ..hashing import canonical, digest, digest_bytes
 from .policies import (
     AGENT_ATTEMPT as AGENT_ATTEMPT,
@@ -298,6 +299,8 @@ class Runner:
 
     def enqueue(self, spec: dict, approval: dict, *, version="0.1") -> str:
         """Store a preverified pair. The worker verifies both again on every claim."""
+        if spec.get("medium") == "web":
+            workspace.require_web_workspace()
         limits = spec["limits"]
         if (not isinstance(approval, dict) or spec.get("synthetic") is not True
                 or any(type(value) not in (int, float) or value != 0
@@ -400,6 +403,25 @@ class Runner:
         finally:
             _ACTIVE.reset(context)
 
+    def _installed_spec_hash(self, job):
+        """Check workspace support before taking a lease or recording a resume."""
+        with self._read() as db:
+            row = self._row(db, job)
+        if row["state"] in TERMINAL:
+            return None
+        if not isinstance(job, str) or not re.fullmatch(r"[0-9a-f]{32}", job):
+            raise Blocked("invalid job id")
+        base = _checked(_checked(self.runs) / job)
+        path = _checked(base / "spec.json")
+        if not path.is_file() or path.stat().st_nlink != 1:
+            raise Blocked("unsupported job input")
+        raw = path.read_bytes()
+        if digest_bytes(raw) != row["spec_hash"]:
+            raise Blocked("job input digest mismatch")
+        if json.loads(raw).get("medium") == "web":
+            workspace.require_web_workspace()
+        return row["spec_hash"]
+
     def run(self, job_id, stages, *, verify, version="0.1", repair=None, verify_evidence=None):
         """Optional trusted policy repair(spec, report, round_number) returns JSON overrides or None.
 
@@ -416,9 +438,13 @@ class Runner:
         Neither evidence pipeline may package a deliverable.
         """
         job, token = job_id, uuid4().hex
+        installed = workspace.INSTALLED
+        checked_hash = self._installed_spec_hash(job) if installed else None
         with self._transaction() as db:
             row = self._row(db, job)
             if row["state"] not in TERMINAL:
+                if installed and row["spec_hash"] != checked_hash:
+                    raise Blocked("job changed before claim")
                 if row["lease"] and row["expires"] > time.time():
                     raise Busy("already claimed")
                 if for_version(row["version"]).archives and row["lease"] and row["pending"] is None:

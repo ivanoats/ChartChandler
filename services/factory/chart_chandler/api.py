@@ -13,7 +13,7 @@ from .intake import propose
 from .intake.request import read_requirements
 from .store import DraftStore
 from .runner import Runner
-from .contracts import ROOT, WORKSPACE, ContractValidator, canonical, validator
+from .contracts import ROOT, WORKSPACE, ContractValidator, canonical, mapspec_validator
 
 
 class DraftRecord(BaseModel):
@@ -98,7 +98,7 @@ def create_app(schema_path: Path, db_path: Path) -> FastAPI:
 
     @app.post("/v1/drafts", response_model=DraftRecord, status_code=201)
     def create_draft(spec: dict[str, Any]):
-        contract = validator("v0.2/mapspec") if spec.get("version") == "0.2" else legacy
+        contract = mapspec_validator(spec, legacy=legacy)
         errors = list(contract.iter_errors(spec))
         if errors:
             raise HTTPException(422, [{"path": error.json_path, "message": error.message} for error in errors])

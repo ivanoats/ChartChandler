@@ -73,13 +73,14 @@ def isolated_core(portable):
     _, web = drafts(proposal, version="0.2")
     web_entry = factory.store.create(web)
     grant = factory.authority.approve(web_entry["id"], web_entry["spec_sha256"], "TEST DOUBLE")
-    try:
-        factory.enqueue(grant["id"])
-    except ValueError as error:
-        assert "source checkout" in str(error), error
-    else:
-        raise AssertionError("Installed worker accepted a browser-dependent job")
-    assert factory.jobs.recent() == []
+    for submit in (lambda: factory.enqueue(grant["id"]), lambda: factory.jobs.enqueue(web, grant)):
+        try:
+            submit()
+        except ValueError as error:
+            assert "source checkout" in str(error), error
+        else:
+            raise AssertionError("Installed worker accepted a browser-dependent job")
+        assert factory.jobs.recent() == []
     entry = factory.store.create(draft("juniper-wash", "print"))
     if portable:
         assert factory.store.get(entry["id"])["spec"] == entry["spec"]

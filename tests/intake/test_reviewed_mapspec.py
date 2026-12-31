@@ -1,5 +1,6 @@
 """Versioned intake must preserve old draft hashes and review authority."""
 import json
+import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -9,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from chart_chandler import human_review
 from chart_chandler.api import create_app
-from chart_chandler.contracts import ROOT, canonical, digest, save, validate
+from chart_chandler.contracts import ROOT, canonical, digest, mapspec_validator, save, validate, validator
 from chart_chandler.intake import propose
 from chart_chandler.intake.bridge import drafts, resolve
 from chart_chandler.workflow import Factory
@@ -44,6 +45,20 @@ class ReviewedMapSpec(TestCase):
                 self.assertEqual(api.post("/v1/drafts", json=spec | {"restrictions":old["restrictions"]}).status_code, 422)
             self.assertEqual(api.get("/v1/recent").json(), [])
 
+    def test_versioned_schema_selection_agrees_with_javascript(self):
+        old = drafts(self.proposal)[0]
+        paper, web = drafts(self.proposal, version="0.2")
+        self.assertFalse(validator("mapspec").is_valid(paper))
+        cases = [old, paper, web, paper | {"version":"0.1"}, old | {"version":"0.2"},
+                 paper | {"version":"0.3"}, paper | {"id":"other"}, paper | {"synthetic":False}]
+        binding = paper["reviewed_proposal"]
+        for field in binding:
+            cases.append(paper | {"reviewed_proposal":{k:v for k,v in binding.items() if k != field}})
+        expected = [True] * 3 + [False] * (len(cases) - 3)
+        self.assertEqual([mapspec_validator(spec).is_valid(spec) for spec in cases], expected)
+        results = subprocess.check_output(["node", "scripts/parity.mjs"], cwd=ROOT, input=canonical(cases))
+        self.assertEqual(json.loads(results), expected)
+
     def test_reject_mixed_versions_and_stale_bindings(self):
         old = drafts(self.proposal)[0]
         paper, web = drafts(self.proposal, version="0.2")
@@ -65,7 +80,7 @@ class ReviewedMapSpec(TestCase):
         grant = factory.authority.approve(entry["id"], digest(web), "TEST DOUBLE")
         job = factory.enqueue(grant["id"])
         before = factory.jobs.events(job)
-        with patch("chart_chandler.contracts.INSTALLED", True):
+        with patch("chart_chandler.workspace.INSTALLED", True):
             with self.assertRaisesRegex(ValueError, "source checkout"):
                 factory.work(job)
         self.assertEqual(factory.jobs.events(job), before)

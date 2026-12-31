@@ -7,7 +7,7 @@ from chart_chandler.evaluate import atlas, guide
 
 
 class WebWorkspace(TestCase):
-    @patch("chart_chandler.contracts.INSTALLED", True)
+    @patch("chart_chandler.workspace.INSTALLED", True)
     def test_installed_evaluators_fail_before_examining_web_artifacts(self):
         web = {"medium": "web"}
         for check, args in (

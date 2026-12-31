@@ -8,13 +8,12 @@ from xml.etree import ElementTree
 from zipfile import ZipFile
 
 from PIL import Image, ImageChops
-from . import pdf as proof
 from pypdf import PdfReader
 from pyproj import CRS
 from shapely.geometry import LineString, Point
 
 from ..contracts import ROOT, digest as canonical_hash, require_web_workspace, validate
-from chart_chandler.evaluate import digest, local, paper
+from . import digest, local, paper, pdf as proof
 
 # Frozen against the original engineering grid, before inspecting any book.
 BASIN = [0, 0, 16000, 10000]

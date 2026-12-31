@@ -1,26 +1,17 @@
 """Contracts shared by CLI, registry and the local worker."""
 import json
 import re
+from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError, validators
 
 from .hashing import canonical as canonical, digest as digest, digest_bytes as digest_bytes
+from .workspace import ROOT as ROOT, WORKSPACE as WORKSPACE, require_web_workspace as require_web_workspace
 
-_RESOURCES = Path(__file__).resolve().with_name("resources")
-INSTALLED = _RESOURCES.is_dir()
-ROOT = _RESOURCES if INSTALLED else Path(__file__).resolve().parents[3]
-# Installed package data may be read-only. Keep local ledgers in the caller's workspace.
-WORKSPACE = Path.cwd() if INSTALLED else ROOT
 BASE_CHECKS = {"GEO-01", "GEO-02", "GEO-04", "SRC-01", "RUN-01", "VIS-01", "DEL-01"}
 EXTRA_CHECKS = {"print": {"PRT-01", "PRT-02", "PRT-03"}, "web": {"WEB-01"}}
-
-
-def require_web_workspace():
-    if INSTALLED:
-        raise ValueError("Web rendering and browser checks require the source checkout. "
-                         "Follow the README quickstart to install pnpm dependencies and Chromium.")
 
 
 def save(path: Path, value):
@@ -42,8 +33,8 @@ ContractValidator = validators.extend(Draft202012Validator, {"pattern": _pattern
 
 @lru_cache
 def validator(name, *, source_slugs=None):
+    """Read a named schema. The bare mapspec name always denotes the frozen 0.1 schema."""
     if name == "v0.2/mapspec":
-        from copy import deepcopy
         schema = deepcopy(validator("mapspec").schema)
         schema["title"] = "Chart Chandler reviewed MapSpec v0.2"
         schema["properties"].update(json.loads((ROOT / "spec/v0.2/mapspec.overlay.json").read_bytes()))
@@ -54,7 +45,6 @@ def validator(name, *, source_slugs=None):
         kind = name.split("/", 1)[1]
         if kind not in profile["changes"]:
             raise ValueError("Unknown atlas contract")
-        from copy import deepcopy
         schema = deepcopy(validator(profile["base"] + "/" + kind).schema)
         schema["title"] += "Atlas2"
         schema["properties"]["contract_profile"] = {"const": profile["id"]}
@@ -77,11 +67,17 @@ def validator(name, *, source_slugs=None):
     return ContractValidator(schema, format_checker=FormatChecker())
 
 
+def mapspec_validator(value, *, legacy=None):
+    """Select the contract for incoming documents without constructing a path from user data."""
+    if isinstance(value, dict) and value.get("version") == "0.2":
+        return validator("v0.2/mapspec")
+    return validator("mapspec") if legacy is None else legacy
+
+
 def validate(name, value, *, source_slugs=None):
     canonical(value)
-    if name == "mapspec" and isinstance(value, dict) and value.get("version") == "0.2":
-        name = "v0.2/mapspec"
-    error = next(validator(name, source_slugs=source_slugs).iter_errors(value), None)
+    contract = mapspec_validator(value) if name == "mapspec" else validator(name, source_slugs=source_slugs)
+    error = next(contract.iter_errors(value), None)
     if error:
         raise ValueError(f"{name} {error.json_path}: {error.message}")
     return value

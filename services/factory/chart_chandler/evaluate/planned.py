@@ -7,7 +7,7 @@ import json
 import math
 import re
 
-from chart_chandler.contracts import canonical, digest, validate
+from ..contracts import canonical, digest, validate
 from .atlas import PILOT_PINS, PRACTICE_PINS, PINS, SOURCES, registered, require
 from .pipelines import palette
 
