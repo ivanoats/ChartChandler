@@ -81,4 +81,8 @@ if __name__ == "__main__":
         pending.add("GEO-03")
     if any({k for k, v in r["checks"].items() if v == "unverified"} != pending
            or "fail" in r["checks"].values() for r in results) or summary.get("comparison",{}).get("verdict") == "fail":
-        sys.exit(1)
+        # CI captures stdout for the benchmark path. Report only verdicts on
+        # stderr so an unexpected result stays diagnosable without dumping jobs.
+        verdicts = {"checks": [r["checks"] for r in results],
+                    "comparison": summary.get("comparison", {}).get("verdict")}
+        sys.exit(f"Unexpected benchmark verdicts {json.dumps(verdicts, sort_keys=True)}")

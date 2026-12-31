@@ -2,27 +2,26 @@
 
 Start a feature branch from the public `main` branch. Keep examples fictional and explain the reader’s task when proposing a cartographic change. The maintainer reviews changes and decides what goes into official releases. Include the checks you ran, any skipped checks and what reviewers should inspect.
 
-After [workspace setup](README.md#set-up-the-workspace), run these commands at the repository root.
+After [workspace setup](README.md#set-up-the-workspace), install the lint tools once with `uv sync --project services/factory --locked --group lint`. From the repository root, run the same checks as Linux CI with one command.
 
 ```sh
-export PATH="$PWD/services/factory/.venv/bin:$PATH"
-node scripts/s9-types.mjs
-node scripts/atlas-types.mjs
-pnpm typecheck
-pnpm build
-uv sync --project services/factory --locked --group lint
-ruff check .
-(cd services/factory && mypy)
-python scripts/check_links.py
-python scripts/run_tests.py
-python scripts/check_distributions.py
+services/factory/.venv/bin/python scripts/check_portability.py
 ```
 
-`check_links.py` fails when a Markdown link points to a file or heading that is not in the repository. Name local proofs under `runs/` in plain text.
+Leave ports 3000 and 8000 free for the Studio smoke test. The public site test binds a temporary loopback port. For a targeted rerun, append one of the following step names. Each step stops on the first failed command and prints elapsed times.
 
-`run_tests.py` runs every test file in parallel and lists each skipped test. Add `--trials` to create the synthetic worker runs and use Chromium, which takes about four minutes. CI also passes `--strict`, which fails when a test outside the list in that script is skipped. Only tests that need QGIS on a Mac or the private S13 material belong on that list.
+| Step | Checks |
+| --- | --- |
+| `build` | Schema declarations, type checks and all three application builds |
+| `lint` | Ruff, relative Markdown targets and headings, and mypy |
+| `trials` | Synthetic print and web jobs, strict test discovery and browser checks |
+| `packages` | License separation and offline source and wheel builds |
+| `web` | Interrupted web rendering, recovery and the Studio preview |
+| `site` | Workshop diagrams and browser tests against the static export |
 
-The distribution check builds both packages offline, checks their licenses and boundaries, then renders and inspects an atlas with the installed core wheel. Pass `--portable` to stop after registering the draft. For native changes, run the [QGIS checks](tests/renderers/print/README.md). Keep evaluation fixtures independent of renderer changes. A passing CI run does not approve a map. A weekly job audits the locked packages.
+Run `build` before testing the web apps. The [portability notes](docs/portability.md) explain which checks use local equipment. The public suite runs `scripts/run_tests.py --trials --strict`. Every skip requires the exact test ID, documented reason and an unavailable prerequisite. With the corresponding inputs enabled that test must run. Empty test files and test processes that exit without results fail the run.
+
+The distribution check builds both packages offline, checks their licenses and boundaries, then renders and inspects an atlas with the installed core wheel. To stop after registering the draft, run `services/factory/.venv/bin/python scripts/check_distributions.py --portable` directly. For native changes, run the [QGIS checks](tests/renderers/print/README.md). Keep evaluation fixtures independent of renderer changes. A passing CI run does not approve a map. A weekly job audits the locked packages.
 
 Keep client material, keys, local job databases, proof files and private research inputs out of patches, issues and CI logs. Do not attach restricted fonts, source data or generated maps without redistribution rights. The public source snapshot excludes the original rehearsal roster and the test containing its answer key.
 

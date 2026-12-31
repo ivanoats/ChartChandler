@@ -7,6 +7,9 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase, skipUnless
 from unittest.mock import patch
 
+from PIL import Image, ImageColor
+from pypdf import PdfReader
+from pyproj import Transformer
 from shapely.geometry import Point, box
 
 from chart_chandler.contracts import ROOT, digest
@@ -16,8 +19,8 @@ from chart_chandler.design.planned import plan_for
 from chart_chandler.intake import propose
 from chart_chandler.intake.bridge import drafts, resolve
 from chart_chandler.pilot_schedule import STAGES
-from chart_chandler.renderers import atlas
-from chart_chandler.renderers.print import poppler, press, vector
+from chart_chandler.renderers import atlas, typefaces
+from chart_chandler.renderers.print import compositor, poppler, press, vector
 
 
 REQUEST = dict(geography={"source": "reed-fen"}, audience="Walkers",
@@ -57,6 +60,20 @@ class DispatchTests(TestCase):
             with self.assertRaisesRegex(ValueError, "page"):
                 poppler.raster(b"", index, dpi)
 
+    def test_requested_poppler_fails_before_painting_when_unavailable(self):
+        with (patch.object(vector, "raster", side_effect=AssertionError),
+              patch.object(press, "raster", side_effect=AssertionError),
+              patch.object(atlas, "local_font", side_effect=AssertionError)):
+            for engine in ("press", "reportlab"):
+                spec, = drafts(propose(dict(REQUEST, pipeline=engine)))
+                plan = plan_for(spec, json.loads(read("reed-fen", ROOT)))
+                with self.subTest(engine=engine), TemporaryDirectory() as tmp:
+                    output = Path(tmp)
+                    with (patch.object(poppler, "_BINARY", output/"absent"),
+                          self.assertRaisesRegex(ValueError, "pinned pdftoppm")):
+                        atlas.render_atlas(spec, plan, output)
+                    self.assertEqual(list(output.iterdir()), [])
+
     def test_classic_repair_attaches_direct_names_to_the_intended_stop(self):
         # These crowded overviews can clear all collisions while placing
         # Quarry Steps or Sun Gap closer to the adjacent stop.
@@ -82,29 +99,58 @@ class DispatchTests(TestCase):
                     self.assertLess(span.distance(Point(stop["point"])), other,
                                     (source, size, stop["name"]))
 
-    def test_portable_press_dispatch_uses_survey_compositor_and_pdfium(self):
-        # A standard PDF face and PDFium keep the independent geometry and
-        # lettering paths under test on Linux, without a macOS installation.
-        with (patch.object(original, "project", side_effect=AssertionError),
-              patch.object(original, "sheets", side_effect=AssertionError),
-              patch.object(atlas.Plate, "_prepare", side_effect=AssertionError),
-              patch.object(atlas, "_layout", side_effect=AssertionError),
-              patch.object(atlas, "local_font", side_effect=AssertionError),
-              patch.object(vector, "raster", side_effect=AssertionError),
-              patch.object(poppler, "raster", side_effect=AssertionError),
-              patch.object(press, "raster", wraps=press.raster) as raster):
-            spec, = drafts(propose(dict(REQUEST, rasterizer="pdfium")))
-            plan = plan_for(spec, json.loads(read("reed-fen", ROOT)))
-            with TemporaryDirectory() as tmp:
+    def test_portable_dispatch_uses_survey_compositor_and_pdfium(self):
+        source = json.loads(read("reed-fen", ROOT))
+        stops = [f for f in source["features"] if f["properties"]["kind"] == "stop"]
+        self.assertEqual(len(stops), 8)
+        control = Transformer.from_crs(4326, 32626, always_xy=True)
+        # Only this ReportLab exercise injects bundled fonts. The real Field
+        # edition runs below, on machines with its licensed local typefaces.
+        faces = {"Trebuchet MS": "LiberationSans-Regular.ttf", "Trebuchet MS Bold": "LiberationSans-Bold.ttf"}
+
+        def bundled(name):
+            return typefaces.FOLDER / faces[name]
+
+        for engine, painter, other in (("press", press, vector), ("reportlab", vector, press)):
+            with (self.subTest(engine=engine), TemporaryDirectory() as tmp,
+                  patch.object(original, "project", side_effect=AssertionError),
+                  patch.object(original, "sheets", side_effect=AssertionError),
+                  patch.object(atlas.Plate, "_prepare", side_effect=AssertionError),
+                  patch.object(atlas, "_layout", side_effect=AssertionError),
+                  patch.object(atlas, "local_font", side_effect=bundled if painter is vector else AssertionError),
+                  patch.object(compositor, "layout", wraps=compositor.layout) as layout,
+                  patch.object(other, "raster", side_effect=AssertionError),
+                  patch.object(poppler, "raster", side_effect=AssertionError),
+                  patch.object(painter, "raster", wraps=painter.raster) as raster):
+                spec, = drafts(propose(dict(REQUEST, pipeline=engine, rasterizer="pdfium")))
+                plan = plan_for(spec, source)
                 output = Path(tmp)
                 tools = atlas.render_atlas(spec, plan, output)
+                self.assertIn(engine, tools)
                 self.assertEqual(tools["preparation"], "survey")
                 self.assertEqual(tools["lettering"], "compositor")
                 self.assertEqual(tools["rasterizer"], "pdfium")
                 self.assertIn("pypdfium2", tools)
                 self.assertNotIn("pdftoppm_sha256", tools)
+                layout.assert_called_once()
                 raster.assert_called_once_with((output / "atlas.pdf").read_bytes(), 0, 300)
-                self.assertTrue((output / "page-01.png").is_file())
+
+                # Derive the marker centres from original lon/lat and the Folio
+                # recto frame, independently of Survey's projected coordinates.
+                page, = plan["pages"]
+                left, _, _, top = page["extent"]
+                pixels_per_metre = 300 / (.0254 * page["scale"])
+                ink = ImageColor.getrgb(spec["style"]["palette"]["ink"])
+                pdf, = PdfReader(output / "atlas.pdf").pages
+                names = pdf.extract_text().splitlines()
+                with Image.open(output / "page-01.png") as image:
+                    self.assertEqual(image.size, (2775, 2250))
+                    for stop in stops:
+                        x, y = control.transform(*stop["geometry"]["coordinates"])
+                        col = int(63 * 300 / 72 + (x-left) * pixels_per_metre)
+                        row = int(56 * 300 / 72 + (top-y) * pixels_per_metre)
+                        self.assertEqual(image.getpixel((col, row)), ink, stop["id"])
+                        self.assertIn(stop["properties"]["name"], names)
 
     @skipUnless(poppler._BINARY.exists() and (atlas.FONT_DIR / "Trebuchet MS Bold.ttf").is_file(),
                 "Optional local Poppler build and Field typeface")

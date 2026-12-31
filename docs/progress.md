@@ -225,6 +225,14 @@ Open the operator report (`runs/s13-pilot-jlxm8ovd`) or see the [reproduction gu
 - Chromium checked four orders of 12 tasks and 23 sheet presentations each, keyboard navigation, local requests, phone layouts and all 20 operator links. The five map sets still repeat and the imprint identifies the producer. A6 flagged repeat exposure. A8 flagged the imprint and the single production condition.
 - The 21 S13 tests (`runs/s13-focus-final.log`) and 316 native regression tests (`runs/s13-final.log`) passed without skips, including QGIS 4.4.1 and 224 parity cases across ten schemas. TypeScript checks passed in both apps, along with the S9 and atlas declaration checks. Existing Shapely and SWIG deprecation warnings remain.
 
+## Phase 2 portability · 2026-12-31 Pacific
+
+The [public checks](portability.md) use one local and CI command. At the `8ca985c` baseline whole test classes could skip. The new runner checks test IDs, reasons and prerequisites and fails when a child exits without results.
+
+On a fresh macOS arm64 worktree, A6 checked 24 clean and recovered atlas jobs, 66 embedded font subsets on 22 print pages and the embedded label font on 12 web maps. Swapping the bold PDF stream for regular failed as intended. Both print painters placed the eight synthetic controls at their projected positions. A4 exercised the original local edition faces, Poppler and QGIS 4.4.1 separately. No renderer, adapter, source font or historical hash changed.
+
+Ruff 0.17.8 and mypy 2.5.0 passed. The unfiltered audit of 74 Python packages (uv.lock SHA-256 prefix `f816170f32e0`) reported [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) in Pillow 13.0.0 with no fixed release listed. No project Python file imports ImageMath. The scheduled audit's existing exception remains limited to that advisory. Recheck it when updating Pillow. The pnpm audit (lock prefix `911ecfaf17a9`) reported no findings. These results are dated.
+
 ## S13 production stages · 2026-12-30 Pacific
 
 The [local rehearsal](s13-pilot.md) now separates geographic preparation, placement and rasterization across two print writers. It covers four practice examples and twelve main questions in four orders. The independent check found five ambiguous direct labels in the first run. After revision, none of the 232 compositor names was closer to a different stop. The revised rehearsal used 56 attempts for 52 synthetic jobs. All remained blocked for review.

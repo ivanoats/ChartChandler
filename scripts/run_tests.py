@@ -16,35 +16,100 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SUITES = (ROOT / "tests", ROOT / "adapters/qgis/tests")
 TRIALS = {"CHART_REVIEW_TRIAL_RUNS": "review_trials.py", "CHART_ATLAS_TRIAL_RUNS": "brief_trials.py"}
-# These need the macOS QGIS application, runs made with it, or the private S13 study material.
-# Removing a line is welcome. Adding one needs a reason in the pull request.
-EXPECTED = {
-    "acceptance.test_active.",
-    "acceptance.test_benchmark.",
-    "acceptance.test_pilot_sheets.",
-    # Separate private S13 answer keys and locally generated matching sheets.
-    "acceptance.test_pilot_masking.MaskedHoldouts.",
-    "acceptance.test_pilot_editions.PracticeExamples.",
-    "acceptance.test_label_attachments.LabelAttachments.",
-    "acceptance.test_matched_stage_proofs.MatchedStageProofs.",
-    "test_guided_pilot.GuidedPilotTests.",
-    "test_pilot_factors.PipelineTests.test_version_five_freezes_main_and_teaching_artwork",
-    "test_pilot_compositions.LayoutTests.test_every_approved_map_matches_its_assignment",
-    # S13 edition fonts and the pinned external rasterizer require the equipped Mac.
-    "acceptance.test_pilot_stages.StageChecks.test_poppler_decoded_proof_rejects_changed_pixel_and_pdfium_substitution",
-    "renderers.print.test_stage_dispatch.DispatchTests.test_independent_stages_repeat_without_original_implementations",
-    "renderers.print.test_editions.EditionTests.test_map_interiors_vary_with_palette_geography_and_placement_policy_fixed",
-    "renderers.print.test_folio.FolioTests.test_print_caption_follows_map_on_overview_and_facing_pages",
-    "renderers.print.test_frieze.FriezeTests.",
-    "renderers.print.test_print_symbols.PrintSymbolTests.",
-    "acceptance.test_review.",
-    "renderers.print.test_geographic.GeographicPrintTests.test_projected_bundle",
-    "renderers.print.test_print.",
-    "test_benchmark_records.PendingExportTests.",
-    "test_pending_worker.PendingCopyTests.",
-    "test_pilot.",
-    "test_standalone.Standalone.test_native_sheet",
-}
+FONTS = Path("/System/Library/Fonts/Supplemental")
+POPPLER = Path("/opt/homebrew/bin/pdftoppm")
+
+
+def expected_skips(env):
+    """Allow only a named optional test with its documented, absent prerequisite."""
+    expected = {}
+
+    def allow(reason, *names):
+        expected.update(dict.fromkeys(names, reason))
+
+    if env.get("CHART_CHANDLER_NATIVE") != "1":
+        allow("opt in to native rendering", "test_standalone.Standalone.test_native_sheet")
+        allow("opt in to native QGIS",
+              "renderers.print.test_geographic.GeographicPrintTests.test_projected_bundle",
+              "renderers.print.test_print.PrintTests.test_repeat_and_cancel")
+    if not (env.get("CHART_PRINT_RUNS") and env.get("CHART_WEB_RUNS")):
+        allow("Set CHART_PRINT_RUNS and CHART_WEB_RUNS to completed benchmark directories",
+              "acceptance.test_benchmark.RealBenchmarks.test_recheck_real_jobs_without_touching_reports",
+              "acceptance.test_benchmark.RealBenchmarks.test_reject_changed_product_even_when_report_unchanged",
+              "acceptance.test_benchmark.RealBenchmarks.test_reject_missing_recovery_even_if_summary_claims_success")
+        allow("Set CHART_PRINT_RUNS and CHART_WEB_RUNS to verify the unsigned form",
+              "acceptance.test_review.LiveFormTests.test_blank_form_is_bound_and_never_authorizes")
+        allow("Needs completed sibling ledgers",
+              "test_benchmark_records.PendingExportTests.test_pending_is_complete_and_cannot_supply_a_decision")
+    if not (env.get("CHART_PENDING_PRINT_RUNS") and env.get("CHART_PENDING_WEB_RUNS")):
+        allow("Set CHART_PENDING_PRINT_RUNS and CHART_PENDING_WEB_RUNS for v0.3 checkpoints",
+              "acceptance.test_active.ActiveLedgerTests.test_missing_authority_and_mixed_pair_fail",
+              "acceptance.test_active.ActiveLedgerTests.test_pending_form_binds_all_evidence_and_rejects_rehashed_observations")
+        allow("Needs active print and web jobs",
+              "test_pending_worker.PendingCopyTests.test_export_preserves_original_records_and_detects_wrong_binding")
+
+    if not (FONTS / "Arial Bold.ttf").is_file():
+        allow("macOS atlas typefaces",
+              "renderers.print.test_editions.EditionTests.test_map_interiors_vary_with_palette_geography_and_placement_policy_fixed",
+              "renderers.print.test_folio.FolioTests.test_print_caption_follows_map_on_overview_and_facing_pages",
+              "renderers.print.test_frieze.FriezeTests.test_full_bar_intervals_and_safe_text_in_both_frame_sizes",
+              "renderers.print.test_print_symbols.PrintSymbolTests.test_symbols_in_map_and_key_and_across_sheets")
+    if not POPPLER.is_file():
+        allow("Requires local pdftoppm",
+              "acceptance.test_pilot_stages.StageChecks.test_poppler_decoded_proof_rejects_changed_pixel_and_pdfium_substitution")
+    if not (POPPLER.exists() and (FONTS / "Trebuchet MS Bold.ttf").is_file()):
+        allow("Optional local Poppler build and Field typeface",
+              "renderers.print.test_stage_dispatch.DispatchTests.test_independent_stages_repeat_without_original_implementations")
+
+    if not env.get("CHART_S13_TRIAL_RUNS"):
+        allow("Set CHART_S13_TRIAL_RUNS to a completed pilot rehearsal directory",
+              "acceptance.test_pilot_sheets.PilotSheets.test_every_task_can_be_resolved_on_delivered_frames")
+        allow("Requires a completed rehearsal",
+              "test_pilot.RehearsalTests.test_pinned_replay_preserves_registry_and_all_public_bytes",
+              "test_pilot.RehearsalTests.test_stale_pin_sheet_replacement_and_relinked_evidence_fail",
+              "test_pilot.RehearsalTests.test_standalone_order_is_limited_to_the_regenerated_deck")
+    if not env.get("CHART_S13_ATTACHMENT_RUNS"):
+        allow("Set CHART_S13_ATTACHMENT_RUNS to the revised S13 v6 rehearsal",
+              "acceptance.test_label_attachments.LabelAttachments.test_main",
+              "acceptance.test_label_attachments.LabelAttachments.test_practice")
+    if not env.get("CHART_S13_STAGE_PROOFS"):
+        allow("Set CHART_S13_STAGE_PROOFS to a completed matched Copper Vale gallery",
+              "acceptance.test_matched_stage_proofs.MatchedStageProofs.test_matched_processing_and_delivered_sheets")
+
+    oracles = ROOT / "fixtures/oracles"
+    masked = (oracles / "s13-masked.json").is_file()
+    practice = (oracles / "s13-practice.json").is_file()
+    if not masked:
+        allow("Private masked roster",
+              "acceptance.test_pilot_masking.MaskedHoldouts.test_balanced_rehearsal_has_one_task_per_source_and_no_answers_in_intake",
+              "acceptance.test_pilot_masking.MaskedHoldouts.test_wrong_key_repeated_area_and_roster_change_fail")
+        allow("Requires the private S13 rehearsal roster",
+              "test_pilot.PilotTests.test_answer_join_rejects_stale_or_incomplete_controls",
+              "test_pilot.PilotTests.test_avoids_familiarity_and_balances_task_practice",
+              "test_pilot.PilotTests.test_closed_public_projection",
+              "test_pilot.PilotTests.test_counterbalanced_replay",
+              "test_pilot.PilotTests.test_halt_is_durable_and_no_export_or_next_job_follows",
+              "test_pilot.PilotTests.test_legacy_pair_rotation",
+              "test_pilot.PilotTests.test_no_implicit_conditions_or_recruitment",
+              "test_pilot.PilotTests.test_unverified_or_failed_gates_abort")
+    else:
+        # With the class enabled, unittest evaluates the two method-level guards.
+        if not (oracles / "s13.json").is_file():
+            allow("Legacy holdouts", "test_pilot.PilotTests.test_legacy_pair_rotation")
+        if not practice:
+            allow("Practice roster", "test_pilot.PilotTests.test_halt_is_durable_and_no_export_or_next_job_follows")
+    if not practice:
+        allow("Private practice roster",
+              "acceptance.test_pilot_editions.PracticeExamples.test_examples_are_separate_and_the_intake_excludes_the_answer",
+              "acceptance.test_pilot_editions.PracticeExamples.test_wrong_answer_or_reused_geography_is_rejected")
+    if not (masked and practice):
+        allow("Private guided pilot rosters",
+              "test_pilot_factors.PipelineTests.test_version_five_freezes_main_and_teaching_artwork",
+              "test_pilot_compositions.LayoutTests.test_every_approved_map_matches_its_assignment")
+        allow("Private guided pilot inputs",
+              "test_guided_pilot.GuidedPilotTests.test_only_examples_receive_feedback",
+              "test_guided_pilot.GuidedPilotTests.test_practice_cannot_change_denominators_or_replace_a_scored_answer")
+    return expected
 
 
 def child(suite, module, report):
@@ -75,9 +140,13 @@ def check(suite, path, env, folder):
     run = subprocess.run([sys.executable, __file__, "--child", str(suite), module, str(report)], cwd=ROOT,
                          env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     result = json.loads(report.read_bytes()) if report.exists() else dict(ran=0, skipped=[])
-    print(f"{'FAILED' if run.returncode else 'ok':6} {time.monotonic()-start:6.1f}s  {result['ran']:3} tests  {module}",
+    # A killed child can exit without output. An early exit can even return zero
+    # without writing a report. Neither is a successful test file.
+    failed = bool(run.returncode or not result["ran"])
+    print(f"{'FAILED' if failed else 'ok':6} {time.monotonic()-start:6.1f}s  {result['ran']:3} tests  {module}",
           flush=True)
-    return dict(result, module=module, output=run.stdout if run.returncode else "")
+    output = run.stdout or f"Child exited with status {run.returncode}, {result['ran']} tests reported"
+    return dict(result, module=module, failed=failed, output=output if failed else "")
 
 
 def main():
@@ -94,17 +163,23 @@ def main():
         if args.trials:
             env["CHART_BROWSER_TESTS"] = "1"
             env.update(pool.map(trial, TRIALS.items()))
-        files = [(suite, path) for suite in SUITES for path in suite.rglob("test_*.py")]
+        files = []
+        for suite in SUITES:
+            paths = list(suite.rglob("test_*.py"))
+            if not paths:
+                raise SystemExit(f"No test files in {suite}")
+            files.extend((suite, path) for path in paths)
         files.sort(key=lambda item: item[1].stat().st_size, reverse=True)  # Long files first
         results = list(pool.map(lambda item: check(*item, env, folder), files))
-    failed = [r for r in results if r["output"]]
+    failed = [r for r in results if r["failed"]]
     for item in failed:
         print(f"\n===== {item['module']}\n{item['output']}")
     skipped = [entry for r in results for entry in r["skipped"]]
     print(f"\n{sum(r['ran'] for r in results)} tests, {len(failed)} failed files, {len(skipped)} skipped")
     for name, reason in skipped:
         print(f"  skipped {name}: {reason}")
-    surprises = [name for name, _ in skipped if not any(name.startswith(prefix) for prefix in EXPECTED)]
+    expected = expected_skips(env)
+    surprises = [name for name, reason in skipped if name not in expected or expected[name] != reason]
     if args.strict and surprises:
         print("\nUnexpected skips. Run these tests or explain the new skip in scripts/run_tests.py:")
         print("\n".join("  " + name for name in surprises))
