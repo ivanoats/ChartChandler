@@ -1,12 +1,33 @@
 """Agent stages for the job worker. Each answer is saved in the job before anything uses it."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from time import monotonic
 
-from ..agent_records import available, can_choose, manifest, read
+from ..agent_records import available, can_choose, eligible, inspections, manifest, read, visual_choice, visual_scope
 from ..contracts import digest, save
 from ..runner import checkpoint, time_left
-from ..workflow import gate
+from ..workflow import gate, stages
 from .answers import Saved
+from .models import ask, remaining
 from .proof import choose_move, inspect_sheets
+
+
+def _visual_stage(model, grant, spec, inputs, history, deadline, *, critique=None):
+    log = []
+    run = read(inputs["render"], "run")
+    scope = visual_scope(grant, history, run)
+    report = read(inputs["evaluate"], "evaluation")
+    if critique is None:
+        for question in inspections(spec, report):
+            checkpoint()
+            sheet = question[2]["sheet"]
+            image = (inputs["render"] / f"page-{sheet:02}.png").read_bytes()
+            ask(model, *question, log, deadline, image, scope=scope)
+    else:
+        _, question = visual_choice(spec, report, history, critique)
+        if question:
+            ask(model, *question, log, deadline, scope=scope)
+    return log
 
 
 class Team:
@@ -29,7 +50,9 @@ class Team:
 
         def critique(spec, inputs, output, *, history):
             log = []
-            if gate(spec, read(inputs["evaluate"], "evaluation")) != "blocked":
+            if decision["grant"]["version"] == "agents-2":
+                log = _visual_stage(critic, decision["grant"], spec, inputs, history, monotonic() + time_left())
+            elif gate(spec, read(inputs["evaluate"], "evaluation")) != "blocked":
                 inspect_sheets(critic, spec, inputs["render"], log, monotonic() + time_left(),
                                scope(inputs, history), before=checkpoint)
             save(output / "advice.json", log)
@@ -38,7 +61,10 @@ class Team:
             log = []
             report = read(inputs["evaluate"], "evaluation")
             seen = read(inputs["critique"], "advice")
-            if can_choose(spec, report, history):
+            if decision["grant"]["version"] == "agents-2":
+                log = _visual_stage(producer, decision["grant"], spec, inputs, history,
+                                    monotonic() + time_left(), critique=seen)
+            elif can_choose(spec, report, history):
                 findings = [dict(sheet=e["request"]["input"]["sheet"], **e["answer"]) for e in seen]
                 current = history[-1]["placement"] if history else "preferred"
                 choose_move(producer, spec, findings, current, available(history), report, log,
@@ -47,3 +73,74 @@ class Team:
             save(output / "agent-run.json", manifest(spec, decision["grant"], inputs, history, seen, log))
 
         return dict(critique=critique, choice=choice)
+
+
+class _Script:
+    """A named test double. It can never impersonate the user's chosen model."""
+    cost_usd = 0
+
+    def __init__(self, script):
+        if (not isinstance(script, dict) or set(script) != {"critic", "repair"}
+                or any(not isinstance(values, list) for values in script.values())):
+            raise ValueError("Expected arrays of scripted critic and repair answers")
+        self.revision = digest(script)
+        self.answers = {role: list(values) for role, values in script.items()}
+
+    def answer(self, request, png, deadline):
+        role = request["role"]
+        if not self.answers[role]:
+            raise ValueError(f"Missing scripted {role} answer")
+        return (dict(provider="synthetic-rehearsal", name=f"scripted-{role}", revision=self.revision),
+                self.answers[role].pop(0))
+
+
+def rehearse(factory, grant_id, output, script):
+    """Render privately to bind a test script to the real pixels and approved job inputs."""
+    from ..agent_records import repair
+
+    grant = factory.authority.load(grant_id)
+    if (grant["version"] != "agents-2"
+            or any(grant["agents"][role]["model"] != f"scripted-{role}" for role in ("critic", "repair"))):
+        raise ValueError("Rehearsal requires a visual grant for scripted-critic and scripted-repair")
+    spec = factory.store.get(grant["approval"]["draft_id"])["spec"]
+    model = _Script(script)
+    deadline = monotonic() + spec["limits"]["max_runtime_seconds"]
+
+    def check():
+        remaining(deadline)
+        if not eligible(spec) or not factory.authority.verify_agents(spec, grant):
+            raise ValueError("Missing or invalid visual approval")
+
+    check()
+    output.mkdir(mode=0o700)
+    saved = Saved(model, output)
+    callbacks = stages(dict(hash=digest(grant["approval"])))
+    history = []
+    with TemporaryDirectory() as tmp:
+        inputs = {}
+        for stage in ("source", "design"):
+            inputs[stage] = Path(tmp) / stage
+            inputs[stage].mkdir()
+            callbacks[stage](spec, inputs, inputs[stage])
+        while True:
+            check()
+            for stage in ("render", "evaluate", "choice"):
+                inputs[stage] = Path(tmp) / f"{stage}-{len(history)}"
+                inputs[stage].mkdir()
+            callbacks["render"](spec, inputs, inputs["render"], repair=history[-1] if history else None)
+            report = callbacks["evaluate"](spec, inputs, inputs["evaluate"])
+            save(inputs["evaluate"] / "evaluation.json", report)
+            seen = _visual_stage(saved, grant, spec, inputs, history, deadline)
+            log = _visual_stage(saved, grant, spec, inputs, history, deadline, critique=seen)
+            record = manifest(spec, grant, inputs, history, seen, log)
+            save(inputs["choice"] / "advice.json", log)
+            save(inputs["choice"] / "agent-run.json", record)
+            move = repair(spec, report, len(history) + 1, inputs=inputs)
+            if move is None:
+                break
+            history.append(move)
+        check()
+        if any(model.answers.values()):
+            raise ValueError("Unexpected extra scripted answers")
+    return dict(provider="synthetic-rehearsal", answers=sum(map(len, script.values())),
+                script_sha256=model.revision, cost_usd=0)

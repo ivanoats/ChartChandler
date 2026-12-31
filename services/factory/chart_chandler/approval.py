@@ -11,6 +11,7 @@ from .store import DraftStore
 # Keep approval v0.1 bytes immutable. An older grant has no compatible toolchain binding.
 RENDER_CONTRACT = "factory-0.3.1"
 AGENT_CONTRACT = "factory-0.3.1-agents"
+VISUAL_CONTRACT = "factory-0.3.1-visual"
 
 
 class Approvals:
@@ -42,17 +43,21 @@ class Approvals:
             db.execute("INSERT INTO approval_contracts VALUES (?,?)", (record["id"], RENDER_CONTRACT))
         return record
 
-    def approve_agents(self, record, identity, *, critic, repair):
+    def approve_agents(self, record, identity, *, critic, repair, visual=False, design_sha256=None):
         """Wrap an approval of the draft with the agents, their models and the spending limit."""
         if not identity.strip():
             raise ValueError("Reviewer required")
-        grant = validate("agents/approval", dict(
-            id=uuid4().hex, version="agents-1", approval=validate("approval", record),
+        if not visual and design_sha256 is not None:
+            raise ValueError("Only visual grants can bind a design")
+        extra = dict(design_sha256=design_sha256) if visual else {}
+        contract = VISUAL_CONTRACT if visual else AGENT_CONTRACT
+        grant = validate("agents/approval-v2" if visual else "agents/approval", dict(
+            id=uuid4().hex, version="agents-2" if visual else "agents-1", approval=validate("approval", record), **extra,
             agents=dict(critic=dict(model=critic), repair=dict(model=repair, moves=["alternates", "leaders"])),
             max_cost_usd=0, reviewer=identity, approved_at=datetime.now(timezone.utc).isoformat()))
         with self.store.connect() as db:
             db.execute("INSERT INTO approvals VALUES (?,?)", (grant["id"], canonical(grant)))
-            db.execute("INSERT INTO approval_contracts VALUES (?,?)", (grant["id"], AGENT_CONTRACT))
+            db.execute("INSERT INTO approval_contracts VALUES (?,?)", (grant["id"], contract))
         return grant
 
     def load(self, identifier):
@@ -71,8 +76,10 @@ class Approvals:
     def verify_agents(self, spec, grant):
         """Check both permissions. Withdrawing the draft's approval also stops the agents."""
         try:
-            validate("agents/approval", grant)
-            return self._stored(grant, AGENT_CONTRACT) and self.verify(spec, grant["approval"])
+            visual = grant["version"] == "agents-2"
+            validate("agents/approval-v2" if visual else "agents/approval", grant)
+            contract = VISUAL_CONTRACT if visual else AGENT_CONTRACT
+            return self._stored(grant, contract) and self.verify(spec, grant["approval"])
         except (ValueError, TypeError, KeyError):
             return False
 

@@ -1,0 +1,54 @@
+{
+  "repair": [
+    {
+      "action": "alternates",
+      "reason": "Try the other direct placements first to separate the measured label conflicts."
+    },
+    {
+      "action": "leaders",
+      "reason": "Use a short line to move the start label away from the stream while keeping its association clear."
+    }
+  ],
+  "critic": [
+    {
+      "verdict": "concern",
+      "feature": "route-start",
+      "location": "At the start marker on the first sheet",
+      "dimension": "legibility_and_label_placement",
+      "severity": "serious",
+      "observation": "The start label covers part of the stream, making its course hard to follow.",
+      "remedy": "Move that label clear of the stream and connect it to the marker.",
+      "uncertainty": "Scripted demonstration of an observed overlap. No independent model judgment."
+    },
+    {
+      "verdict": "abstain",
+      "feature": null,
+      "location": "Second sheet",
+      "dimension": "legibility_and_label_placement",
+      "severity": "none",
+      "observation": "This rehearsal only addresses the start marker.",
+      "remedy": "Inspect the remaining stops manually.",
+      "uncertainty": "No assessment of the rest of the route."
+    },
+    {
+      "verdict": "clear",
+      "feature": null,
+      "location": "At the start marker on the first sheet",
+      "dimension": "legibility_and_label_placement",
+      "severity": "none",
+      "observation": "The start label no longer interrupts the stream.",
+      "remedy": "Check the line and marker association in the print proof.",
+      "uncertainty": "Scripted demonstration, pending human review."
+    },
+    {
+      "verdict": "abstain",
+      "feature": null,
+      "location": "Second sheet",
+      "dimension": "legibility_and_label_placement",
+      "severity": "none",
+      "observation": "This rehearsal only addresses the start marker.",
+      "remedy": "Inspect the remaining stops manually.",
+      "uncertainty": "No assessment of the rest of the route."
+    }
+  ]
+}

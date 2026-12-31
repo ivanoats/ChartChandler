@@ -15,6 +15,7 @@ PENDING_STAGES = {
     "evidence": "REVIEW_PENDING",
 }
 AGENT_VERSION = "factory-0.3.1-agents"
+VISUAL_VERSION = "factory-0.3.1-visual"
 AGENT_ATTEMPT = (*ATTEMPT, "critique", "choice")
 AGENT_STAGES = {**PENDING_STAGES, "critique": "CRITIQUING", "choice": "CHOOSING"}
 
@@ -82,6 +83,7 @@ EVIDENCE = {
     SALISH_VERSION: WorkerPolicy(STAGES, ("render", "evaluate"), recording=True, allows_repair=False),
     PENDING_VERSION: WorkerPolicy(PENDING_STAGES, ATTEMPT, recording=True, allows_repair=False),
     PLANNED_VERSION: WorkerPolicy(PENDING_STAGES, ATTEMPT, recording=True, allows_repair=True),
+    VISUAL_VERSION: WorkerPolicy(AGENT_STAGES, AGENT_ATTEMPT, recording=True, allows_repair=True, agents=True),
     AGENT_VERSION: WorkerPolicy(AGENT_STAGES, AGENT_ATTEMPT, recording=True, allows_repair=True, agents=True),
 }
 # Preserve the closed set of reviewable jobs for the independent ledger reader.
