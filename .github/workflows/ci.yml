@@ -41,33 +41,17 @@ jobs:
           echo "$GITHUB_WORKSPACE/services/factory/.venv/bin" >> "$GITHUB_PATH"
           pnpm install --frozen-lockfile --ignore-scripts
       - name: Check contracts and build all three apps
-        run: |
-          node scripts/s9-types.mjs
-          node scripts/atlas-types.mjs
-          pnpm typecheck
-          pnpm build
+        run: python scripts/check_portability.py build
       - name: Lint and check types and links
-        run: |
-          ruff check .
-          python scripts/check_links.py
-          (cd services/factory && mypy)
+        run: python scripts/check_portability.py lint
       - name: Install Chromium
-        # The runner image already has Chrome and its system libraries, so skip the slow apt step.
+        # Measure this cold install apart from rendering and browser tests.
         run: pnpm exec playwright install --only-shell chromium
-      - name: Create synthetic worker runs and test everything except QGIS and S13
-        run: python scripts/run_tests.py --trials --strict
+      - name: Run public synthetic trials and enforce the optional test list
+        run: python scripts/check_portability.py trials
       - name: Check separate licenses, source archives and installed wheels
-        run: python scripts/check_distributions.py
-      - name: Exercise offline map recovery and the Studio preview
-        run: |
-          python scripts/benchmark.py --example fictional-web | tee "$RUNNER_TEMP/web.log"
-          node scripts/studio-smoke.mjs "$(head -n 1 "$RUNNER_TEMP/web.log")"
-        shell: bash
+        run: python scripts/check_portability.py packages
+      - name: Time offline map recovery and the Studio preview separately
+        run: python scripts/check_portability.py web
       - name: Exercise the public site on desktop and mobile
-        run: |
-          python apps/site/scripts/footprints.py --check
-          python -m http.server 4108 --bind 127.0.0.1 --directory apps/site/out &
-          server=$!
-          trap 'kill "$server"' EXIT
-          node tests/renderers/web/site.mjs
-        shell: bash
+        run: python scripts/check_portability.py site

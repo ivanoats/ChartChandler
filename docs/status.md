@@ -1,6 +1,6 @@
 # Status
 
-Last checked 2026-12-30. Update this page when a capability or gate changes, and keep dated evidence in the [progress log](progress.md).
+Last checked 2026-12-31. Update this page when a capability or gate changes, and keep dated evidence in the [progress log](progress.md).
 
 ## Works today, with synthetic data
 
@@ -14,7 +14,7 @@ Last checked 2026-12-30. Update this page when a capability or gate changes, and
 | Offline owner review with a durable receipt | macOS, Linux | [Human review](human-review.md) |
 | Recovery after a crash at any stage of a planned job | macOS, Linux | [S14 recovery](s14-recovery.md) |
 
-Pull requests run the atlas, browser, recovery and review tests on Linux. The QGIS tests and the private S13 rehearsal run only on the maintainer's Mac.
+Pull requests run the [public portability checks](portability.md) on Linux, including atlas font verification, browser tests, recovery and review. The QGIS tests and the private S13 rehearsal run only on the maintainer's Mac.
 
 ## Waiting on a person
 

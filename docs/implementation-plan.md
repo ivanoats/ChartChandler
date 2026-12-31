@@ -93,6 +93,8 @@ The owner approved [ADR-036](adr/036-advisory-provenance.md) on 2026-12-31. The 
 - Check the duration of browser installation separately from Studio and web benchmarks before deciding to cache Chromium. Keep QGIS checks separate and evaluate a pinned scheduled runner without changing the adapter in this workstream.
 - Track Ruff, mypy and dependency-audit results against the current lockfiles. Verify reported Pillow issues before acting. Do not treat a historical audit as evidence of current safety.
 
+The [portability checks](portability.md) now share a single entry point with CI. The standard atlas exercises bundled fonts in both media. Native QGIS and the private pilot stay separate.
+
 ## Phase 3 · Documentation and repository rules
 
 [PR #7](https://github.com/ivanoats/ChartChandler/pull/7) merged the updated [agent instructions](../AGENTS.md), [architecture](architecture.md) and [status page](status.md). It separated local proof references from repository links and added a CI check for Markdown targets and headings. Keep those checks and the distinction between status and dated evidence.
