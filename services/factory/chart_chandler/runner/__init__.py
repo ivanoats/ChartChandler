@@ -26,6 +26,7 @@ from .policies import (
     PENDING_VERSION as PENDING_VERSION,
     PLANNED as PLANNED,
     PLANNED_VERSION as PLANNED_VERSION,
+    SALISH_REVIEW,
     SALISH_VERSION,
     STAGES as STAGES,
     Blocked,
@@ -701,11 +702,13 @@ class _Attempt:
         if self.policy.recording:
             # Recheck evidence even on resume after the final checkpoint.
             if not self.policy.verify(self.verify_evidence, json.loads(self.raw), inputs, self.history):
+                if self.version == SALISH_VERSION:
+                    return self._complete(False)
                 raise Blocked("invalid pending evidence")
             self._verify_files()
 
             if not self.policy.allows_repair:
-                return self._complete(False)
+                return self._complete(False, evidence_verified=True)
 
         report = json.loads((inputs["evaluate"] / "evaluation.json").read_bytes())
         checks = _blocking_checks(report, self.required)
@@ -718,11 +721,12 @@ class _Attempt:
                                                     decision, self.policy)
         return self._complete(accepted)
 
-    def _complete(self, accepted):
+    def _complete(self, accepted, *, evidence_verified=False):
         with self.worker._transaction() as db:
             self.worker._owned(db, self.job, self.token)
             if self.version == SALISH_VERSION:
-                self.worker._event(db, self.job, "BLOCKED", "public proof awaits human review")
+                detail = SALISH_REVIEW if evidence_verified else "public proof failed independent checks"
+                self.worker._event(db, self.job, "BLOCKED", detail)
             elif self.policy.recording or not accepted:
                 self.worker._event(db, self.job, "BLOCKED", "independent checks incomplete or failed")
             else:

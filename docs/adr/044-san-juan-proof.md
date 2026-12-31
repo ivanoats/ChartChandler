@@ -17,3 +17,9 @@ Compare two separate jobs per medium, including their manifests, output bytes an
 ## Consequences
 
 The orientation study may proceed while the synthetic pair awaits review. General public inputs, benchmark promotion and publication remain closed. The [original Census controls](../../fixtures/oracles/salish.md) test source fidelity. They cannot establish current service, hydrographic accuracy or a safe navigation route.
+
+## Scope of the decisions
+
+The owner approved the data and terms, requested revision of the first local pair, then approved the corrected local pair on 2026-12-31. The revised review file has SHA-256 `fc613f6f2f3ff1a24f20766cbd46b2a37b9bb2552918663031646925abb51a35`. This identifies the file on the reviewer's machine. It includes four random job IDs, so a fresh run has a different review digest. The receipt and files remain local. Approval of the software change is a separate pull request decision.
+
+The decision command checks the original jobs, manifests, source, design, QA and rendered bytes again. It also checks both repeats and the complete exported review. The ledger distinguishes a failed evaluation from a proof that reached human review. Only a person can make a decision. The confirmation flag records an attestation by a trusted local operator and provides no identity authentication.

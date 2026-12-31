@@ -30,7 +30,8 @@ def skip_policy(env):
 
     native_off = env.get("CHART_CHANDLER_NATIVE") != "1"
     allow(not (env.get("CHART_BROWSER_TESTS") or env.get("CHART_CHANDLER_NATIVE")),
-          "Set CHART_BROWSER_TESTS=1 with Chromium installed", "acceptance.test_salish.SalishTests.test_offline_web")
+          "Set CHART_BROWSER_TESTS=1 with Chromium installed", "acceptance.test_salish.SalishTests.test_offline_web",
+          "test_salish_workflow.ProofBoundary.test_bound_local_annotation")
     allow(native_off, "opt in to native rendering", "test_standalone.Standalone.test_native_sheet")
     allow(native_off, "opt in to native QGIS",
           "renderers.print.test_geographic.GeographicPrintTests.test_projected_bundle",

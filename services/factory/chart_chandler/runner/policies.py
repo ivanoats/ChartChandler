@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from functools import partial
 
 STAGES = {"source": "SOURCING", "design": "DESIGNING", "render": "RENDERING", "evaluate": "EVALUATING"}
+SALISH_REVIEW = "public proof awaits human review"
 SALISH_VERSION = "factory-0.3.1-salish-proof"
 PLANNED_VERSION = "factory-0.3.1-planned"
 ATTEMPT = ("render", "candidate", "evaluate", "evidence")

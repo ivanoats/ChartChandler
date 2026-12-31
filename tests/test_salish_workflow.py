@@ -1,8 +1,9 @@
 """The single public source never enters the synthetic approval or packaging flow."""
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest import TestCase
+from unittest import TestCase, skipUnless
 from unittest.mock import patch
 
 from chart_chandler import salish
@@ -49,20 +50,70 @@ class ProofBoundary(TestCase):
         self.assertEqual(stopped["state"], "BLOCKED")
         self.assertEqual(stopped["outputs"], {})
 
+    def test_failed_evaluation_cannot_request_review(self):
+        jobs = self.factory.jobs
+        job = jobs.enqueue(self.spec, self.request, version=SALISH_VERSION)
+        with patch("chart_chandler.evaluate.salish.automated_pass", return_value=False):
+            self.assertEqual(self.factory.work(job)["state"], "BLOCKED")
+        self.assertEqual(jobs.events(job)[-1]["detail"], "public proof failed independent checks")
+        with self.assertRaises(ValueError):
+            salish._checked_job(jobs, job, self.spec)
+
+    @skipUnless(os.getenv("CHART_BROWSER_TESTS") or os.getenv("CHART_CHANDLER_NATIVE"),
+                "Set CHART_BROWSER_TESTS=1 with Chromium installed")
     def test_bound_local_annotation(self):
-        # Throwaway bytes exercise receipt integrity without a human approval.
+        from chart_chandler import human_review, proofs
         folder = self.root / "sample"
-        folder.mkdir()
-        names = ["atlas.pdf", "page-01.png", "index.html", "print-run.json", "web-run.json", "provenance.json"]
-        for name in names:
-            (folder / name).write_bytes(salish.data.load()[1] if name == "provenance.json" else name.encode())
-        save(folder / "review.json", dict(version="san-juan-review-1", scope="local-review-only",
-             sha256={n: digest_bytes((folder/n).read_bytes()) for n in names}))
-        pin = digest_bytes((folder / "review.json").read_bytes())
+        pin = salish.build(folder)["review_sha256"]
+        path = folder / "review.json"
+        original_review = path.read_bytes()
+        review = json.loads(original_review)
+        names = list(review["sha256"])
 
         def attempt():
             salish.record(folder, pin, "test", "revise", "test fixture")
 
+        alias = self.root / "alias"
+        alias.symlink_to(folder, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            salish.check_review(alias, pin)
+        for revise in ("report", "same-job", "different files"):
+            altered = json.loads(original_review)
+            web = altered["evidence"]["web"]
+            if revise == "report":
+                web["qa"]["accepted"] = True
+            elif revise == "same-job":
+                web["repeat"] = web["primary"]
+            else:
+                altered["sha256"]["index.html"] = "0"*64
+            save(path, altered)
+            with self.assertRaises(ValueError):
+                salish.check_review(folder, digest_bytes(path.read_bytes()))
+        path.write_bytes(original_review)
+        runs = folder / "runs"
+        factory = Factory(runs)
+        primary = review["evidence"]["print"]["primary"]
+        self.assertTrue(all(row["state"] == "BLOCKED" for row in factory.jobs.recent()))
+        self.assertFalse({"APPROVED", "ACCEPTED", "PACKAGED"} &
+                         {e["state"] for e in factory.jobs.events(primary)})
+        with self.assertRaises(ValueError):
+            human_review.status(factory, primary)
+        with self.assertRaises(ValueError):
+            proofs.prepare(self.root / "package", runs, runs, path)
+        spec = runs / primary / "spec.json"
+        saved = spec.read_bytes()
+        spec.write_bytes(saved + b" ")
+        with self.assertRaises(ValueError):
+            attempt()
+        spec.write_bytes(saved)
+        evaluation = runs / factory.jobs.status(primary)["outputs"]["evaluate"] / "evaluation.json"
+        original_qa = evaluation.read_bytes()
+        bad_qa = json.loads(original_qa)
+        bad_qa["checks"][0]["verdict"] = "fail"
+        save(evaluation, bad_qa)
+        with self.assertRaises(ValueError):
+            attempt()
+        evaluation.write_bytes(original_qa)
         for name in [*names, "review.json"]:
             original = (folder / name).read_bytes()
             (folder / name).write_bytes(original + b"x")

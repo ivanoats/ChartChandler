@@ -1,12 +1,15 @@
 """ADR-044. One local public-data proof, with no release or packaging path."""
 import json
+import re
 from importlib.metadata import version
 from pathlib import Path
 
 from . import workspace
-from .contracts import BASE_CHECKS, EXTRA_CHECKS, canonical, digest, save, validate
+from .contracts import BASE_CHECKS, EXTRA_CHECKS, canonical, digest, digest_bytes, save, validate
 from .data import salish as data
-from .runner.policies import SALISH_VERSION
+from .runner import Blocked, Runner, _checked
+from .runner.review_inputs import _read, checked_checkpoint
+from .runner.policies import SALISH_REVIEW, SALISH_VERSION
 
 
 def draft(medium):
@@ -48,7 +51,7 @@ def permit(spec):
 
 def verify(spec, request):
     if workspace.INSTALLED:
-        raise ValueError("The San Juan proof requires the source checkout")
+        raise Blocked("The San Juan proof requires the source checkout")
     if (spec.get("medium") not in ("print", "web") or canonical(spec) != canonical(draft(spec["medium"]))
             or canonical(request) != canonical(permit(spec))):
         return False
@@ -126,75 +129,116 @@ def verify_evidence(spec, inputs):
 PRODUCTS = {"print": ("atlas.pdf", "page-01.png"), "web": ("index.html",)}
 
 
-def _proof(factory, spec):
-    from .evaluate.salish import automated_pass
-    jobs = factory.jobs
-    job = jobs.enqueue(spec, permit(spec), version=SALISH_VERSION)
-    result = factory.work(job)
-    last = jobs.events(job)[-1]["detail"]
-    if result["state"] != "BLOCKED" or last != "public proof awaits human review":
-        raise ValueError(f"Proof {job} stopped at {last}. Inspect its local job events and evaluation.")
-    report = json.loads(jobs.artifact(job, "evaluate", "evaluation.json"))
-    if not automated_pass(report, spec["medium"]):
-        raise ValueError(f"Failed independent checks on {job}")
-    return job, report, jobs.runs / result["outputs"]["render"]
+def _checked_job(jobs, job, spec):
+    """Read the four original checkpoints, never taking the reviewer copy as authority."""
+    if not isinstance(job, str) or not re.fullmatch("[0-9a-f]{32}", job):
+        raise ValueError("Invalid job reference")
+    with jobs.snapshot() as db:
+        row = jobs._row(db, job)
+        event = db.execute("SELECT detail FROM events WHERE job=? ORDER BY id DESC LIMIT 1", (job,)).fetchone()
+        last = event["detail"] if event else "missing events"
+        done = json.loads(row["done"])
+        if (row["version"] != SALISH_VERSION or row["state"] != "BLOCKED" or last != SALISH_REVIEW
+                or any(row[k] is not None for k in ("pending", "lease", "expires"))
+                or list(done) != list(stages())):
+            raise ValueError(f"Proof {job} stopped at {last}. Inspect its local job events and evaluation.")
+        base = _checked(jobs.runs / job)
+        attempts = _checked(base / "attempts")
+        saved = _read(base / "spec.json", row["spec_hash"])
+        request = _read(base / "approval.json", row["approval_hash"])
+        if canonical(saved) != canonical(spec) or not verify(saved, request):
+            raise ValueError("Changed job inputs")
+        manifests = {}
+        inputs = {stage: checked_checkpoint(jobs, row, attempts, stage, item, manifests)
+                  for stage, item in done.items()}
+    if not verify_evidence(spec, inputs):
+        raise ValueError(f"Invalid public proof evidence on {job}")
+    qa = json.loads(jobs.artifact(job, "evaluate", "evaluation.json"))
+    return qa, inputs["render"]
 
 
-def build(output: Path):
+def _review(jobs, pairs):
     from .evaluate.salish import verify_pair
-    from .workflow import Factory
-    from .contracts import digest_bytes
 
-    workspace.require_web_workspace()
     _, provenance = data.load()
-    output.mkdir(parents=True, mode=0o700)
-    factory = Factory(output / "runs")
     files = {"provenance.json": provenance}
     evidence = {}
     for medium, names in PRODUCTS.items():
         spec = draft(medium)
-        primary, qa, first = _proof(factory, spec)
-        repeat, repeated_qa, second = _proof(factory, spec)
+        primary, repeat = pairs[medium]
+        qa, first = _checked_job(jobs, primary, spec)
+        repeated_qa, second = _checked_job(jobs, repeat, spec)
         if qa != repeated_qa or not verify_pair(first, second, medium):
             raise ValueError(f"Different {medium} renders")
         for name in (*names, "run.json"):
-            raw = factory.jobs.artifact(primary, "render", name)
-            if raw != factory.jobs.artifact(repeat, "render", name):
+            raw = jobs.artifact(primary, "render", name)
+            if raw != jobs.artifact(repeat, "render", name):
                 raise ValueError(f"Different {name} on repeat")
             files[name if name != "run.json" else f"{medium}-run.json"] = raw
         evidence[medium] = dict(primary=primary, repeat=repeat, spec=spec, qa=qa)
-    for name, raw in files.items():
-        with (output / name).open("xb") as stream:
-            stream.write(raw)
     review = dict(version="san-juan-review-1", scope="local-review-only", evidence=evidence,
                   sha256={name: digest_bytes(raw) for name, raw in files.items()})
-    raw = canonical(review) + b"\n"
+    return canonical(review) + b"\n", files
+
+
+def build(output: Path):
+    from .workflow import Factory
+
+    workspace.require_web_workspace()
+    data.load()
+    output.mkdir(parents=True, mode=0o700)
+    factory = Factory(output / "runs")
+    pairs = {}
+    for medium in PRODUCTS:
+        spec = draft(medium)
+        pair = []
+        for _ in range(2):
+            job = factory.jobs.enqueue(spec, permit(spec), version=SALISH_VERSION)
+            factory.work(job)
+            _checked_job(factory.jobs, job, spec)
+            pair.append(job)
+        pairs[medium] = pair
+    raw, files = _review(factory.jobs, pairs)
+    for name, content in files.items():
+        with (output / name).open("xb") as stream:
+            stream.write(content)
     with (output / "review.json").open("xb") as stream:
         stream.write(raw)
     return dict(status="human review required", directory=str(output), review_sha256=digest_bytes(raw))
 
 
+def check_review(directory, expected):
+    """Rebuild the exact review from the original jobs before recording a local decision."""
+    runs = directory / "runs"
+    ledger = runs / "jobs.sqlite3"
+    if directory.is_symlink() or runs.is_symlink() or ledger.is_symlink() or not ledger.is_file():
+        raise ValueError("Expected the original review directory and job ledger")
+
+    def matches(name, raw):
+        path = directory / name
+        return (not path.is_symlink() and path.is_file() and path.stat().st_size == len(raw)
+                and path.read_bytes() == raw)
+
+    path = directory / "review.json"
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 65536:
+        raise ValueError("Expected a regular review file")
+    raw = path.read_bytes()
+    if digest_bytes(raw) != expected:
+        raise ValueError("Provide the original review digest")
+    evidence = json.loads(raw)["evidence"]
+    pairs = {m: (evidence[m]["primary"], evidence[m]["repeat"]) for m in PRODUCTS}
+    rebuilt, files = _review(Runner(runs), pairs)
+    if raw != rebuilt or not all(matches(name, blob) for name, blob in files.items()):
+        raise ValueError("Changed review files or job evidence")
+
+
 def record(directory, expected, reviewer, decision, notes):
     """Bind a local annotation to exactly the pair inspected. No changes to jobs or approvals."""
     from datetime import datetime, timezone
-    from .contracts import digest_bytes
 
-    def read(name):
-        path = directory / name
-        if path.is_symlink() or not path.is_file():
-            raise ValueError("Expected regular proof file")
-        return path.read_bytes()
-
-    raw = read("review.json")
-    if digest_bytes(raw) != expected or not reviewer.strip() or not notes.strip() or decision not in (
-            "approve", "revise", "reject"):
-        raise ValueError("Provide the original review digest, reviewer, decision and notes")
-    review = json.loads(raw)
-    names = {"provenance.json", "print-run.json", "web-run.json", *PRODUCTS["print"], *PRODUCTS["web"]}
-    if (review["version"] != "san-juan-review-1" or review["scope"] != "local-review-only"
-            or review["sha256"] != {name: digest_bytes(read(name)) for name in names}
-            or review["sha256"]["provenance.json"] != data.PROVENANCE_SHA256):
-        raise ValueError("Changed review files")
+    if not reviewer.strip() or not notes.strip() or decision not in ("approve", "revise", "reject"):
+        raise ValueError("Provide the reviewer, decision and notes")
+    check_review(directory, expected)
     receipt = dict(review_sha256=expected, reviewer=reviewer, decision=decision, notes=notes,
                    recorded=datetime.now(timezone.utc).isoformat(), scope="local-review-only")
     with (directory / "decision.json").open("xb") as stream:

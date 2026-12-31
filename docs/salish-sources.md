@@ -84,3 +84,11 @@ cmp fixtures/public/san-juan.provenance.json runs/census-check/san-juan.provenan
 ```
 
 The importer joins edges at degree-two nodes, keeps complete branches inside a 19.05 × 11.43 km frame and subtracts dissolved salt water to represent land. Inland lakes are omitted. EPSG:1188 maps NAD83 into WGS 84 with zero angular offset here. The design uses NAD83 / UTM zone 10N. The 10 m specification tolerance concerns transformation and drawing fidelity. It conveys no claim about the real location of a dock. New scripts or label repertoires need a typography review. The importer and worker refuse unregistered text.
+
+## Independent checks and limitations
+
+A separate evaluator prepared the [reference measurements](../fixtures/oracles/salish.md) from the two publisher ZIPs before seeing either render. It used the original edge IDs and endpoints and dissolved the geographic water polygons before projecting the result. The importer instead projects each water polygon before union. The evaluator uses the frozen projected center and compares the actual PDF paths, decoded pixels and Chromium output with the frozen controls. It also checks that the directional annotation starts at Orcas, heads west through water and meets the reference corridor. The arrow tolerance concerns an editorial mark.
+
+Both implementations use PROJ and assume the documented zero-offset datum operation. The controls can catch changes in placement, scale, feature selection and ink. They do not independently validate PROJ, the publisher's positional accuracy or current operations.
+
+Keep the original jobs directory beside the exported files until review. The decision command rebuilds the review from those checkpoints and checks both reports and repeats. Treat a changed worker, dependency version or missing ledger as grounds to regenerate and review the new pair. The operator records an explicit human decision only. No automated check supplies it.
