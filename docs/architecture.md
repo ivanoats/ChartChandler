@@ -14,7 +14,7 @@ flowchart TD
   J --> W[Worker]
   W --> S[Source] --> G[Design] --> X[Render] --> E[Independent evaluation]
   X -.->|print sheets, guides| Q[QGIS adapter, separate program]
-  E -->|label collision only| X
+  E -->|isolated label placement defect| X
   E --> B[Blocked, waiting for a person]
   B -->|CLI decision, planned jobs| V[(Review receipt)]
 ```
@@ -23,7 +23,7 @@ flowchart TD
 2. A proposal or a hand-written [MapSpec](../spec/mapspec.schema.json) becomes a draft. Each draft covers one medium.
 3. The operator approves the exact draft by its hash in the CLI. The approval is a separate record.
 4. The worker runs the approved job in stages and checks the approval again at each checkpoint.
-5. The evaluator inspects the delivered files, not the renderer's own report. A name collision in an atlas can trigger a new placement, within the approved limits. Every attempt is kept.
+5. The evaluator inspects the delivered files, not the renderer's own report. Clipping, collisions or ambiguous direct names can trigger bounded repositioning in an atlas. A leader pointing to the wrong name blocks the job. Every attempt is kept.
 6. Every job ends `BLOCKED` until a person has judged the map. Code cannot supply that judgment.
 
 ## Three versions of a job

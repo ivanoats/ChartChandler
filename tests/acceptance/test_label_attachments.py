@@ -1,4 +1,4 @@
-"""Extra S13 v6 check of direct name-to-symbol associations, outside the release gates."""
+"""Audit both lettering engines and the blocking name-to-symbol checks on the S13 v6 sheets."""
 from contextlib import closing
 import json
 from math import dist
@@ -35,10 +35,10 @@ def has_leader(drawings, origin, bounds, palette):
 @skipUnless(RUN, "Set CHART_S13_ATTACHMENT_RUNS to the revised S13 v6 rehearsal")
 class LabelAttachments(TestCase):
     def test_main(self):
-        self.check_population(practice=False, jobs=24)
+        self.check_population(practice=False, jobs=48)
 
     def test_practice(self):
-        self.check_population(practice=True, jobs=2)
+        self.check_population(practice=True, jobs=4)
 
     def check_population(self, *, practice, jobs):
         root = Path(RUN).resolve()/"operator"
@@ -49,8 +49,10 @@ class LabelAttachments(TestCase):
         self.assertEqual(len(plan["briefs"]), 52)
         evidence = atlas.read(root, "evidence.json")
         self.assertCountEqual([r["brief"] for r in evidence], [b["id"] for b in plan["briefs"]])
-        selected = {b["id"]: b for b in plan["briefs"] if b["practice"] is practice and b["lettering"] == "compositor"}
+        selected = {b["id"]: b for b in plan["briefs"] if b["practice"] is practice}
         self.assertEqual(len(selected), jobs)
+        for engine in ("classic", "compositor"):
+            self.assertEqual(sum(b["lettering"] == engine for b in selected.values()), jobs // 2)
         issues = []
         direct = linked = pages = 0
         for key, brief in selected.items():
@@ -74,7 +76,7 @@ class LabelAttachments(TestCase):
             sheets = atlas.layout(spec, art, len(controls))
             atlas.check_marks(sheets, controls, spec["style"]["palette"])
             atlas.label_check(sheets, controls[0]["frame"])
-            self.assertEqual(controls[0]["request"]["answers"]["lettering"], "compositor")
+            self.assertEqual(controls[0]["request"]["answers"]["lettering"], brief["lettering"])
             with pdf.open(art/"atlas.pdf") as doc:
                 for sheet, ref, page in zip(sheets, controls, doc, strict=True):
                     pages += 1
@@ -98,7 +100,7 @@ class LabelAttachments(TestCase):
                         bounds = box(a, b, c, d)
                         own = bounds.distance(Point(x, y))
                         nearer = [(bounds.distance(Point(pt)), other) for other, pt in points.items() if other != name]
-                        if nearer and min(nearer)[0] < own:
+                        if nearer and min(nearer)[0] <= own:
                             gap, other = min(nearer)
                             issues.append(f"{key} page {n}: {name} {own:.3f} pt, {other} {gap:.3f} pt")
         group = "Practice" if practice else "Main"

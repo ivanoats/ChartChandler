@@ -92,7 +92,7 @@ def dimensions(spec):
 
 
 class PlacementDefect(ValueError):
-    """Measured collision or clipping in an otherwise readable map."""
+    """Measured clipping, collision or ambiguous placement on an otherwise intact map."""
 
 
 def require(ok, message):
@@ -251,8 +251,8 @@ def controls(spec, art, source):
     return sheets
 
 
-def label_check(sheets, frame=FRAME):
-    """Only confirmed collisions or clipping qualify for automatic placement repair."""
+def label_check(sheets, frame=FRAME, *, ambiguous=()):
+    """Only confirmed placement defects qualify for automatic repair."""
     count = 0
     problems = []
     for sheet in sheets:
@@ -274,10 +274,36 @@ def label_check(sheets, frame=FRAME):
                 problems.append(f"Page {page}: {a} / {b} overlap")
     if problems:
         raise PlacementDefect(" | ".join(dict.fromkeys(problems)))
+    if ambiguous:
+        raise PlacementDefect(" | ".join(dict.fromkeys(ambiguous)))
     return f"{count} label bounds clear of frame, symbols and other labels"
 
 
-def check_marks(sheets, controls, palette):
+def _attachments(sheet, centres):
+    """Bind measured text boxes to measured symbols, independently of layout hints."""
+    bounds = {label["name"]: box(*label["box"]) for label in sheet["labels"]}
+    linked = set()
+    for start, end in sheet.get("leaders", []):
+        # Each leader runs from one registered dot to its own name. Its
+        # backing extends beyond the measured text, by up to 6 pt at 14 pt.
+        anchors = [name for name, xy in centres.items() if math.dist(start, xy) <= .1]
+        require(len(anchors) == 1 and anchors[0] not in linked, "Unbound or duplicate leader")
+        name, = anchors
+        tip = Point(end)
+        own = bounds[name].distance(tip)
+        require(own <= 6 and all(own < rect.distance(tip) for other, rect in bounds.items() if other != name),
+                f"Sheet {sheet['page']} leader misses {name}")
+        linked.add(name)
+    for name, rect in bounds.items():
+        if name not in linked:
+            own = rect.distance(Point(centres[name]))
+            if any(rect.distance(Point(xy)) <= own for other, xy in centres.items() if other != name):
+                yield f"Page {sheet['page']}: {name} is not closest to its own stop"
+
+
+def check_marks(sheets, controls, palette, *, ambiguous=None):
+    """Standalone checks reject ambiguous labels. The worker records them under LBL-01."""
+    defects = []
     for sheet in sheets:
         n = sheet["page"]
         check = controls[n-1]
@@ -298,6 +324,7 @@ def check_marks(sheets, controls, palette):
         require(Counter(a["name"] for a in sheet["labels"]) == Counter(s[0] for s in required.values()),
                 f"Sheet {n} missing or unexpected name")
         require(len(sheet["symbols"]) == len(required), f"Sheet {n} missing stop")
+        anchors = {}
         for key, (name, xy) in required.items():
             label, = [l for l in sheet["labels"] if l["name"] == name]
             rect = pdf.Rect(label["box"])
@@ -309,7 +336,11 @@ def check_marks(sheets, controls, palette):
             centres = [((x0+x1)/2, (y0+y1)/2) for s in sheet["symbols"]
                        if s.get("id", key) == key for x0, y0, x1, y1 in [s["box"]]
                        if abs(x1-x0-8) < .1 and abs(y1-y0-8) < .1]
-            require(any(math.dist(c, xy) <= .10 for c in centres), f"Sheet {n} misplaced {name}")
+            matches = [c for c in centres if math.dist(c, xy) <= .10]
+            require(len(matches) == 1, f"Sheet {n} misplaced {name}")
+            anchors[name] = matches[0]
+        require(len(set(anchors.values())) == len(required), "Ambiguous stop symbols")
+        defects.extend(_attachments(sheet, anchors))
         # Compare each visible class against the clipped, projected control geometries.
         for kind in ("route", "road", "contour", "stream", "woodland", "water"):
             expected = [g.boundary if "Polygon" in g.geom_type else g
@@ -325,6 +356,10 @@ def check_marks(sheets, controls, palette):
             control = MultiLineString([part for geom in expected for part in getattr(geom, "geoms", [geom])])
             require(control.hausdorff_distance(lines) <= .10 and abs(control.length-lines.length) <= .5,
                     f"Sheet {n} {kind} positions or lengths differ from projected source")
+    if ambiguous is not None:
+        ambiguous.extend(defects)
+    elif defects:
+        raise PlacementDefect(" | ".join(defects))
     observed = f"{len(sheets)} frames checked against clipped source features and stop anchors"
     if controls and "request" in controls[0]:
         request = controls[0]["request"]
@@ -365,7 +400,7 @@ def print_sheets(art, spec, count):
                 return (x-left, y-top, a-left, b-top)
 
             sheet = dict(page=n, frame=(), labels=[], symbols=[], layers={}, bars=[], words=[], text=[])
-            sheet.update(hatches=[], hatched_key=False)
+            sheet.update(hatches=[], hatched_key=False, leaders=[])
             symbols = answers.get("symbols")
             if symbols:
                 pipelines.check_colors(page, colors, (left, top, left+width, bottom))
@@ -388,7 +423,8 @@ def print_sheets(art, spec, count):
                                                     color=span["color"]))
                     else:
                         sheet["words"].append(span["bbox"])
-            for d in page.get_drawings():
+            drawings = page.get_drawings()
+            for i, d in enumerate(drawings):
                 r = d["rect"]
                 items = d["items"]
                 if abs(r.y0-position.bar) < .1 and r.y0 == r.y1 and d["stroke_opacity"]:
@@ -412,6 +448,13 @@ def print_sheets(art, spec, count):
                 if items[0][0] != "l":
                     continue
                 coords = [(p.x-left, p.y-top) for p in [items[0][1], *(item[2] for item in items)]]
+                if len(items) == 1 and d["stroke_opacity"] and abs(d["width"]-.75) < .01:
+                    backing = drawings[i-1]
+                    require(i and backing["items"] == items and abs(backing["width"]-2.25) < .01
+                            and matches("paper", backing["color"]) and matches("ink", d["color"])
+                            and all(m["stroke_opacity"] == 1 and not (m["dash"] or ([], 0))[0]
+                                    for m in (backing, d)), "Invalid label leader")
+                    sheet["leaders"].append(coords)
                 if d["stroke_opacity"]:
                     for kind, stroke_width in kinds.items():
                         if abs(d["width"]-stroke_width) < .01 and matches(kind, d["color"]):
@@ -574,11 +617,13 @@ def inspect_atlas(spec, artifacts: Path, source: Path):
                        (lambda: web_sheets(spec, artifacts, len(plan))) if available else None)
         sheets, browser = result if result else (None, None)
     if sheets:
+        ambiguous = []
         marks = probe("GEO-02", "All projected marks and labels in each frame", evidence,
-                      lambda: check_marks(sheets, plan, spec["style"]["palette"]), "0.10 pt marks")
+                      lambda: check_marks(sheets, plan, spec["style"]["palette"], ambiguous=ambiguous), "0.10 pt marks")
         probe("GEO-04", "Scale from visible bars", evidence, lambda: scale(sheets, plan, browser), "1 m")
         if marks:
-            probe("LBL-01", "No overlaps or clipping", evidence, lambda: label_check(sheets, plan[0]["frame"]), "measured bounds")
+            probe("LBL-01", "No overlaps or clipping", evidence,
+                  lambda: label_check(sheets, plan[0]["frame"], ambiguous=ambiguous), "measured bounds")
     probe("VIS-01", "Owner rubric review", "tests/acceptance/review.md")
     probe("RUN-01", "Repetition and recovery", "Separate comparison required")
     for key in sorted(set(spec["acceptance_checks"]) - {c["id"] for c in checks}):

@@ -7,6 +7,8 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase, skipUnless
 from unittest.mock import patch
 
+from shapely.geometry import Point, box
+
 from chart_chandler.contracts import ROOT, digest
 from chart_chandler.data.atlas import read
 from chart_chandler.design import atlas as original
@@ -54,6 +56,55 @@ class DispatchTests(TestCase):
         for index, dpi in ((-1, 300), (1, 72), (6, 300)):
             with self.assertRaisesRegex(ValueError, "page"):
                 poppler.raster(b"", index, dpi)
+
+    def test_classic_repair_attaches_direct_names_to_the_intended_stop(self):
+        # These crowded overviews can clear all collisions while placing
+        # Quarry Steps or Sun Gap closer to the adjacent stop.
+        face = press.Font("Helvetica-Bold")
+        for source, strategy in (("copper-vale", "leaders"), ("cedar-bench", "alternates")):
+            request = dict(REQUEST, geography={"source": source}, lettering="classic", rasterizer="pdfium")
+            spec, = drafts(propose(request))
+            plan = plan_for(spec, json.loads(read(source, ROOT)))
+            for size in (11, 14):
+                plate = atlas.Plate(plan["features"], plan["pages"][0], face, strategy,
+                                    preparation="survey", size=size)
+                self.assertEqual(set(plate.labels), set(plan["pages"][0]["stops"]))
+                for stop in plate.stops:
+                    label = plate.labels[stop["id"]]
+                    if label.leader:
+                        self.assertEqual(label.leader[0], stop["point"])
+                        self.assertTrue(box(*label.bounds).covers(Point(label.leader[1])))
+                        continue
+                    # Helvetica Bold PDF text cell, independent of the backing.
+                    span = box(label.x, label.baseline - .793*size,
+                               label.x + label.width, label.baseline + .207*size)
+                    other = min(span.distance(Point(s["point"])) for s in plate.stops if s != stop)
+                    self.assertLess(span.distance(Point(stop["point"])), other,
+                                    (source, size, stop["name"]))
+
+    def test_portable_press_dispatch_uses_survey_compositor_and_pdfium(self):
+        # A standard PDF face and PDFium keep the independent geometry and
+        # lettering paths under test on Linux, without a macOS installation.
+        with (patch.object(original, "project", side_effect=AssertionError),
+              patch.object(original, "sheets", side_effect=AssertionError),
+              patch.object(atlas.Plate, "_prepare", side_effect=AssertionError),
+              patch.object(atlas, "_layout", side_effect=AssertionError),
+              patch.object(atlas, "local_font", side_effect=AssertionError),
+              patch.object(vector, "raster", side_effect=AssertionError),
+              patch.object(poppler, "raster", side_effect=AssertionError),
+              patch.object(press, "raster", wraps=press.raster) as raster):
+            spec, = drafts(propose(dict(REQUEST, rasterizer="pdfium")))
+            plan = plan_for(spec, json.loads(read("reed-fen", ROOT)))
+            with TemporaryDirectory() as tmp:
+                output = Path(tmp)
+                tools = atlas.render_atlas(spec, plan, output)
+                self.assertEqual(tools["preparation"], "survey")
+                self.assertEqual(tools["lettering"], "compositor")
+                self.assertEqual(tools["rasterizer"], "pdfium")
+                self.assertIn("pypdfium2", tools)
+                self.assertNotIn("pdftoppm_sha256", tools)
+                raster.assert_called_once_with((output / "atlas.pdf").read_bytes(), 0, 300)
+                self.assertTrue((output / "page-01.png").is_file())
 
     @skipUnless(poppler._BINARY.exists() and (atlas.FONT_DIR / "Trebuchet MS Bold.ttf").is_file(),
                 "Optional local Poppler build and Field typeface")

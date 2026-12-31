@@ -69,7 +69,25 @@ try {
           return {id:n.dataset.id,name:n.textContent,size,color:color(n),
             box:[...pos(b.left,b.top),...pos(b.right,b.bottom)]};
         });
-        return {frame:[0,0,frameWidth,r.height*scale],
+        const leaders=[];
+        for(const line of nodes("polyline")){
+          const cs=getComputedStyle(line);
+          if(Math.abs(parseFloat(cs.strokeWidth)-.75)>=.01)continue;
+          const backing=line.previousElementSibling;
+          const stroke=(n,role,width)=>{
+            if(n?.localName!=="polyline"||!visible(n))return false;
+            const style=getComputedStyle(n);
+            const rgb=style.getPropertyValue("--"+role).trim().slice(1).match(/../g)
+              .map(c=>parseInt(c,16)).join(", ");
+            return style.stroke==="rgb("+rgb+")"&&+style.strokeOpacity===1&&+style.opacity===1&&
+              style.strokeDasharray==="none"&&Math.abs(parseFloat(style.strokeWidth)-width)<.01;
+          };
+          const path=points(line);
+          if(!stroke(line,"ink",.75)||!stroke(backing,"paper",2.25)||path.length!==2||
+             JSON.stringify(points(backing))!==JSON.stringify(path))throw Error("Invalid label leader");
+          leaders.push(path);
+        }
+        return {frame:[0,0,frameWidth,r.height*scale],leaders,
           labels:marks(".stop-label"), symbols:marks(".stop-symbol"),
           hatches:nodes(".woodland-hatch").filter(visible).map(points),
           hatchInk:nodes(".woodland-hatch").filter(visible).map(n=>

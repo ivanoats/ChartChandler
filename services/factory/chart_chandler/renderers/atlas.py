@@ -2,7 +2,7 @@
 from base64 import b64encode
 from dataclasses import dataclass
 from html import escape
-from math import ceil
+from math import ceil, hypot
 import json
 from pathlib import Path
 
@@ -75,6 +75,26 @@ class Label:
         half = 8 * (self.size / LABEL_SIZE)
         return self.x - 2, self.y - half, self.x + self.width + 2, self.y + half
 
+    def attached(self, stop, stops):
+        """A direct name must be nearer its own marker across the supported faces."""
+        if self.leader:
+            return True
+
+        def distance(point, top, bottom):
+            x, y = point
+            return hypot(max(0, self.x - x, x - self.x - self.width), max(0, top - y, y - bottom))
+
+        # Compare text edges, not the backing or centre. Allow for different
+        # ascenders and descenders in the PDF and SVG metrics and rounding.
+        for ascent in (.78, .96):
+            for descent in (.19, .25):
+                top = self.baseline - ascent * self.size
+                bottom = self.baseline + descent * self.size
+                limit = distance(stop["point"], top, bottom) + .6
+                if any(distance(s["point"], top, bottom) < limit for s in stops if s is not stop):
+                    return False
+        return True
+
     def conflicts(self, other):
         a, b, c, d = self.bounds
         e, f, g, h = other.bounds
@@ -87,7 +107,7 @@ class Label:
                     LineString(self.leader).intersects(LineString(other.leader)))
 
 
-def _candidates(stop, width, stops, route, placement, frame, size):
+def _candidates(stop, width, stops, route, placement, frame, size, *, extended=False):
     """Try local point-label positions before more distant positions with leaders."""
     w, h = frame
     x, y = stop["point"]
@@ -98,6 +118,14 @@ def _candidates(stop, width, stops, route, placement, frame, size):
               (-width*.2, -18), (-width*.2, 18)]
     ratio = size / LABEL_SIZE
     options = [Label(x+dx, y+dy*ratio, width, size=size) for dx, dy in direct]
+    if extended:
+        # A wide name straddling close markers may need a flush edge, or
+        # a small slide at the frame boundary, to point to just one of them.
+        for offset in (18, 22, 26, 30):
+            for dx in (-width, 0, -.5*width, -.8*width, -.2*width):
+                left = max(5, min(w-width-5, x+dx))
+                for sign in (-1, 1):
+                    options.append(Label(left, y + sign*offset*ratio, width, size=size))
     if placement == "leaders":
         for step in (28, 47, 68):
             for direction in (-1, 1):
@@ -164,7 +192,10 @@ def _layout(stops, route, roads, font, placement, frame, streams=None, water=Non
 
     def clear():
         occupied = []
-        for label in preferred.values():
+        for stop in stops:
+            label = preferred[stop["id"]]
+            if not label.attached(stop, stops):
+                return False
             a, b, c, d = label.bounds
             if a < 2 or b < 2 or c > w-2 or d > h-2:
                 return False
@@ -202,9 +233,25 @@ def _layout(stops, route, roads, font, placement, frame, streams=None, water=Non
             del chosen[key]
         return False
 
-    if search(0):
+    if not search(0):
+        return preferred
+    if all(chosen[s["id"]].attached(s, stops) for s in stops):
         return chosen
-    return preferred
+
+    # Preserve existing clear layouts. For a geometrically clear but ambiguous
+    # solution, retry with a wider range of direct offsets and reject all
+    # positions in which a name could be attributed to the wrong stop.
+    for stop in stops:
+        key = stop["id"]
+        initial = preferred[key]
+        candidates = _candidates(stop, initial.width, stops, route, placement, frame, size, extended=True)
+        choices[key] = sorted((label for label in candidates if label.attached(stop, stops)), key=penalty)
+        if not choices[key] and initial.attached(stop, stops):
+            choices[key] = [initial]
+    chosen.clear()
+    ordered = sorted(choices, key=lambda k: len(choices[k]))
+    # Both passes share the same per-sheet search budget.
+    return chosen if search(0) else preferred
 
 
 class Plate:

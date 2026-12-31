@@ -4,6 +4,8 @@
 
 2026-12-30 Pacific time · macOS 27.3 arm64 · synthetic work only
 
+**Stop names checked on the delivered map.** The [ADR-032 checks](adr/032-independent-stages.md) caught two swapped pairs on Reed Fen sheets even after the rasters and hashes were regenerated. Both lettering engines passed on 466 names across 77 S13 sheets. Six freshly rendered briefs passed on 11 print sheets and 22 browser views. The geometry sweep covered 504 combinations of source, layout, type size and face. It did not render every combination. Regenerate earlier ambiguous sheets before review.
+
 **[ADR-023 implemented](adr-023-verification.md).** The 0.3.1 worker supersedes the PDF and native toolchain recorded for the earlier proofs below. Regenerate both media before reviewing a new candidate.
 
 **Six atlas briefs verified.** The field proofs (`runs/reading-room-qt9gby8_`) compare four print scales and two layouts with their corresponding offline web maps. The [trial report](brief-trials.md) explains each choice.
