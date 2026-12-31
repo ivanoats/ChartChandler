@@ -151,3 +151,7 @@ The isolated [S9 contract inventory](../spec/v0.3/versions.json) was frozen in `
 ## Reviewed proposal field · 2026-12-31
 
 [ADR-043](adr/043-reviewed-mapspec.md) proposes MapSpec 0.2 for new proposal drafts. It keeps the reviewed plan separate from readable restrictions and preserves 0.1 approvals, revisions and job history.
+
+## Authorized model access · 2026-12-31
+
+[ADR-044](adr/044-paid-model-access.md) records the owner's decision to allow paid model access as a product requirement: at least one frontier-model subscription, an optional local harness such as Ollama, and comparative runs between hosted models. Every real call needs an approved model and budget, nothing runs from CI, and synthetic data only stands. It changes the paid-model default in [ADR-006](adr/006-local-security.md) and leaves the zero spending limit in [ADR-042](adr/042-agent-jobs.md) in place.
