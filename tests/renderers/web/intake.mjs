@@ -11,6 +11,7 @@ const json = async path => JSON.parse(await readFile(path,"utf8"));
 const ajv = new Ajv({strict:true});
 const proposed = ajv.compile(await json("spec/intake/proposal.schema.json"));
 const {sources} = await json("spec/atlas-catalog.json");
+const standardSources = Object.keys(sources).filter(key=>sources[key].group==="standard");
 const schema = await json("spec/intake/requirements.schema.json");
 schema.properties.geography.oneOf[0].properties.source.enum = Object.keys(sources);
 const requirements = ajv.compile(schema);
@@ -55,7 +56,7 @@ try {
     return result;
   };
   assert.deepEqual(await control("source").locator("option").evaluateAll(opts=>opts.map(o=>o.value)),
-    ["", ...Object.keys(sources).filter(key=>sources[key].group==="standard")]);
+    ["", ...standardSources]);
   const example = await json("examples/intake/workshop.json");
   for (const key of ["purpose","audience","page_budget"]) await control(key).fill(String(example[key]));
   await control("source").selectOption(example.geography.source);
@@ -63,6 +64,7 @@ try {
   for(const need of example.needs) await page.locator('input[value="'+need+'"]').check();
   const result = await submit("proposed");
   assert.equal(result.design.scale,30000);
+  assert.ok(!Object.hasOwn(result.answers,"stream_clearance"));
   assert.equal(result.design.medium,"both");
   assert.equal(await review.locator("rect").count(),2);
   assert.equal(await review.locator("polyline").evaluate(el=>el.points.length),result.design.target_path.length);
@@ -99,7 +101,7 @@ try {
   await fit("blocked");
   await page.setViewportSize({width:320,height:740});
   assert.deepEqual(await control("source").locator("option").evaluateAll(options =>
-    options.map(o => o.value).filter(Boolean)), ["copper-vale","juniper-wash"]);
+    options.map(o => o.value).filter(Boolean)), standardSources);
   await control("source").selectOption("copper-vale");
   await control("max_denominator").fill("");
   await control("page_budget").fill("3");
@@ -109,6 +111,26 @@ try {
   await review.getByRole("button",{name:"Prepare MapSpecs"}).click();
   await review.getByRole("button",{name:"Download web MapSpec"}).waitFor();
   await fit("copper-vale");
+  await control("stream_clearance").check();
+  const incompatible = await submit("needs_input");
+  assert.ok(incompatible.questions.some(q=>q.includes("Stream clearance")));
+  await page.locator('input[value="interactive"]').uncheck();
+  await control("medium").selectOption("print");
+  for (const slug of ["alder-fork","basalt-brook"]) {
+    await control("source").selectOption(slug);
+    const proposal = await submit("proposed");
+    assert.equal(proposal.answers.geography.source, slug);
+    assert.equal(proposal.design.source_sha256, sources[slug].sha256);
+    assert.equal(proposal.answers.stream_clearance,true);
+    await review.getByText(/Keep label backgrounds clear of streams/).waitFor();
+    await review.getByRole("button",{name:"Prepare MapSpecs"}).click();
+    const download = page.waitForEvent("download");
+    await review.getByRole("button",{name:"Download print MapSpec"}).click();
+    const spec = await json(await (await download).path());
+    assert.equal(spec.medium,"print");
+    assert.deepEqual(spec.reviewed_proposal.answers,proposal.answers);
+    await fit(slug);
+  }
   if (process.argv[2]) {
     for (const width of [320,1260]) {
       await page.setViewportSize({width,height:900});

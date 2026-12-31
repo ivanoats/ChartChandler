@@ -45,6 +45,8 @@ SOURCES = {
     "opal-glen": Source("practice", 20000, 2, "6069e7949683137b8e4e4ac131c54b700cf5d1079b32659798895ae6d41e77ce"),
     "pine-inlet": Source("practice", 20000, 2, "6eccf99410fe2dc6a2ffa26d70fc5036bf93c4453bddc3049155c0562e6c8988"),
     "birch-beck": Source("practice", 20000, 2, "e4720f967e3a6998e1d26cd61721fb153be22f8f9fed9e80f6f2667f30d7e0ba"),
+    "alder-fork": Source("standard", 20000, 2, "8f7923cf0c2e49b708eeee809076d9bfe742a92764bd962e72c9bb4f851f1595"),
+    "basalt-brook": Source("standard", 20000, 3, "066fc5b525ada619b854bb0d889b38bda76331f50eb928516abdc495612ec782"),
     "copper-vale": Source("standard", 20000, 2, "28dac7e59e98efc70f7c4adf26556a85ed6d453382e396a1237dbe15ad59a961"),
     "juniper-wash": Source("standard", 20000, 3, "6b3b6a722efb77b067c989e640f795c02d7d3f0e6a2a2dc652816f652ab9f5cc"),
 }

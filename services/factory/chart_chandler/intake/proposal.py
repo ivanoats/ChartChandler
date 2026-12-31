@@ -3,7 +3,7 @@ from copy import deepcopy
 
 from ..contracts import digest, validate, validator
 from ..data.catalog import PROJECTED_CRS, RENDER_SCALES, SCALES
-from ..data.atlas import PLANNED_CATALOG, PILOT_CATALOG, PRACTICE_CATALOG
+from ..data.atlas import CATALOG, PLANNED_CATALOG, PILOT_CATALOG, PRACTICE_CATALOG
 from ..design.feasibility import enumerate_layouts
 from ..design.registry import profiles
 from . import QUESTIONS, _answered
@@ -19,6 +19,7 @@ _PROMPTS = {
     "medium": "Which delivery is required? Choose auto, print, web or both.",
     "paired_insets": "Enable paired insets with true or omit the field.",
     "crossing_insets": "Enable crossing insets with true or omit the field.",
+    "stream_clearance": "Enable stream clearance with true or omit the field.",
     "stream_review": "Enable stream review with true or omit the field.",
     "preparation": "Which geographic preparation method should we use, atlas or survey?",
     "lettering": "Which placement method should we use, classic or compositor?",
@@ -69,6 +70,14 @@ def _clarify(answers):
     if not questions and _medium(answers) != "print":
         if "imprint" in answers or answers["geography"].get("source") in (PILOT_CATALOG.keys() | PRACTICE_CATALOG.keys()):
             questions.append("Neutral imprints and pilot sources support print only. Can you use print?")
+    if answers.get("stream_clearance") is True and (
+            {"stream_review", "paired_insets", "crossing_insets", "lettering"}.intersection(answers)):
+        questions.append("Stream clearance uses standard lettering without insets or separate stream review. "
+                         "Can you remove the other print options?")
+    if not questions and answers.get("stream_clearance") and (
+            _medium(answers) != "print" or "water" not in answers["needs"] or "imprint" in answers
+            or answers["geography"].get("source") not in CATALOG):
+        questions.append("Stream clearance needs a standard print map with water and no separate stream review.")
     if not questions and answers.get("stream_review") and (
             _medium(answers) != "print" or "water" not in answers["needs"] or "imprint" in answers
             or "monochrome" in answers["needs"]
@@ -204,6 +213,9 @@ def _design(answers, fit, layout):
         reasons.append(f'Use the {answers["pipeline"]} vector pipeline and the {answers["inks"]} print palette.')
         reasons.append("Pair diamond stops with dashed contours in both map and key."
                        if answers["symbols"] == "diamond" else "Pair round stops with solid contours in both map and key.")
+    if answers.get("stream_clearance"):
+        reasons.append("Keep label backgrounds clear of streams where possible. Use short leaders when direct "
+                       "placement would obscure water or confuse nearby stops.")
     if label == 14:
         reasons.append("Increase the reference label target from 11 to 14 pt. Recheck spacing and collisions at delivery size.")
     return dict(**layout, target_path=fit["target_path"], crs=fit["crs"], extent=fit["extent"], medium=medium,

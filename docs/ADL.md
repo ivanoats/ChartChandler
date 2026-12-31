@@ -167,3 +167,7 @@ The owner confirmed the software user approves the proposed models and one combi
 ## Paired local trials · 2026-12-31
 
 [ADR-047](adr/047-local-agent-trials.md) proposes a separately approved, zero-dollar local recorder for two synthetic print tasks. The software user confirms the drafts, roles, exact model revision, repeat count and combined per-job limit. The worker remains replay-only.
+
+## Stream clearance and feature identification · 2026-12-31
+
+[ADR-048](adr/048-stream-clearance.md) proposes an optional print placement constraint and a separate local comparison using printed stop names and sheet positions. The original trial protocol, placement defaults and stored job contracts remain available.

@@ -1,0 +1,45 @@
+{
+  "version": "agent-streams-1",
+  "repeats": 3,
+  "grounding": "printed-names-1",
+  "maps": {
+    "fork": {
+      "purpose": "Follow the Alder Fork trail between named stops and locate each stream crossing.",
+      "audience": "Walking group leaders comparing the route with its tributaries on a printed map.",
+      "needs": ["orientation", "water", "paper"],
+      "medium": "print",
+      "layout": "series",
+      "page_budget": 2,
+      "geography": {"source": "alder-fork"},
+      "stream_clearance": true
+    },
+    "fork-reference": {
+      "purpose": "Follow the Alder Fork trail between named stops and locate each stream crossing.",
+      "audience": "Walking group leaders comparing the route with its tributaries on a printed map.",
+      "needs": ["orientation", "water", "paper"],
+      "medium": "print",
+      "layout": "series",
+      "page_budget": 2,
+      "geography": {"source": "alder-fork"}
+    },
+    "brook": {
+      "purpose": "Identify which stops along the Basalt Brook trail lie next to a stream and trace the water past them.",
+      "audience": "Field class members sharing large-print photocopies.",
+      "needs": ["water", "monochrome", "large_type", "paper"],
+      "medium": "print",
+      "layout": "series",
+      "page_budget": 2,
+      "geography": {"source": "basalt-brook"},
+      "stream_clearance": true
+    },
+    "brook-reference": {
+      "purpose": "Identify which stops along the Basalt Brook trail lie next to a stream and trace the water past them.",
+      "audience": "Field class members sharing large-print photocopies.",
+      "needs": ["water", "monochrome", "large_type", "paper"],
+      "medium": "print",
+      "layout": "series",
+      "page_budget": 2,
+      "geography": {"source": "basalt-brook"}
+    }
+  }
+}

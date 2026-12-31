@@ -1,4 +1,5 @@
-"""Generate two unrelated fictional valleys in an invented UTM test area."""
+"""Generate fictional valleys in an invented UTM test area."""
+import argparse
 import json
 from math import exp, sin, cos, tau
 from pathlib import Path
@@ -10,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WGS84 = Transformer.from_crs(32626, 4326, always_xy=True)
 
 
-def valley(length, northing, phase, places):
+def valley(length, northing, phase, places, *, tributaries=None):
     features = []
 
     def add(key, kind, pts, name=""):
@@ -52,10 +53,20 @@ def valley(length, northing, phase, places):
 
     add("river", "water", [(x, bank(x,-1)) for x in xs] +
         [(x, bank(x,1)) for x in reversed(xs)])
-    for i in range(10):
-        base, sign = length*(i+.4)/10, (-1)**i
-        add(f"brook-{i}", "stream", [(base+52*sin(t/75)+16*sin(t/24)+t*.19,
-             centre(base)+sign*t) for t in range(0,2200,24)])
+    if tributaries is None:
+        for i in range(10):
+            base, sign = length*(i+.4)/10, (-1)**i
+            add(f"brook-{i}", "stream", [(base+52*sin(t/75)+16*sin(t/24)+t*.19,
+                 centre(base)+sign*t) for t in range(0,2200,24)])
+    else:
+        for i, (base, sign, drift, fork) in enumerate(tributaries):
+            def brook(t):
+                return (base + drift*t + 42*sin(t/90+i) + 11*sin(t/21), centre(base) + sign*t)
+            add(f"brook-{i}", "stream", [brook(t) for t in range(0, 2200, 20)])
+            if fork:
+                x, y = brook(260)
+                add(f"fork-{i}", "stream", [(x + fork*t + 23*sin(t/52), y + sign*t)
+                                             for t in range(0, 1560, 20)])
     add("valley-road", "road", [(x,centre(x)*.68 - 460 + 107*cos(x/470)) for x in xs])
     add("pass-road", "road", [(length*.31+y*.23+113*sin(y/401),y) for y in range(-2200,2200,50)])
     def trail(x):
@@ -78,8 +89,27 @@ def samples():
         (4510,"Mule Creek"), (5080,"Mesa View"), (5800,"Juniper Pass")])
 
 
+def stream_samples():
+    """Two public development tasks with different stream spacing and junctions."""
+    yield "alder-fork", valley(3760, 3980000, 4.1, [
+        (0, "Dawn Gate"), (480, "Alder Bend"), (990, "West Shelf"), (1440, "Beech Run"),
+        (2110, "Bow Bridge"), (2550, "Pond Cut"), (3130, "East Shelf"), (3760, "Slate Rim")],
+        tributaries=[(130, 1, .12, .58), (760, -1, .24, 0), (900, 1, -.1, .46),
+                     (1710, 1, -.28, 0), (2200, -1, -.12, -.4), (2400, 1, .1, -.54),
+                     (3010, 1, .28, 0), (3490, -1, -.27, 0)])
+    yield "basalt-brook", valley(5160, 4100000, .95, [
+        (0, "Lava Gate"), (580, "Pika Den"), (1260, "High Arch"), (1850, "Fern Steps"),
+        (2270, "Scree Fan"), (2940, "Fern Ford"), (3640, "Black Pool"), (4380, "Crow Cut"),
+        (5160, "Low Arch")],
+        tributaries=[(260, 1, -.42, 0), (690, 1, -.25, 0), (1320, -1, -.28, 0), (1650, 1, .25, 0),
+                     (2480, 1, .13, 0), (2870, -1, .22, 0), (3120, 1, -.1, 0), (3650, 1, .07, 0),
+                     (4090, -1, .31, 0), (4250, 1, .16, 0), (4980, 1, .35, 0)])
+
+
 if __name__ == "__main__":
-    for slug, data in samples():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--streams", action="store_true", help="Generate the separate stream placement tasks")
+    for slug, data in (stream_samples() if parser.parse_args().streams else samples()):
         with (ROOT / "fixtures" / (slug+".geojson")).open("x") as stream:
             json.dump(data, stream, separators=(",",":"), allow_nan=False)
             stream.write("\n")

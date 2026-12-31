@@ -21,7 +21,8 @@ p{max-width:84ch}a{color:#075b66;text-underline-offset:.18em}article{border-top:
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:2rem}img{width:100%;max-height:440px;object-fit:contain;
 object-position:left top}figure{margin:0}figcaption,summary{font-weight:600;margin:.5rem 0}summary{cursor:pointer}
 ul{padding-left:1.2em}li{margin-bottom:.45rem}details{padding:.5rem 0}
-@media(max-width:680px){body{padding:1rem}.grid{grid-template-columns:1fr;gap:1rem}}
+table{border-collapse:collapse;width:100%;max-width:38rem}th,td{text-align:left;padding:.4rem .2rem;
+border-bottom:1px solid #a2b9b4}@media(max-width:680px){body{padding:1rem}.grid{grid-template-columns:1fr;gap:1rem}}
 """
 
 
@@ -76,7 +77,32 @@ def _detail(row, root, db):
     return pdf, result + "</figure>"
 
 
+def _comparison(report, counts):
+    if "placement_pairs" not in report:
+        return ""
+    rows = []
+    for pair in report["placement_pairs"]:
+        arm = "Rules" if pair["condition"] == "rules" else "Local model"
+        change = pair["delta_stream_faults"]
+        delta = ("Incomplete" if change is None else "Unchanged" if change == 0 else
+                 f"{abs(change)} fewer" if change < 0 else f"{change} more")
+        rows.append(f'<tr><td>{escape(pair["case"].capitalize())} · {pair["repeat"]}</td>'
+                    f'<td>{arm}</td><td>{delta}</td></tr>')
+    return f"""<h2>Stream visibility</h2>
+<p>Each row compares stream-aware placement with ordinary placement on the same route.
+We count names covering more than one type size of stream on the selected sheets.</p>
+<table><thead><tr><th>Case · run</th><th>Method</th><th>Obstructions</th></tr></thead>
+<tbody>{''.join(rows)}</tbody></table>
+<h2>Feature identification</h2>
+<p>The critic saw {counts.get('sheets_with_targets', 0)} sheets with measured targets and
+{counts.get('sheets_without_targets', 0)} without. It identified {counts.get('critic_hits', 0)}
+of {counts.get('critic_targets', 0)} measured targets. It picked a different feature on
+{counts.get('wrong_targets', 0)} sheets and raised a concern on {counts.get('false_alarms', 0)}
+sheets with no measured target. Each sheet allows one finding. These probes do not measure every design issue.</p>"""
+
+
 def render(report, root):
+    study = "Alder Fork and Basalt Brook" if "placement_pairs" in report else "Juniper Wash"
     entries = []
     identical = 0
     uri = (root / "ledger/jobs.sqlite3").resolve().as_uri() + "?mode=ro"
@@ -89,7 +115,13 @@ def render(report, root):
             if left and right:
                 identical += int(left == right)
                 comparison = "Identical PDFs" if left == right else "Different PDF bytes"
-            entries.append(f'<article><h2>{escape(local["case"].capitalize())} · repeat {local["repeat"]}'
+            case = local["case"]
+            if "placement_pairs" in report:
+                name = {"fork": "Alder Fork", "brook": "Basalt Brook"}[case.removesuffix("-reference")]
+                title = name + (" · Ordinary placement" if case.endswith("-reference") else " · Stream clearance")
+            else:
+                title = case.capitalize()
+            entries.append(f'<article><h2>{escape(title)} · repeat {local["repeat"]}'
                            f' · {comparison}</h2><div class="grid">{before}{after}</div></article>')
     arm = report["by_condition"][agent_screen.LOCAL]
     counts = arm["measured_counts"]
@@ -101,8 +133,8 @@ def render(report, root):
     return f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'">
-<title>Juniper Wash · Local trials</title><style>{STYLE}</style>
-<small>ChartChandler · Juniper Wash · Synthetic print trials</small>
+<title>{study} · Local trials</title><style>{STYLE}</style>
+<small>ChartChandler · {study} · Synthetic print trials</small>
 <h1>Rules compared with {escape(report['model']['name'])}</h1>
 <p>{report['paired']} of {len(entries)} pairs had two selected maps. {identical} pairs had identical PDFs.
 Across {counts.get('sheets_reviewed', 0)} sheet reviews, the critic matched {hits} measured issues.
@@ -114,6 +146,7 @@ We count a finding only when the sheet and feature ID match. Model comments are 
 Average recorded time was {seconds("rules")} with rules and {seconds(agent_screen.LOCAL)} with capture and replay.
 Provider fees were $0. No map is approved.</p>
 <p><a href="report.json">Independent measurements</a> · <a href="proposal.json">Trial proposal</a></p>
+{_comparison(report, counts)}
 {''.join(entries)}</html>"""
 
 

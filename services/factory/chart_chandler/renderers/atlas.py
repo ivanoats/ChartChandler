@@ -258,7 +258,7 @@ def _layout(stops, route, roads, font, placement, frame, streams=None, water=Non
 class Plate:
     """Everything drawn in a map frame, including clipped multipart intersections."""
     def __init__(self, features, page, font, placement, *, size=LABEL_SIZE, hatch=False,
-                 preparation="atlas", lettering="classic"):
+                 preparation="atlas", lettering="classic", stream_clearance=False):
         if preparation == "survey":
             from ..design.survey import prepare
             vars(self).update(prepare(features, page, hatch))
@@ -280,7 +280,16 @@ class Plate:
         if "frame_pt" in page:
             streams = shapely.MultiLineString([p for k, p in self.paths if k == "stream"])
             water = shapely.union_all([Polygon(p) for k, p in self.paths if k == "water"])
-        self.labels = layout(self.stops, route, roads, font, placement, self.frame, streams, water, size)
+        self.clearance = None
+        if stream_clearance:
+            from .print.clearance import Clearance
+            if streams is None or layout is not _layout:
+                raise ValueError("Stream clearance requires planned classic lettering")
+            self.clearance = Clearance(self.stops, self.frame, route, roads, streams, water)
+            preferred = layout(self.stops, route, roads, font, "preferred", self.frame, streams, water, size)
+            self.labels = self.clearance.layout(preferred, placement)
+        else:
+            self.labels = layout(self.stops, route, roads, font, placement, self.frame, streams, water, size)
 
     def reposition(self, feature, action):
         """Move one label, leaving every other name and all geography in place.
@@ -291,6 +300,9 @@ class Plate:
         stop = next((s for s in self.stops if s["id"] == feature), None)
         if not stop or action not in ("alternates", "leaders"):
             raise ValueError("Unsupported label target or placement")
+        if self.clearance is not None:
+            self.clearance.reposition(stop, self.labels, action)
+            return
         old = self.labels[feature]
         route = shapely.MultiLineString([p for k, p in self.paths if k == "route"])
         roads = shapely.MultiLineString([p for k, p in self.paths if k == "road"])
@@ -669,6 +681,10 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
             raise ValueError("Unsupported label size or woodland treatment")
         placement = "preferred"
     answers = atlas.get("proposal", {}).get("answers", {})
+    clearance = answers.get("stream_clearance") is True
+    if clearance and (spec["medium"] != "print" or "water" not in answers.get("needs", [])
+                      or {"stream_review", "imprint", "crossing_insets", "paired_insets"} & answers.keys()):
+        raise ValueError("Stream clearance requires a standard water-aware print request")
     insets = {}
     targets = []
     if repair is not None and "targets" in repair:
@@ -752,7 +768,7 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
     palette, title = spec["style"]["palette"], spec["title"]
     if hatch:
         palette = {**palette, "woodland-hatch": palette["stream"]}
-    plates = [Plate(atlas["features"], page, fonts["Strong"], placement, size=size, hatch=hatch,
+    plates = [Plate(atlas["features"], page, fonts["Strong"], placement, size=size, hatch=hatch, stream_clearance=clearance,
                     preparation=answers.get("preparation", "atlas"), lettering=answers.get("lettering", "classic"))
               for page in atlas["pages"]]
     for target in targets:
@@ -809,6 +825,11 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
     else:
         raise ValueError("Unsupported atlas medium")
     tools = {"atlas": "2" if family else "1", **pdf_versions(), "shapely": shapely.__version__}
+    if clearance:
+        tools["stream_clearance"] = "1"
+        fallbacks = [f"{i}:{note}" for i, plate in enumerate(plates, 1) for note in plate.clearance.fallbacks]
+        if fallbacks:
+            tools["stream_clearance_fallback"] = ",".join(fallbacks)
     if not edition:
         tools["fonts"] = FONT_SET
     return _versions(tools, stages)

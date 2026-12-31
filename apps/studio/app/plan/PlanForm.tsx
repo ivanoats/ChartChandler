@@ -27,6 +27,7 @@ function answers(form:HTMLFormElement, maxScale:number) {
   return {
     audience:data.get("audience"), purpose:data.get("purpose"), needs:data.getAll("needs"),
     geography:{source},
+    ...(data.has("stream_clearance") ? {stream_clearance:true} : {}),
     page_budget:Number(data.get("page_budget")), priority:data.get("priority"),
     medium:data.get("medium"), layout:data.get("layout"),
     max_denominator:Number(data.get("max_denominator") || maxScale), min_width_m:Number(data.get("min_width_m") || 0)
@@ -294,6 +295,12 @@ export default function Plan({sources, maxScale, maxPages}:{sources:{slug:string
               <input name="min_width_m" defaultValue={previous("min_width_m")} type="number" min="0" step="any" placeholder="0"/>
             </label>
           </div>
+          <label className={styles.confirm}>
+            <input type="checkbox" name="stream_clearance" defaultChecked={!!previous("stream_clearance")}/>
+            <span>Keep labels clear of streams<br/>
+              <small>For print maps with Waterways selected. May add short leader lines.</small>
+            </span>
+          </label>
         </details>
         {brief && <label className={styles.confirm}>
           <input ref={reviewed} type="checkbox" required/>

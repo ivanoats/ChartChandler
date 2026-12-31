@@ -41,6 +41,8 @@ def build(folder, project, license_id):
                 assert "chart_chandler/resources/spec/mapspec.schema.json" in names
                 for version in ("v0.3", "v0.4"):
                     assert f"chart_chandler/resources/spec/{version}/run-manifest.schema.json" in names
+                for protocol in ("agent-trials", "agent-streams"):
+                    assert f"chart_chandler/resources/fixtures/oracles/{protocol}.json" in names
                 assert not any("fixtures/oracles/s13" in name for name in names)
                 assert "chart_chandler/resources/spec/v0.2/mapspec.overlay.json" in names
                 catalog = json.loads((ROOT / "spec/atlas-catalog.json").read_bytes())
