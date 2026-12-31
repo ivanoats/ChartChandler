@@ -1,7 +1,7 @@
 """A user reviews one combined USD ceiling for one map, across all roles and retries."""
 from datetime import datetime, timezone
 
-from ..agent_records import budget, eligible
+from ..agent_records import eligible, terms
 from ..contracts import canonical, digest
 from .design import binding
 
@@ -20,18 +20,18 @@ def propose(factory, approval_id, critic, repair, max_cost_usd=PRESETS[0], *, de
                 or not name.isprintable()):
             raise ValueError("Name each model explicitly")
     pin = binding(design, approval["spec_sha256"]) if design is not None else None
-    proposal = dict(version="agent-budget-1", approval_id=approval_id, spec_sha256=approval["spec_sha256"],
-                    design_sha256=pin, models=dict(critic=critic, repair=repair),
-                    currency="USD", unit="per map job", max_cost_usd=max_cost_usd,
-                    moves=["alternates", "leaders"], attempts=budget(draft["spec"]),
-                    mode="replay" if max_cost_usd == 0 else "planning_only", live_calls=False)
+    proposal = terms(approval, draft["spec"], critic, repair, max_cost_usd, pin)
     return dict(proposal=proposal, sha256=digest(proposal), suggested_usd=list(PRESETS))
 
 
 def confirm(factory, document, expected, reviewer, *, design=None):
-    if not reviewer.strip():
+    if not isinstance(reviewer, str) or not reviewer.strip():
         raise ValueError("The software user must confirm the models and combined job budget")
-    p = document["proposal"]
+    p = document.get("proposal") if isinstance(document, dict) else None
+    if (not isinstance(p, dict) or not isinstance(p.get("approval_id"), str)
+            or not isinstance(p.get("models"), dict) or set(p["models"]) != {"critic", "repair"}
+            or "max_cost_usd" not in p):
+        raise ValueError("Expected a model and budget proposal for an approved draft")
     fresh = propose(factory, p["approval_id"], p["models"]["critic"], p["models"]["repair"],
                     p["max_cost_usd"], design=design)
     if expected != fresh["sha256"] or canonical(document) != canonical(fresh):
@@ -41,5 +41,5 @@ def confirm(factory, document, expected, reviewer, *, design=None):
         return dict(version="budget-decision-1", executable=False, reviewer=reviewer,
                     confirmed_at=datetime.now(timezone.utc).isoformat(), **fresh)
     grant = factory.approve_agents(p["approval_id"], reviewer, **p["models"], visual=True,
-                                   design_sha256=p["design_sha256"])
+                                   design=design, budget_sha256=expected)
     return dict(proposal_sha256=expected, grant=grant)

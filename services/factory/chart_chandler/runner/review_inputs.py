@@ -149,6 +149,7 @@ def _verify(factory, job, db):
     _, verify = pending.adapters(job, dict(approval=approval, hash=digest(approval)), {})
     history = []
     visual_attempts = []
+    identities = {}
     required = set(spec["acceptance_checks"])
 
     def checkpoint(name, manifests):
@@ -165,7 +166,7 @@ def _verify(factory, job, db):
             raise Blocked("invalid review evidence")
         policy = repair_labels
         if grant:
-            agent_records.check(spec, grant, inputs, [item["overrides"] for item in history])
+            agent_records.check(spec, grant, inputs, [item["overrides"] for item in history], identities=identities)
             policy = partial(agent_records.repair, inputs=dict(inputs))
         placement = history[-1]["overrides"]["placement"] if history else "preferred"
         if json.loads((inputs["render"] / "run.json").read_bytes())["versions"]["placement"] != placement:
@@ -186,9 +187,11 @@ def _verify(factory, job, db):
     extra = {}
     if visual_attempts:
         best = agent_records.select(spec, visual_attempts)
-        if best is not None:
-            inputs, original = visual_attempts[best]
         extra = dict(best_attempt=best, visual_attempts=visual_attempts)
+        if best is None:
+            # Retain diagnostic evidence without binding the last failed attempt to a reviewer.
+            return dict(spec=spec, inputs=None, binding=None, **extra)
+        inputs, original = visual_attempts[best]
     candidate = json.loads((inputs["candidate"] / "candidate-manifest.json").read_bytes())
     qa = json.loads((inputs["evidence"] / "qa-report.json").read_bytes())
     binding = dict(job_id=job, medium=spec["medium"], spec_sha256=row["spec_hash"],
@@ -200,9 +203,17 @@ def _verify(factory, job, db):
                 ledger_sha256=_ledger(db, row), **extra)
 
 
-def verified(factory, job: str, db) -> dict:
+def verified_attempts(factory, job: str, db) -> dict:
     """Recheck persisted approval, every attempt and the exact review stop. Never advance the job."""
     try:
         return _verify(factory, job, db)
     except (OSError, KeyError, IndexError, TypeError, AttributeError, RecursionError) as error:
         raise Blocked("invalid review inputs") from error
+
+
+def verified(factory, job: str, db) -> dict:
+    """Only expose a candidate to human review and scoring when the worker selected one."""
+    current = verified_attempts(factory, job, db)
+    if current["binding"] is None:
+        raise Blocked("No visual attempt passed independent checks")
+    return current

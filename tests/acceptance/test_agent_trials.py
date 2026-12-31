@@ -1,35 +1,19 @@
 """A6. The oracle predates the trials. All approvals below are temporary test doubles."""
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
 from shapely.geometry import LineString
 
-from chart_chandler.agents.job import Team
-from chart_chandler.contracts import digest
+from chart_chandler import agent_records
+from chart_chandler.agents.answers import Replay
+from chart_chandler.agents.job import Team, rehearse
+from chart_chandler.contracts import ROOT, digest
 from chart_chandler.evaluate import agent_trials as trials
 from chart_chandler.intake import propose
 from chart_chandler.intake.bridge import drafts
 from chart_chandler.workflow import Factory
-
-
-class Script:
-    cost_usd = 0
-    name = "script-v1"
-    saw_issue = False
-
-    def answer(self, request, png, deadline):
-        model = dict(provider="test", name=self.name, revision="v1")
-        inputs = request["input"]
-        if request["role"] == "repair":
-            action = "leaders" if "finding" in inputs else "alternates"
-            return model, dict(action=action, reason="Separate the name from the stream.")
-        issue = inputs["sheet"] == 1 and not self.saw_issue
-        self.saw_issue |= issue
-        return model, dict(verdict="concern" if issue else "abstain", feature="route-start" if issue else None,
-                           dimension="legibility_and_label_placement", severity="serious" if issue else "none",
-                           observation="Willow Draw obscures a stream." if issue else "Uncertain.",
-                           remedy="Move this label.", uncertainty="Check the original PDF.", location="Near the start")
 
 
 class AgentTrials(unittest.TestCase):
@@ -41,9 +25,12 @@ class AgentTrials(unittest.TestCase):
             spec = drafts(propose(task))[0]
             entry = factory.store.create(spec)
             approval = factory.authority.approve(entry["id"], digest(spec), "TEST DOUBLE")
-            model = Script()
-            grant = factory.approve_agents(approval["id"], "TEST DOUBLE", critic=model.name, repair=model.name,
-                                           visual=True)
+            grant = factory.approve_agents(approval["id"], "TEST DOUBLE", critic="scripted-critic",
+                                           repair="scripted-repair", visual=True)
+            script = json.loads((ROOT / "examples/agents/visual.json").read_bytes())
+            script["critic"][2].update(verdict="abstain", observation="Uncertain.")
+            rehearse(factory, grant["id"], runs / "answers", script)
+            model = Replay(runs / "answers")
             job = factory.enqueue(grant["id"])
             status = factory.work(job, Team(model, model))
             self.assertIn("choice", status["outputs"], status)
@@ -53,11 +40,17 @@ class AgentTrials(unittest.TestCase):
             self.assertFalse(any(f[1] == "collision" for f in measured["faults"]))
             target = (1, "stream", ("route-start",))
             self.assertEqual(set(measured["faults"]) - set(after["faults"]), {target})
+            outputs = {k: runs / path for k, path in status["outputs"].items()}
+            attempts = [(dict(choice=outputs["choice" + suffix]),
+                         json.loads((outputs["evaluate" + suffix] / "evaluation.json").read_bytes()))
+                        for suffix in ("-0", "-1", "")]
+            self.assertEqual(result["selected_attempt"], agent_records.select(spec, attempts))
             self.assertEqual(result["selected_attempt"], 1)  # An abstention cannot promote the changed copy.
             self.assertEqual(result["counts"]["unresolved_faults"], len(measured["faults"]))
             self.assertNotEqual(result["counts"]["unresolved_faults"], len(after["faults"]))
             self.assertTrue(after["faults"])  # Residual stream conflicts preclude a clean screen.
-            self.assertEqual(result["counts"]["faults_found"], 1)
+            self.assertEqual(result["counts"]["automatic_hits"], 3)
+            self.assertEqual(result["counts"]["faults_found"], 4)
             self.assertEqual(result["counts"]["repairs"], 2)
             self.assertEqual(result["counts"]["new_faults"], 0)
             self.assertGreater(result["counts"]["missed_faults"], 0)
@@ -65,6 +58,16 @@ class AgentTrials(unittest.TestCase):
             path.write_bytes(b"replaced")
             with self.assertRaisesRegex(ValueError, "Changed print evidence"):
                 trials.inspect_job(runs, job, task, critic=True)
+
+    def test_pending_checks_and_review_sheet_counts_are_required(self):
+        for key in ("RUN-01", "VIS-01"):
+            for verdict in ("pass", "fail", None):
+                with self.subTest(key=key, verdict=verdict), self.assertRaisesRegex(ValueError, key):
+                    checks = [dict(id=k, verdict=verdict if k == key else "unverified")
+                              for k in ("RUN-01", "VIS-01") if k != key or verdict is not None]
+                    trials._label_verdict(dict(checks=[*checks, dict(id="LBL-01", verdict="pass")]))
+        with self.assertRaisesRegex(ValueError, "different sheet counts"):
+            trials._preferred(dict(findings=[]), dict(findings=[{}]))
 
     def test_one_planted_fault_and_clean_copy(self):
         control = dict(stops={"a": ("A", (0, 0)), "b": ("B", (50, 0))},

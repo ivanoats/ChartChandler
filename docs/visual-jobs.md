@@ -6,6 +6,10 @@ Use the [local setup](../README.md#quickstart) and activate `services/factory/.v
 
 In Studio, open **Plan → Start from a brief** and try the example. Inspect the quotes, answer questions, correct the form and confirm. Studio and the command line send the same requirements to the planner. The English reader recognizes a limited vocabulary for Copper Vale and Juniper Wash. A draft can contain mistakes.
 
+Studio saves each paragraph and its answer in `runs/brief-answers` under the local factory root. Keep this folder private. Studio reuses an answer only for the same request and reader revision. A change to the reader rules gets a separate record. Keep the original software revision for replaying older answers.
+
+Studio stops adding files at 256 entries. Existing answers remain available. If the folder fills up, move older files to a private archive outside the folder. If Studio cannot verify a saved answer, move just the file named in the alert to that archive. Retry **Draft requirements** with the same paragraph or return to manual entry. Studio never replaces a saved answer automatically.
+
 ```sh
 mkdir -p runs/demo
 echo 'Help families locate woodland along the trail in Juniper Wash. Use three printed pages.' > runs/demo/request.txt

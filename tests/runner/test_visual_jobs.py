@@ -5,13 +5,14 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from chart_chandler import agent_records, human_review
+from chart_chandler import agent_records, human_review, rubric_scores
+from chart_chandler.agents.design import offer
 from chart_chandler.agents.answers import Replay, Saved
 from chart_chandler.agents.job import Team, rehearse
 from chart_chandler.contracts import ROOT, digest, validate
 from chart_chandler.intake import propose
 from chart_chandler.intake.bridge import drafts
-from chart_chandler.runner import AGENT_VERSION, VISUAL_VERSION, Blocked
+from chart_chandler.runner import AGENT_VERSION, VISUAL_VERSION, Blocked, _correction
 from chart_chandler.workflow import Factory
 from tests.runner.test_agent_jobs import IDENTITY, expire, grant
 
@@ -26,9 +27,10 @@ class VisualJobs(TestCase):
         self.approval = self.factory.authority.approve(entry["id"], digest(self.spec), IDENTITY)
         self.script = json.loads((ROOT / "examples/agents/visual.json").read_bytes())
         self.answers = self.base / "answers"
+        self.design = offer(propose(requirements), self.base / "design")
         self.models = dict(critic="scripted-critic", repair="scripted-repair")
         self.grant = self.factory.approve_agents(self.approval["id"], IDENTITY, **self.models,
-                                                  visual=True, design_sha256="a"*64)
+                                                  visual=True, design=self.design)
 
     def test_permissions_are_versioned_and_script_is_never_a_live_model(self):
         self.assertEqual(self.spec["version"], "0.2")
@@ -46,6 +48,16 @@ class VisualJobs(TestCase):
         with self.assertRaisesRegex(ValueError, "scripted-critic"):
             rehearse(self.factory, other["id"], self.answers, self.script)
         self.assertFalse(self.answers.exists())
+
+        class Free:
+            cost_usd = 0
+
+            def answer(self, *args):
+                raise AssertionError("Should never be called")
+
+        stages = Team(Free(), Replay(self.answers)).stages({"grant": self.grant}, self.base)
+        with self.assertRaisesRegex(ValueError, "saved answers"):
+            stages["critique"](self.spec, {}, self.base, history=[])
 
     def test_replay_survives_interruption_in_each_role_and_binds_the_review(self):
         result = rehearse(self.factory, self.grant["id"], self.answers, self.script)
@@ -78,7 +90,7 @@ class VisualJobs(TestCase):
         first, second, last = summary["attempts"]
         self.assertEqual([r["trigger"] for r in (first, second, last)], ["independent", "visual", None])
         self.assertEqual([t["role"] for t in first["turns"]], ["repair"])
-        self.assertEqual(last["design_sha256"], "a"*64)
+        self.assertEqual(last["design_sha256"], digest(self.design))
         self.assertEqual(last["outcome"], "needs_human_review")
         self.assertEqual(last["turns"][0]["model"]["revision"], digest(self.script))
         self.assertEqual(last["turns"][0]["model"]["provider"], "synthetic-rehearsal")
@@ -94,6 +106,9 @@ class VisualJobs(TestCase):
         # A self-consistent answer digest alone cannot authorize fabricated questions or off-sheet moves.
         inputs = {k: self.factory.jobs.runs / status["outputs"][k+"-1"]
                   for k in ("render", "evaluate", "critique", "choice")}
+        pins = {"repair": first["turns"][0]["model"] | dict(revision="other")}
+        with self.assertRaisesRegex(ValueError, "model changed"):
+            agent_records.check(self.spec, self.grant, inputs, [dict(placement="alternates")], identities=pins)
         for wrong in ("feature", "question", "action", "model"):
             seen, action = [agent_records.read(inputs[stage], "advice") for stage in ("critique", "choice")]
             if wrong == "feature":
@@ -151,3 +166,41 @@ class VisualJobs(TestCase):
         first = next(agent_records.inspections(self.spec, report()))
         self.assertEqual(set(first[2]), {"purpose", "audience", "sheet", "stops", "needs"})
         self.assertNotIn("stop-7", first[3]["properties"]["feature"]["enum"])
+
+    def test_no_passing_attempt_is_diagnostic_only(self):
+        script = dict(critic=[], repair=[dict(action="stop", reason="Leave the label collision unresolved.")])
+        rehearse(self.factory, self.grant["id"], self.answers, script)
+        job = self.factory.enqueue(self.grant["id"])
+        model = Replay(self.answers)
+        self.factory.work(job, Team(model, model))
+        summary = agent_records.summary(self.factory, job)
+        self.assertIsNone(summary["best_attempt"])
+        self.assertIsNone(summary["binding"])
+        attempt, = summary["attempts"]
+        self.assertEqual(attempt["outcome"], "stopped")
+        self.assertFalse(attempt["selected"])
+        self.assertTrue((self.factory.jobs.runs / attempt["map"]).is_file())
+        packet = self.base / "packet"
+        for query, args in ((human_review.status, ()), (human_review.prepare, (packet,)),
+                            (rubric_scores.template, ("reviewer", 1))):
+            with self.subTest(query=query.__name__), self.assertRaisesRegex(Blocked, "No visual attempt"):
+                query(self.factory, job, *args)
+        self.assertFalse(packet.exists())
+
+    def test_visual_correction_rejects_an_extra_advisory_row(self):
+        required = set(self.spec["acceptance_checks"])
+        checks = [dict(id=key, observation="measured", expected="present", evidence="sheet", tolerance="none",
+                       severity="blocking", verdict="unverified" if key in {"VIS-01", "RUN-01"} else "pass")
+                  for key in sorted(required)]
+        extra = dict(checks[0], id="EXTRA", severity="advisory", verdict="pass")
+
+        def correction(rows):
+            report = dict(version="0.1", accepted=False, checks=rows)
+            return _correction(self.spec, report, required, lambda *_: dict(placement="leaders"),
+                               1, {}, (), visual=True)
+
+        for verdict in ("pass", "fail"):
+            next(c for c in checks if c["id"] == "LBL-01")["verdict"] = verdict
+            with self.subTest(verdict=verdict):
+                self.assertIsNotNone(correction(checks))
+                self.assertIsNone(correction([*checks, extra]))

@@ -115,6 +115,8 @@ def _stage(base, done, name, pin):
 
 def _preferred(previous, current):
     """Independent agents-2 selection control. Ties, abstention and regressions keep the earlier copy."""
+    old, new = len(previous["findings"]), len(current["findings"])
+    require(old == new, f"Cannot compare reviews of different sheet counts ({old} and {new})")
     rank = {"none": 0, "minor": 1, "serious": 2}
     gains = 0
     for index, (a, b) in enumerate(zip(previous["findings"], current["findings"], strict=True)):
@@ -130,6 +132,16 @@ def _preferred(previous, current):
                 return False
             gains += 1
     return gains > 0
+
+
+def _label_verdict(qa):
+    verdicts = {c["id"]: c["verdict"] for c in qa["checks"]}
+    require(len(verdicts) == len(qa["checks"]), "Duplicate trial check")
+    for key in ("RUN-01", "VIS-01"):
+        require(verdicts.pop(key, None) == "unverified", f"{key} must remain unverified for trials")
+    placement = verdicts.pop("LBL-01")
+    require(all(v == "pass" for v in verdicts.values()), "Unmeasurable trial")
+    return placement
 
 
 def inspect_job(runs, job, expected, *, critic):
@@ -165,20 +177,20 @@ def inspect_job(runs, job, expected, *, critic):
         art = stage("render" + suffix)
         qa = atlas.inspect_atlas(spec, art, source)
         require(qa == atlas.read(stage("evaluate" + suffix), "evaluation.json"), "Stale QA evidence")
-        verdicts = {c["id"]: c["verdict"] for c in qa["checks"] if c["id"] not in {"RUN-01", "VIS-01"}}
-        require(all(v == "pass" for k, v in verdicts.items() if k != "LBL-01"), "Unmeasurable trial")
+        placement = _label_verdict(qa)
         controls = atlas.controls(spec, art, source)
         sheets = atlas.layout(spec, art, len(controls))
+        require(len(sheets) == len(controls), f"Expected {len(controls)} print sheets, found {len(sheets)}")
         defects = set().union(*(faults(s, c) for s, c in zip(sheets, controls, strict=True)))
         collisions = {f for f in defects if f[1] == "collision"}
-        require(verdicts["LBL-01"] == ("fail" if collisions else "pass"), "Unexpected placement defect")
+        require(placement == ("fail" if collisions else "pass"), "Unexpected placement defect")
         counts["automatic_hits"] += len(collisions)
+        counts["faults_found"] += len(collisions)
         counts["automatic_misses"] += len(defects - collisions)
         run = atlas.read(art, "run.json")
         if not collisions and not critic:
             selected = index
         if not critic:
-            counts["faults_found"] += len(collisions)
             counts["missed_faults"] += len(defects - collisions)
         else:
             record = atlas.read(stage("choice" + suffix), "agent-run.json")
@@ -193,10 +205,12 @@ def inspect_job(runs, job, expected, *, critic):
                 if role == "critic":
                     require(turn["image_sha256"] == run["sha256"][f"page-{turn['sheet']:02}.png"], "Wrong image")
             if not collisions:
+                findings = record["findings"]
+                require(len(findings) == len(sheets),
+                        f"Attempt {index} expected {len(sheets)} sheet reviews, found {len(findings)}")
+                require([item["sheet"] for item in findings] == [s["page"] for s in sheets], "Wrong review sheet")
                 if best is None or _preferred(best, record):
                     selected, best = index, record
-                findings = record["findings"]
-                require([item["sheet"] for item in findings] == [s["page"] for s in sheets], "Missing sheet review")
                 counts.update(review_counts(defects, findings))
                 counts["sheets_reviewed"] += len(findings)
             else:
@@ -269,7 +283,10 @@ def score(data, runs):
     return dict(protocol_sha256=pin, observations=results, by_condition=by_condition,
                 complete_matrix=len(seen) == len(template()["rows"]),
                 blind_preference=None, withheld_cases=None, live_benefit=None, decision="insufficient evidence",
-                scope="Public synthetic screen. Condition labels and times are operator supplied. No human approval.")
+                scope="Public synthetic screen. Condition labels and times are operator supplied. No human approval.",
+                limitations=["Rules and team-without-review are indistinguishable in saved worker records. "
+                             "Their assignments are unverified.",
+                             "Duplicate jobs are checked only within this trial file."])
 
 
 def _unique(pairs):

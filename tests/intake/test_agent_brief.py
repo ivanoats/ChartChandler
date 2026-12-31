@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -7,7 +8,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from chart_chandler.agents.answers import MissingAnswer
-from chart_chandler.agents.brief import Extractive, draft
+from chart_chandler.agents.brief import BriefProblem, Extractive, draft, studio_draft
 from chart_chandler.api import create_app
 from chart_chandler.contracts import ROOT, canonical, digest
 from chart_chandler.intake import propose
@@ -89,6 +90,51 @@ class BriefAgent(TestCase):
         path.write_bytes(canonical(record))
         with self.assertRaisesRegex(ValueError, "evidence"):
             draft(COPPER, saved)
+
+    def test_reader_revision_scopes_request_without_replacing_prior_answer(self):
+        first = draft(COPPER, self.folder)
+        self.assertEqual(first["turn"]["model"]["revision"], "brief-2")
+        path = self.folder / (first["turn"]["request_sha256"] + ".json")
+        original = path.read_bytes()
+        self.assertEqual(json.loads(original)["request"]["scope_sha256"], digest(first["turn"]["model"]))
+        with patch.object(Extractive, "revision", "future-reader"):
+            with self.assertRaises(MissingAnswer):
+                draft(COPPER, self.folder / "replay", replay=self.folder)
+            second = draft(COPPER, self.folder)
+            self.assertNotEqual(second["turn"]["request_sha256"], first["turn"]["request_sha256"])
+        self.assertEqual(path.read_bytes(), original)
+        self.assertEqual(draft(COPPER, self.folder), first)
+
+    @patch("chart_chandler.agents.brief.STUDIO_LIMIT", 1)
+    def test_capacity_blocks_new_writes_but_not_reuse(self):
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = {text: pool.submit(studio_draft, text, self.folder) for text in (COPPER, JUNIPER)}
+        self.assertEqual(len(list(self.folder.iterdir())), 1)
+        self.assertEqual(sum(isinstance(result.exception(), BriefProblem) for result in results.values()), 1)
+        for text, result in results.items():
+            if result.exception():
+                with self.assertRaisesRegex(BriefProblem, "private archive"):
+                    studio_draft(text, self.folder)
+            else:
+                self.assertEqual(studio_draft(text, self.folder), result.result())
+
+    def test_damaged_record_explains_manual_recovery(self):
+        client = self.enterContext(TestClient(
+            create_app(ROOT / "spec/mapspec.schema.json", self.folder / "drafts.db"),
+            base_url="http://127.0.0.1"))
+        path = "/v1/briefs"
+        result = client.post(path, json={"brief": COPPER}).json()
+        saved = self.folder / "brief-answers" / (result["turn"]["request_sha256"] + ".json")
+        saved.write_bytes(b"broken")
+        response = client.post(path, json={"brief": COPPER})
+        self.assertEqual(response.status_code, 422)
+        message = response.json()["detail"]
+        self.assertIn(saved.name, message)
+        self.assertIn("private archive", message)
+        self.assertNotIn(str(self.folder), message)
+        self.assertEqual(saved.read_bytes(), b"broken")
+        saved.rename(self.folder / "archived.json")
+        self.assertEqual(client.post(path, json={"brief": COPPER}).json(), result)
 
     def test_local_api_bounded_and_separate_from_registration(self):
         client = self.enterContext(TestClient(

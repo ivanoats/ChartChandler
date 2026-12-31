@@ -23,6 +23,15 @@ def budget(spec):
     return min(2, limits["max_repairs_per_stage"], limits["max_repairs_total"])
 
 
+def terms(approval, spec, critic, repair, max_cost_usd, pin):
+    """Shared digest domain for proposed terms and the stored visual grant."""
+    return dict(version="agent-budget-1", approval_id=approval["id"], spec_sha256=approval["spec_sha256"],
+                design_sha256=pin, models=dict(critic=critic, repair=repair),
+                currency="USD", unit="per map job", max_cost_usd=max_cost_usd,
+                moves=list(MOVES), attempts=budget(spec),
+                mode="replay" if max_cost_usd == 0 else "planning_only", live_calls=False)
+
+
 def available(history):
     """Each placement can be tried once."""
     used = [item["placement"] for item in history]
@@ -168,9 +177,15 @@ def manifest(spec, grant, inputs, history, critique, choice):
         outcome=outcome, decision=decision, max_cost_usd=grant["max_cost_usd"], cost_usd=0))
 
 
-def check(spec, grant, inputs, history):
+def check(spec, grant, inputs, history, *, identities):
     expected = manifest(spec, grant, inputs, history, read(inputs["critique"], "advice"),
                         read(inputs["choice"], "advice"))
+    if grant["version"] == "agents-2":
+        # Rebuild these pins from the archived attempts on each resume and each review.
+        for turn in expected["turns"]:
+            model = turn["model"]
+            if identities.setdefault(turn["role"], model) != model:
+                raise ValueError("Visual worker model changed between saved answers")
     if read(inputs["choice"], "agent-run") != expected:
         raise ValueError("Agent record differs from its saved advice")
     return True
@@ -230,11 +245,11 @@ def select(spec, attempts):
 
 def summary(factory, job):
     """Separate from the blinded first-impression packet. Read verified attempts only."""
-    from .runner.review_inputs import verified
+    from .runner.review_inputs import verified_attempts
     from .workflow import gate
 
     with factory.jobs.snapshot() as db:
-        current = verified(factory, job, db)
+        current = verified_attempts(factory, job, db)
         if not current.get("visual_attempts"):
             raise ValueError("Expected a visual agent job")
         rows = []
@@ -247,7 +262,6 @@ def summary(factory, job):
                 new_design = item["verdict"] == "concern" and not _label_issue(item)
                 findings.append(dict(**item, image=str(link), suggest_new_draft=new_design))
             rows.append(dict(record, checks=gate(current["spec"], report), findings=findings,
-                             map=str(render / "atlas.pdf"), selected=inputs == current["inputs"]
-                             and current["best_attempt"] is not None))
+                             map=str(render / "atlas.pdf"), selected=inputs == current["inputs"]))
         return dict(job_id=job, state="BLOCKED", cost_usd=0, best_attempt=current["best_attempt"],
-                    attempts=rows, binding=current["binding"] if current["best_attempt"] is not None else None)
+                    attempts=rows, binding=current["binding"])

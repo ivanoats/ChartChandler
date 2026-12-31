@@ -31,6 +31,7 @@ export default function BriefReader({draft, change}:{draft:Brief|null; change:(n
   async function read() {
     const request = new AbortController();
     active.current = request;
+    setError("");
     setPending(true);
     try {
       const response = await fetch("/plan/brief", {

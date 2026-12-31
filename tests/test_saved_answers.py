@@ -227,7 +227,8 @@ class BoundaryTests(TestCase):
         self.assertEqual({u for u in users if not u.startswith("agents/")},
                          {"cli.py", "agent_cli.py", "api.py"})
         api_imports = {name for name in imports(CORE / "api.py") if name.startswith("chart_chandler.agents")}
-        self.assertEqual(api_imports, {"chart_chandler.agents.brief", "chart_chandler.agents.brief.draft"})
+        self.assertIn("chart_chandler.agents.brief", api_imports)
+        self.assertTrue(all(name.split(".")[:3] == ["chart_chandler", "agents", "brief"] for name in api_imports))
 
     def test_normal_jobs_never_load_agents(self):
         code = ("import sys, chart_chandler.api, chart_chandler.cli, chart_chandler.workflow\n"

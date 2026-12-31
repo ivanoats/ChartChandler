@@ -183,7 +183,7 @@ class Factory:
         self.store = DraftStore(runs / "drafts.sqlite3")
         self.authority = Approvals(self.store)
 
-    def approve_agents(self, approval_id, identity, *, critic, repair, visual=False, design_sha256=None):
+    def approve_agents(self, approval_id, identity, *, critic, repair, visual=False, design=None, budget_sha256=None):
         """Record a person's permission for two named agents, on top of an approved draft."""
         record = self.authority.load(approval_id)
         draft = self.store.get(record.get("draft_id", ""))
@@ -192,7 +192,7 @@ class Factory:
         if not agent_records.eligible(draft["spec"]):
             raise ValueError("Agents only work on synthetic planned print maps without the stream experiments")
         return self.authority.approve_agents(record, identity, critic=critic, repair=repair,
-                                             visual=visual, design_sha256=design_sha256)
+                                             visual=visual, design=design, budget_sha256=budget_sha256)
 
     def enqueue(self, approval_id, *, pending=False):
         record = self.authority.load(approval_id)
@@ -261,8 +261,11 @@ class Factory:
         if policy.agents:
             callbacks, inspect = benchmark.adapters(job_id, decision, stages(decision))
 
+            identities = {}
+
             def verify_attempt(spec, inputs, *, history):
-                return inspect(spec, inputs) and agent_records.check(spec, decision["grant"], inputs, history)
+                return inspect(spec, inputs) and agent_records.check(
+                    spec, decision["grant"], inputs, history, identities=identities)
             return self.jobs.run(job_id, callbacks | team.stages(decision, self.jobs.runs / job_id), verify=verify_agents,
                                  version=version_id, repair=agent_records.repair, verify_evidence=verify_attempt)
         if policy.recording:

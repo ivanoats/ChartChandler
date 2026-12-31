@@ -7,7 +7,7 @@ from ..agent_records import available, can_choose, eligible, inspections, manife
 from ..contracts import digest, save
 from ..runner import checkpoint, time_left
 from ..workflow import gate, stages
-from .answers import Saved
+from .answers import Replay, Saved
 from .models import ask, remaining
 from .proof import choose_move, inspect_sheets
 
@@ -42,6 +42,10 @@ class Team:
         """The worker fills in decision["grant"] each time it checks the approval."""
         critic, producer = (Saved(model, folder / "answers") for model in (self.critic, self.repair))
 
+        def require_replay():
+            if type(self.critic) is not Replay or type(self.repair) is not Replay:
+                raise ValueError("Visual jobs require saved answers for both roles")
+
         def scope(inputs, history):
             # The same scope as a detached proof, so its saved answers fit this job.
             sheets = {name: sha for name, sha in read(inputs["render"], "run")["sha256"].items()
@@ -51,6 +55,7 @@ class Team:
         def critique(spec, inputs, output, *, history):
             log = []
             if decision["grant"]["version"] == "agents-2":
+                require_replay()
                 log = _visual_stage(critic, decision["grant"], spec, inputs, history, monotonic() + time_left())
             elif gate(spec, read(inputs["evaluate"], "evaluation")) != "blocked":
                 inspect_sheets(critic, spec, inputs["render"], log, monotonic() + time_left(),
@@ -62,6 +67,7 @@ class Team:
             report = read(inputs["evaluate"], "evaluation")
             seen = read(inputs["critique"], "advice")
             if decision["grant"]["version"] == "agents-2":
+                require_replay()
                 log = _visual_stage(producer, decision["grant"], spec, inputs, history,
                                     monotonic() + time_left(), critique=seen)
             elif can_choose(spec, report, history):

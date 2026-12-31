@@ -78,6 +78,10 @@
         "null"
       ],
       "pattern": "^[0-9a-f]{64}$"
+    },
+    "budget_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
     }
   },
   "required": [
@@ -88,7 +92,8 @@
     "max_cost_usd",
     "reviewer",
     "approved_at",
-    "design_sha256"
+    "design_sha256",
+    "budget_sha256"
   ],
   "additionalProperties": false
 }

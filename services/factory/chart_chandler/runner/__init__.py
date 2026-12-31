@@ -178,9 +178,10 @@ def _correction(spec, report, required, repair, number, manifests, records, *, v
     checks = _blocking_checks(report, required)
     if not checks or report["accepted"]:
         return None
+    if visual and (set(checks) != required or len(checks) != len(report["checks"])):
+        return None
     if "fail" not in checks.values() and not (
-        visual and set(checks) == required and len(checks) == len(report["checks"])
-        and all(v == ("unverified" if k in {"RUN-01", "VIS-01"} else "pass") for k, v in checks.items())
+        visual and all(v == ("unverified" if k in {"RUN-01", "VIS-01"} else "pass") for k, v in checks.items())
     ):
         return None
     overrides = repair(spec, report, number)

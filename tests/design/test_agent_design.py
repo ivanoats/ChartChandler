@@ -68,6 +68,10 @@ class DesignTests(TestCase):
         self.assertEqual(p["suggested_usd"], [3, 5, 8, 13, 21, 34, 55, 89, 144])
         self.assertEqual(p["proposal"]["max_cost_usd"], 3)
         self.assertEqual(p["proposal"]["unit"], "per map job")
+        for invalid in (None, {}, [], {"proposal": None}, {"proposal": {"approval_id": self.approval}},
+                        {"proposal": {"models": MODELS}}, {"proposal": {"models": [], "approval_id": self.approval}}):
+            with self.assertRaises(ValueError):
+                budget.confirm(self.factory, invalid, p["sha256"], USER)
         for cap in (-1, True, 0.5):
             with self.assertRaises(ValueError):
                 budget.propose(self.factory, self.approval, **MODELS, max_cost_usd=cap)
@@ -83,6 +87,20 @@ class DesignTests(TestCase):
         self.assertNotIn("grant", result)
         with self.assertRaises(ValueError):
             self.factory.enqueue(result["sha256"])
+
+    def test_grant_requires_the_stored_offer_and_confirmed_terms(self):
+        proposal = budget.propose(self.factory, self.approval, **MODELS, max_cost_usd=0, design=self.offer)
+        grant = budget.confirm(self.factory, proposal, proposal["sha256"], USER, design=self.offer)["grant"]
+        self.assertEqual(grant["budget_sha256"], proposal["sha256"])
+        verify = self.factory.authority.verify_agents
+        self.assertTrue(verify(self.spec, grant))
+        for key in ("design_sha256", "budget_sha256"):
+            self.assertFalse(verify(self.spec, grant | {key: "b"*64}))
+        with self.factory.store.connect() as db:
+            db.execute("UPDATE visual_designs SET offer=? WHERE grant_id=?", (b"{}", grant["id"]))
+        self.assertFalse(verify(self.spec, grant))
+        with self.assertRaises(ValueError):
+            self.factory.enqueue(grant["id"])
 
     def test_cli_paragraph_to_design_and_real_marks(self):
         jobs = []
