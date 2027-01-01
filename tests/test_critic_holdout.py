@@ -35,6 +35,18 @@ class HoldoutPackets(TestCase):
         self.assertEqual(pairs[0], pairs[1])
         self.assertEqual(len({s[0] for s in screen.schedule(screen.PRACTICE, True)}), 3)
 
+    def test_reproducible_counterbalancing_with_fresh_assignments(self):
+        splits = set()
+        for nonce in range(20):
+            secret = digest(["test", nonce])
+            slots = list(screen.schedule(secret, False))
+            self.assertEqual(slots, list(screen.schedule(secret, False)))
+            self.assertEqual(len({seed for seed, _, _ in slots}), 12)
+            counts = Counter((kind, side) for _, kind, side in slots)
+            self.assertEqual(counts, {(kind, side): 2 for kind in screen.KINDS for side in ("A", "B")})
+            splits.add(tuple(side for _, _, side in slots))
+        self.assertGreater(len(splits), 1)
+
     def test_packet_contains_only_the_map_and_grounded_task(self):
         for folder in self.root.glob("[AB]/*"):
             self.assertEqual({p.name for p in folder.iterdir()}, {"map.png", "question.json"})

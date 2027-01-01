@@ -7,7 +7,6 @@ from io import BytesIO
 import json
 from pathlib import Path
 from platform import python_version
-from random import Random
 from secrets import token_hex
 from shutil import copyfile
 from tempfile import TemporaryDirectory
@@ -32,11 +31,12 @@ TASK = ("Follow the walking route between named stops and trace nearby streams, 
 def schedule(secret, practice):
     """Balance each fault class between two sessions without putting twins together."""
     for kind in KINDS:
-        sides = ["A", "B"] * 2
-        Random(digest([secret, kind])).shuffle(sides)
-        for index, altered_side in enumerate(sides[:1] if practice else sides):
+        # Rank independently of both map content and packet display order.
+        # The two lowest ranks get their altered copy in A, the other two in B.
+        order = sorted(range(4), key=lambda i: digest([secret, "assignment", kind, i]))
+        for index in range(1 if practice else 4):
             seed = digest([secret, kind, index])
-            yield seed, kind, altered_side
+            yield seed, kind, "A" if index in order[:2] else "B"
 
 
 def question(pdf, names):
