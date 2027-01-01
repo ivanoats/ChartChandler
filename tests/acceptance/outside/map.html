@@ -29,7 +29,7 @@ const credit = "Larch Harbor survey, synthetic";
 setWorkerUrl?.("/lib/maplibre-gl-worker.mjs");
 const map = new GLMap({
   container: "map", center: [10, 10], zoom: 12, minZoom: 8, maxZoom: 18,
-  attributionControl: has("attribution") ? false : {compact: false},
+  attributionControl: has("attribution") || (has("phone-credit") && screen.width < 700) ? false : {compact: false},
   keyboard: !has("keyboard"), interactive: !has("keyboard"),
   style: {
     version: 8,
@@ -59,6 +59,8 @@ const map = new GLMap({
   },
 });
 if (!has("keyboard")) map.addControl(new NavigationControl());
+else document.querySelector("#map").insertAdjacentHTML("beforeend",
+  '<button aria-label="Zoom in" style="position:absolute;top:0;left:0;z-index:2">+</button>'); // does nothing
 if (has("page-contrast")) document.querySelector("#note").style.color = "#b9bec3";
 if (has("scaled")) Object.assign(document.querySelector("#note").style, {scale: ".625", transform: "scale(.8)"}); // 16 px drawn at 8
 if (has("names")) {

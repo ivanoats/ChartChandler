@@ -68,11 +68,11 @@ function readPage() {
     if (!/[\p{L}\p{N}]/u.test(text) || !visible(element)) continue;
     const range = document.createRange();
     range.selectNodeContents(node);
-    const rect = range.getClientRects()[0];
-    if (!rect || !shown(rect)) continue;
-    const hit = document.elementFromPoint((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
-    if (!hit || !element.contains(hit)) continue; // covered, clipped or for screen readers only
-    if (texts.length === 1500) { truncated = true; break; }
+    // One box for each line of wrapped text, leaving out any covered, clipped or meant for screen readers only.
+    const boxes = [...range.getClientRects()].filter(rect => shown(rect) && element.contains(
+      document.elementFromPoint((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2)));
+    if (!boxes.length) continue;
+    if (texts.length + boxes.length > 1500) { truncated = true; break; }
     const style = getComputedStyle(element), svg = element instanceof SVGElement;
     // A transform changes the painted size but not the font size the browser reports.
     let opacity = 1, matrix = new DOMMatrix();
@@ -85,15 +85,16 @@ function readPage() {
     }
     const drawn = svg ? element.getScreenCTM?.() ?? matrix : matrix;
     const unit = Math.hypot(drawn.c, drawn.d) * (svg ? 1 : element.currentCSSZoom ?? 1);
-    texts.push({
-      text: text.slice(0, 80), at: describe(element), box: place(rect), opacity,
+    const entry = {
+      text: text.slice(0, 80), at: describe(element), opacity,
       size: parseFloat(style.fontSize) * unit * scale, weight: Number(style.fontWeight),
       color: svg ? style.fill : style.webkitTextFillColor || style.color,
       shadow: style.textShadow !== "none",
       // SVG labels draw their halo as a stroke, half of it outside the letter.
       halo: svg && style.stroke !== "none" ? style.stroke : null, haloWidth: svg ? parseFloat(style.strokeWidth) * unit * scale / 2 : 0,
       disabled: !!element.closest(":disabled,[aria-disabled=true]"),
-    });
+    };
+    texts.push(...boxes.map(rect => ({...entry, box: place(rect)})));
   }
   // What a person typed or chose is the control's value, not its name.
   const own = e => e.matches("input[type=button],input[type=submit],input[type=reset]")
@@ -217,6 +218,15 @@ async function visitKeyboard(page) {
   const result = {stops: [], map: false, zoom: false, changed: false};
   await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
   let focused = null;
+  const look = async () => await page.evaluate(() => window.__outsideMap
+    ? JSON.stringify([window.__outsideMap.getZoom(), window.__outsideMap.getCenter()]) : null)
+    ?? (await page.screenshot()).toString("base64");
+  const moves = async key => {
+    const before = await look();
+    await page.keyboard.press(key);
+    await page.waitForTimeout(700);
+    return await look() !== before;
+  };
   for (let i = 0; i < 80; i++) {
     await page.keyboard.press("Tab");
     const stop = await page.evaluate(() => {
@@ -232,18 +242,13 @@ async function visitKeyboard(page) {
     if (!stop) break;
     result.stops.push(stop.label);
     result.map ||= stop.map;
-    result.zoom ||= stop.zoom;
+    if (stop.zoom && !result.zoom) result.zoom = await moves("Enter");
     if (stop.surface && !focused) focused = await page.evaluateHandle(() => document.activeElement);
   }
   if (focused) {
     await focused.evaluate(e => e.focus());
-    const view = () => page.evaluate(() => window.__outsideMap
-      ? JSON.stringify([window.__outsideMap.getZoom(), window.__outsideMap.getCenter()]) : null);
-    const before = await view() ?? (await page.screenshot()).toString("base64");
     for (const key of ["+", "ArrowRight", "-"]) {
-      await page.keyboard.press(key);
-      await page.waitForTimeout(700);
-      if ((await view() ?? (await page.screenshot()).toString("base64")) !== before) { result.changed = true; break; }
+      if (await moves(key)) { result.changed = true; break; }
     }
   }
   return result;

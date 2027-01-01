@@ -27,7 +27,7 @@ WEB_FAULTS = {
     "page-contrast": ("text-contrast", "serious"), "attribution": ("attribution", "serious"),
     "keyboard": ("keyboard", "serious"), "errors": ("errors", "serious"), "color-vision": ("color-vision", "moderate"),
     "scaled": ("text-size", "serious"), "names": ("names", "moderate"),
-    "district": ("text-contrast", "serious"),
+    "district": ("text-contrast", "serious"), "phone-credit": ("attribution", "serious"),
 }
 SIZE = "8x10in"
 

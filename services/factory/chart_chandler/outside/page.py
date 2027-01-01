@@ -71,6 +71,15 @@ def _label_ground(row, shot, ground):
     return under[changed]
 
 
+def _behind(row, pixels):
+    """What the letters touch: their halo, as far as it is opaque, over the ground."""
+    halo = parse_color(row["halo"])
+    if not halo or row["haloWidth"] < LIMITS["halo_px"]:
+        return pixels
+    alpha = halo[1] * row["opacity"]
+    return over(halo[0], alpha, pixels) if pixels.size or alpha < 1 else np.asarray([halo[0]], float)
+
+
 class _Merge:
     """One finding for a fault that shows in several views, placed on the worst of them."""
 
@@ -113,9 +122,7 @@ def _review_text(report, folder, views):
                 unread["text with a shadow or an unusual color format"] += 1
                 continue
             ink, alpha = color[0], color[1] * row["opacity"]
-            halo = parse_color(row["halo"])
-            if halo and row["haloWidth"] >= LIMITS["halo_px"] and halo[1] >= .7:
-                pixels = np.asarray([halo[0]], float)
+            pixels = _behind(row, pixels)
             if not pixels.size or alpha <= 0:
                 unread["map labels whose letters could not be isolated"] += 1
                 continue
@@ -152,12 +159,17 @@ def _boxes(rows):
 def _review_credit(report, data, views):
     start = views[0]
     declared = list(dict.fromkeys((data["map"] or {}).get("credits", ())))
-    words = [" ".join(v["credit"].split()).lower() + " " + " ".join(v["body"].split()).lower() for v in views[:1]][0]
-    lost = [credit for credit in declared if " ".join(credit.split()).lower() not in words]
+    lost = []
+    for view in views:
+        words = " ".join(f"{view['credit']} {view['body']}".split()).lower()
+        lost += [(view, credit) for credit in declared if " ".join(credit.split()).lower() not in words]
     if lost:
-        report.finding("attribution", "serious", "typography_composition_marginalia", start["where"],
-                       "A data credit the map's own sources ask for is not shown", _sample(lost),
+        report.finding("attribution", "serious", "typography_composition_marginalia", lost[0][0]["where"],
+                       "A data credit the map's own sources ask for is not shown",
+                       _sample([credit for _, credit in lost]) + "." + _in(list(dict.fromkeys(v["label"] for v, _ in lost))),
                        "Turn the attribution control back on, or print the credit near the map.", [])
+    elif declared:
+        return
     elif not start["credit"]:
         report.finding("attribution", "moderate", "typography_composition_marginalia", start["where"],
                        "No visible credit for the map or its data", "Searched the page text and the usual map controls.",

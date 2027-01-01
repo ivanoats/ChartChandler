@@ -34,7 +34,7 @@ The command prints where it saved `report.html`. Each review gets a new folder u
 | Any web page | Text size and contrast, credit for the data, keyboard access, unnamed controls and console errors |
 | MapLibre or Mapbox GL | All of that for the map's own labels, its line, point and area colors, and the credits its sources ask for |
 
-A web review opens the page in a clean browser at desktop and phone sizes. It looks at three zoom levels where it can, and at dark mode when the page responds to that browser setting. It loads what the page itself loads. It follows no links, and holds back any request that would send data from the page.
+A web review opens the page in a clean browser at desktop and phone sizes. It looks at three zoom levels where it can, and at dark mode when the page responds to that browser setting. It loads what the page itself loads. It follows no links, and holds back form posts and similar requests. An ordinary page load can still carry data in its address, as analytics often do.
 
 Findings are serious, moderate or minor. Each says where it is, what was measured and what would fix it, and links to a picture with the place marked. The limits are starting points for general readers and are saved in `review.json`. A large sign or a handheld map in poor light needs stricter ones.
 

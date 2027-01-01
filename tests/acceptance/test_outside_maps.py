@@ -11,10 +11,12 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+import numpy as np
+
 from chart_chandler import cli
 from chart_chandler.contracts import ROOT, WORKSPACE
 from chart_chandler.outside.color import contrast
-from chart_chandler.outside.page import parse_color
+from chart_chandler.outside.page import _behind, _worst, parse_color
 from chart_chandler.outside.report import output_folder, paper_size, review
 
 from acceptance.outside import PRINT_FAULTS, SIZE, WEB_FAULTS, picture, printed, website
@@ -125,6 +127,8 @@ class Boundary(unittest.TestCase):
             self.assertAlmostEqual(first, second)
         self.assertEqual(parse_color("rgba(1, 2, 3, 0.5)"), ([1, 2, 3], .5))
         self.assertEqual(parse_color("#fff"), ([255, 255, 255], 1))
+        halo = dict(halo="rgba(255, 255, 255, 0.7)", haloWidth=2, opacity=1)
+        self.assertAlmostEqual(_worst([102] * 3, 1, _behind(halo, np.zeros((4, 3)))), 2.72, places=1)
         self.assertIsNone(parse_color("color(display-p3 1 0 0)"))
 
 
@@ -132,7 +136,7 @@ class Boundary(unittest.TestCase):
                      "Set CHART_BROWSER_TESTS=1 with Chromium installed")
 class WebReview(Folder):
     def test_planted_faults_clean_copy_and_plain_page(self):
-        groups = (("text-size", "page-contrast", "attribution", "color-vision", "district", "send"), ("text-contrast", "keyboard", "errors", "scaled", "names"))
+        groups = (("text-size", "page-contrast", "attribution", "color-vision", "district", "send"), ("text-contrast", "keyboard", "errors", "scaled", "names", "phone-credit"))
         with website() as (address, requests), ThreadPoolExecutor(2) as pool:
             def run(query):
                 return review(address + query, self.folder / (query.replace("?", "-").replace(",", "-") or "clean"),
@@ -148,6 +152,10 @@ class WebReview(Folder):
         self.assertIn("Smallest is 8.0 px", reasons(second)["Page text is below 12 px on a desktop screen"])
         self.assertIn("select, input", reasons(second).values())
         self.assertIn("Map text is below 11 px on a phone screen", reasons(second))  # a 14 px label shrinks with the page
+        credit = reasons(second)["A data credit the map's own sources ask for is not shown"]
+        self.assertIn("phone", credit)
+        self.assertNotIn("desktop", credit)
+        self.assertIn("It takes focus", reasons(second)["The map cannot be moved or zoomed from the keyboard"])
         self.assertIn("Text in layer district-name is hard to read against its background", reasons(first))
         for record in (first, second, clean, plain):
             self.assertIn("coordinates are right", record["unchecked"][0])

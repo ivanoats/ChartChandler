@@ -111,7 +111,8 @@ def _objects(page, size, unit):
             elif obj.type == raw_pdf.FPDF_PAGEOBJ_TEXT:
                 if raw_pdf.FPDFTextObj_GetTextRenderMode(obj) not in (3, 7):
                     font = obj.get_font()
-                    fonts[font.get_base_name()] = bool(font.is_embedded)
+                    name = font.get_base_name()  # several fonts can share one name
+                    fonts[name] = fonts.get(name, True) and bool(font.is_embedded)
             elif obj.type == raw_pdf.FPDF_PAGEOBJ_PATH:
                 fill, stroke, width = c_int(), c_int(), c_float()
                 raw_pdf.FPDFPath_GetDrawMode(obj, byref(fill), byref(stroke))
