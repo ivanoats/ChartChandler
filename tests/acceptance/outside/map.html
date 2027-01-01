@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- Synthetic harbor map for the outside map review. ?fault=a,b plants those faults. -->
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Larch Harbor walks</title>
+<link rel="stylesheet" href="/lib/maplibre-gl.css">
+<style>
+:root{color-scheme:light dark;--ink:#1d2733;--paper:#fff}
+@media (prefers-color-scheme:dark){:root{--ink:#eef2f5;--paper:#14202b}}
+body{margin:0;font:16px/1.4 sans-serif;color:var(--ink);background:var(--paper)}
+header{padding:.75rem 1rem}h1{font-size:1.25rem;margin:0}p{margin:.25rem 0}
+#map{height:70vh}.maplibregl-ctrl-attrib{color:#1d2733}
+</style>
+</head>
+<body>
+<header><h1>Larch Harbor walks</h1><p id="note">Three walks from the ferry landing.</p></header>
+<div id="map"></div>
+<script type="module">
+import {Map as GLMap, NavigationControl, Marker, setWorkerUrl} from "/lib/maplibre-gl.mjs";
+const faults = (new URLSearchParams(location.search).get("fault") ?? "").split(",");
+const has = name => faults.includes(name);
+const dark = matchMedia("(prefers-color-scheme:dark)").matches;
+const point = (name, x, y) => ({type: "Feature", properties: {name}, geometry: {type: "Point", coordinates: [x, y]}});
+const line = (kind, c) => ({type: "Feature", properties: {kind}, geometry: {type: "LineString", coordinates: c}});
+const credit = "Larch Harbor survey, synthetic";
+setWorkerUrl?.("/lib/maplibre-gl-worker.mjs");
+const map = new GLMap({
+  container: "map", center: [10, 10], zoom: 12, minZoom: 8, maxZoom: 18,
+  attributionControl: has("attribution") ? false : {compact: false},
+  keyboard: !has("keyboard"), interactive: !has("keyboard"),
+  style: {
+    version: 8,
+    sources: {
+      stops: {type: "geojson", attribution: credit, data: {type: "FeatureCollection", features: [
+        point("Ferry landing", 10, 10), point("Gull Point", 10.02, 10.01), point("Mill Cove", 9.98, 9.992)]}},
+      walks: {type: "geojson", data: {type: "FeatureCollection", features: [
+        line("shore", [[9.97, 9.985], [10, 10], [10.03, 10.02]]), line("ridge", [[9.97, 10.015], [10.03, 9.985]])]}},
+    },
+    layers: [
+      {id: "ground", type: "background", paint: {"background-color": dark ? "#1b2b38" : "#eef1ea"}},
+      {id: "shore", type: "line", source: "walks", filter: ["==", ["get", "kind"], "shore"],
+        paint: {"line-width": 4, "line-color": has("color-vision") ? "#c8553d" : "#0b5cad"}},
+      {id: "ridge", type: "line", source: "walks", filter: ["==", ["get", "kind"], "ridge"],
+        paint: {"line-width": 4, "line-color": has("color-vision") ? "#7f8a1f" : "#e07b00"}},
+      {id: "stop-names", type: "symbol", source: "stops",
+        layout: {"text-field": ["get", "name"], "text-font": ["sans-serif"], "text-offset": [0, 1.2],
+          "text-size": has("text-size") ? 8 : ["interpolate", ["linear"], ["zoom"], 8, 13, 16, 17]},
+        paint: has("text-contrast") ? {"text-color": dark ? "#3d5060" : "#c3c9bd"}
+          : {"text-color": dark ? "#f4f7f9" : "#16222c", "text-halo-width": 1.5, "text-halo-color": dark ? "#1b2b38" : "#ffffff"}},
+    ],
+  },
+});
+if (!has("keyboard")) map.addControl(new NavigationControl());
+if (has("page-contrast")) document.querySelector("#note").style.color = "#b9bec3";
+if (has("send")) fetch("/collect?token=secret", {method: "POST", body: "x"});
+if (has("errors")) throw new Error("planted failure");
+</script>
+</body>
+</html>

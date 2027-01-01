@@ -4,6 +4,8 @@ Last checked 2027-01-01. Update this page when a capability or gate changes, and
 
 ## Works today, with synthetic data
 
+Map review is the one exception. It reads real maps that you name.
+
 | Capability | Where it runs | Guide |
 |---|---|---|
 | Verify the installed proposal CLI with two Juniper Wash budgets | macOS, Linux | [Quickstart](../README.md#quickstart) |
@@ -16,6 +18,7 @@ Last checked 2027-01-01. Update this page when a capability or gate changes, and
 | Keep names clear of roads and streams, highlight their stops and inspect leader crossings | Studio and local print worker | [Placement comparison](intake.md#keep-names-off-roads-and-streams) |
 | Request stream-aware print labels and compare feature identification on two synthetic routes | Print intake and local CLI | [Stream placement](local-agent-trials.md#compare-stream-placement) |
 | Draft requirements from a paragraph, compare registered print options and replay a sheet repair | Studio intake and local CLI | [Visual jobs](visual-jobs.md) |
+| Measure a print or web map made elsewhere and list what could not be checked | Local CLI, no model. Your own files and named web pages | [Map review](map-review.md) |
 | Propose a layout and scale from a reader brief | macOS, Linux | [Intake](intake.md) |
 | Register an ordinary synthetic route and check independent expectations | macOS, Linux | [Source catalog](atlas.md#register-a-synthetic-route) |
 | Route atlas in print and on the web, with label repair | macOS, Linux | [Atlas](atlas.md) |

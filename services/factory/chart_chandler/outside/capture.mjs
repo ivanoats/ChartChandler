@@ -1,0 +1,323 @@
+// Load one named web map in a clean browser and record what it shows. Judges nothing.
+// Usage: node capture.mjs <url> <folder>. Writes screenshots and capture.json.
+import {writeFileSync} from "node:fs";
+import {join} from "node:path";
+import {createHash} from "node:crypto";
+import {chromium} from "playwright";
+
+const [, , address, folder] = process.argv;
+const SIZES = {
+  desktop: {viewport: {width: 1280, height: 800}},
+  phone: {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true},
+};
+const strip = text => String(text).replace(/(https?:\/\/[^\s?#"']+)[?#][^\s"')]*/g, "$1").slice(0, 300);
+const out = {address, views: [], errors: [], hosts: [], blocked: 0, notes: []};
+
+// Runs before the page. Catches MapLibre and Mapbox GL maps, even inside a bundle, by the
+// one property both set while a map is being built. The property then behaves as usual.
+function findMaps() {
+  const maps = window.__outsideMaps = [];
+  const key = "_canvasContainer";
+  Object.defineProperty(Object.prototype, key, {
+    configurable: true, enumerable: false, get() { return undefined; },
+    set(value) {
+      Object.defineProperty(this, key, {value, writable: true, configurable: true, enumerable: true});
+      if (typeof this.getStyle === "function" && typeof this.queryRenderedFeatures === "function") maps.push(this);
+    },
+  });
+}
+
+// Functions below run inside the page.
+function mapState() {
+  const map = (window.__outsideMaps ?? []).find(m => {
+    try { return m.getCanvas().isConnected && m.getStyle(); } catch { return false; }
+  });
+  window.__outsideMap = map;
+  if (!map) return null;
+  const style = map.getStyle();
+  return {
+    zoom: map.getZoom(), min: map.getMinZoom(), max: map.getMaxZoom(), layers: style.layers.length,
+    style: JSON.stringify(style),
+    credits: Object.keys(style.sources).map(id => map.getSource(id)?.attribution ?? style.sources[id].attribution)
+      .filter(Boolean).map(html => new DOMParser().parseFromString(html, "text/html").body.textContent.trim()),
+  };
+}
+
+const settled = () => {
+  const map = window.__outsideMap;
+  return !map || (map.loaded() && map.areTilesLoaded() && !map.isMoving());
+};
+
+function readPage() {
+  const v = window.visualViewport, scale = v.scale;
+  const place = r => [(r.left - v.offsetLeft) * scale, (r.top - v.offsetTop) * scale,
+    (r.right - v.offsetLeft) * scale, (r.bottom - v.offsetTop) * scale].map(n => Math.round(n * 10) / 10);
+  const shown = r => r.width >= 2 && r.height >= 2 && r.right > 0 && r.bottom > 0
+    && r.left < innerWidth && r.top < innerHeight;
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync("*{pointer-events:auto!important}");
+  document.adoptedStyleSheets.push(sheet);
+  const describe = e => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "")
+    + [...e.classList].slice(0, 2).map(c => "." + c).join("");
+  const visible = e => e.checkVisibility({opacityProperty: true, visibilityProperty: true});
+  const texts = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let truncated = false;
+  for (let node; (node = walker.nextNode());) {
+    const text = node.textContent.replace(/\s+/g, " ").trim(), element = node.parentElement;
+    if (!/[\p{L}\p{N}]/u.test(text) || !visible(element)) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const rect = range.getClientRects()[0];
+    if (!rect || !shown(rect)) continue;
+    const hit = document.elementFromPoint((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
+    if (!hit || !element.contains(hit)) continue; // covered, clipped or for screen readers only
+    if (texts.length === 1500) { truncated = true; break; }
+    const style = getComputedStyle(element), svg = element instanceof SVGElement;
+    let opacity = 1;
+    for (let e = element; e; e = e.parentElement) opacity *= Number(getComputedStyle(e).opacity);
+    // An SVG user unit can be scaled, so its text is measured by the transform that paints it.
+    const unit = svg && element.getScreenCTM ? Math.hypot(element.getScreenCTM().c, element.getScreenCTM().d) : 1;
+    texts.push({
+      text: text.slice(0, 80), at: describe(element), box: place(rect), opacity,
+      size: parseFloat(style.fontSize) * unit * scale, weight: Number(style.fontWeight),
+      color: svg ? style.fill : style.webkitTextFillColor || style.color,
+      shadow: style.textShadow !== "none",
+      // SVG labels draw their halo as a stroke, half of it outside the letter.
+      halo: svg && style.stroke !== "none" ? style.stroke : null, haloWidth: svg ? parseFloat(style.strokeWidth) * unit * scale / 2 : 0,
+      disabled: !!element.closest(":disabled,[aria-disabled=true]"),
+    });
+  }
+  const name = e => (e.getAttribute("aria-label") || e.title || e.innerText || e.value || e.placeholder
+    || (e.getAttribute("aria-labelledby") ?? "").split(/\s+/).map(id => document.getElementById(id)?.textContent ?? "").join("")
+    || [...e.labels ?? []].map(l => l.textContent).join("")
+    || [...e.querySelectorAll("img[alt],svg title")].map(i => i.alt ?? i.textContent).join("")).trim();
+  const unnamed = [...document.querySelectorAll("button,a[href],input:not([type=hidden]),select,textarea,[role=button]")]
+    .filter(e => visible(e) && shown(e.getBoundingClientRect()) && !name(e))
+    .map(e => ({at: describe(e), box: place(e.getBoundingClientRect())}));
+  const markers = [...document.querySelectorAll(".maplibregl-marker,.mapboxgl-marker,.leaflet-marker-icon")]
+    .filter(e => visible(e) && shown(e.getBoundingClientRect()));
+  document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== sheet);
+  const stuck = markers.filter(e => getComputedStyle(e).cursor === "pointer" && e.tabIndex < 0
+    && !e.querySelector("button,a[href],[tabindex]:not([tabindex^='-'])"))
+    .map(e => ({at: describe(e), box: place(e.getBoundingClientRect())}));
+  const credit = [...document.querySelectorAll(
+    ".maplibregl-ctrl-attrib,.mapboxgl-ctrl-attrib,.leaflet-control-attribution,.ol-attribution")]
+    .filter(visible).map(e => e.textContent.trim()).join(" ");
+  const body = document.body.innerText;
+  const line = body.split("\n").find(t => /©|\(c\)\s|copyright|attribution|openstreetmap|(data|map|tiles|imagery)\s*(from|by|source|:)|\bsources?\s*[:·–—-]/i.test(t));
+  return {
+    texts, truncated, unnamed, markers: stuck, credit: credit || line?.trim().slice(0, 200) || "", body: body.slice(0, 200000),
+    frames: document.querySelectorAll("iframe").length, lang: document.documentElement.lang, title: document.title,
+  };
+}
+
+function readLayers() {
+  const map = window.__outsideMap;
+  if (!map) return null;
+  const canvas = map.getCanvas().getBoundingClientRect(), v = window.visualViewport;
+  const layers = Object.fromEntries(map.getStyle().layers.map(l => [l.id, l]));
+  const labels = new Map(), marks = new Map();
+  const color = value => value == null ? null : String(value);
+  const project = c => { const p = map.project(c);
+    return [(p.x + canvas.left - v.offsetLeft) * v.scale, (p.y + canvas.top - v.offsetTop) * v.scale]; };
+  for (const f of map.queryRenderedFeatures()) {
+    const id = f.layer.id, paint = f.layer.paint ?? {}, layout = f.layer.layout ?? {};
+    if (f.layer.type === "symbol") {
+      const text = layout["text-field"] == null ? "" : String(layout["text-field"]).trim();
+      if (!text || paint["text-opacity"] === 0) continue;
+      const key = id + "\n" + text;
+      if (labels.has(key) || labels.size >= 800) continue;
+      const g = f.geometry;
+      const points = g.type === "Point" ? [g.coordinates] : g.type === "LineString" ? g.coordinates
+        : g.type === "MultiLineString" || g.type === "MultiPoint" ? g.coordinates.flat(g.type === "MultiPoint" ? 0 : 1) : [];
+      labels.set(key, {
+        layer: id, text: text.slice(0, 80), size: layout["text-size"] ?? 16, color: color(paint["text-color"] ?? "#000"),
+        opacity: paint["text-opacity"] ?? 1, halo: color(paint["text-halo-color"]), haloWidth: paint["text-halo-width"] ?? 0,
+        line: g.type.includes("Line"), points: points.slice(0, 200).map(project),
+      });
+    } else if (["line", "circle", "fill"].includes(f.layer.type)) {
+      const value = color(paint[f.layer.type + "-color"] ?? "#000");
+      const opacity = paint[f.layer.type + "-opacity"] ?? 1;
+      if (opacity > .2 && !paint[f.layer.type + "-pattern"]) marks.set(f.layer.type + value, {type: f.layer.type, color: value, layer: id});
+    }
+  }
+  return {labels: [...labels.values()], marks: [...marks.values()],
+    unread: Object.values(layers).filter(l => ["raster", "custom"].includes(l.type)).map(l => l.id)};
+}
+
+// Hide every word, page and map alike, to see the ground that lies under it.
+function hideText(hide) {
+  const map = window.__outsideMap;
+  if (hide) {
+    const sheet = window.__outsideSheet = new CSSStyleSheet();
+    sheet.replaceSync("*,*::before,*::after{transition:none!important;color:transparent!important;"
+      + "-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:transparent!important}"
+      + "svg text,svg tspan{fill:transparent!important;stroke:transparent!important}");
+    document.adoptedStyleSheets.push(sheet);
+    window.__outsideOpacity = [];
+    for (const layer of map?.getStyle().layers ?? []) {
+      if (layer.type !== "symbol" || layer.layout?.["text-field"] == null) continue;
+      window.__outsideOpacity.push([layer.id, map.getPaintProperty(layer.id, "text-opacity"),
+        map.getPaintProperty(layer.id, "text-opacity-transition")]);
+      map.setPaintProperty(layer.id, "text-opacity-transition", {duration: 0, delay: 0});
+      map.setPaintProperty(layer.id, "text-opacity", 0);
+    }
+  } else {
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== window.__outsideSheet);
+    for (const [id, opacity, transition] of window.__outsideOpacity) {
+      map.setPaintProperty(id, "text-opacity", opacity);
+      map.setPaintProperty(id, "text-opacity-transition", transition);
+    }
+  }
+}
+
+async function settle(page) {
+  await page.waitForFunction(settled, null, {timeout: 15000}).catch(() => out.notes.push("The map was still loading after 15 seconds"));
+  await page.waitForTimeout(600); // label fades and CSS transitions
+}
+
+async function record(page, size, name, zoom, dark) {
+  await settle(page);
+  const image = `${name}.png`;
+  await page.screenshot({path: join(folder, image)});
+  const read = await page.evaluate(readPage), map = await page.evaluate(readLayers);
+  await page.evaluate(hideText, true);
+  await settle(page);
+  await page.screenshot({path: join(folder, `${name}-ground.png`)});
+  await page.evaluate(hideText, false);
+  out.views.push({name, size, zoom, dark, image, ground: `${name}-ground.png`, ...read, map});
+}
+
+async function visitKeyboard(page) {
+  const result = {stops: [], map: false, zoom: false, changed: false};
+  await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
+  let focused = null;
+  for (let i = 0; i < 80; i++) {
+    await page.keyboard.press("Tab");
+    const stop = await page.evaluate(() => {
+      const e = document.activeElement;
+      if (!e || e === document.body || e.__outsideSeen) return null;
+      e.__outsideSeen = true;
+      const box = e.closest(".maplibregl-map,.mapboxgl-map,.leaflet-container,.ol-viewport,.gm-style");
+      const label = (e.getAttribute("aria-label") || e.title || e.innerText || e.tagName).trim().slice(0, 60);
+      return {label, map: !!box || e.tagName === "CANVAS",
+        surface: e.tagName === "CANVAS" || e === box || !!e.querySelector("canvas,.leaflet-pane"),
+        zoom: /zoom (in|out)|^[+−-]$/i.test(label)};
+    });
+    if (!stop) break;
+    result.stops.push(stop.label);
+    result.map ||= stop.map;
+    result.zoom ||= stop.zoom;
+    if (stop.surface && !focused) focused = await page.evaluateHandle(() => document.activeElement);
+  }
+  if (focused) {
+    await focused.evaluate(e => e.focus());
+    const view = () => page.evaluate(() => window.__outsideMap
+      ? JSON.stringify([window.__outsideMap.getZoom(), window.__outsideMap.getCenter()]) : null);
+    const before = await view() ?? (await page.screenshot()).toString("base64");
+    for (const key of ["+", "ArrowRight", "-"]) {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(700);
+      if ((await view() ?? (await page.screenshot()).toString("base64")) !== before) { result.changed = true; break; }
+    }
+  }
+  return result;
+}
+
+async function zoomTo(page, step) {
+  // Other libraries have no common interface, so use their own zoom buttons.
+  const button = page.locator(step > 0
+    ? ".leaflet-control-zoom-in,.ol-zoom-in,[aria-label='Zoom in' i],[title='Zoom in' i]"
+    : ".leaflet-control-zoom-out,.ol-zoom-out,[aria-label='Zoom out' i],[title='Zoom out' i]").first();
+  if (!await button.isVisible().catch(() => false)) return false;
+  for (let i = 0; i < Math.abs(step); i++) {
+    await button.click({timeout: 3000}).catch(() => {});
+    await page.waitForTimeout(500);
+  }
+  return true;
+}
+
+async function open(browser, size, scheme) {
+  const context = await browser.newContext({
+    ...SIZES[size], deviceScaleFactor: 2, colorScheme: scheme, reducedMotion: "reduce",
+    serviceWorkers: "block", acceptDownloads: false,
+  });
+  await context.addInitScript(findMaps);
+  const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  let loaded = false;
+  context.on("page", extra => { if (extra !== page) extra.close().catch(() => {}); });
+  page.on("dialog", dialog => dialog.dismiss().catch(() => {}));
+  const problem = (kind, text, url = "") => {
+    if (!/favicon\.ico/.test(url)) out.errors.push({kind, text: strip(text), url: strip(url), size});
+  };
+  page.on("console", m => { if (m.type() === "error") problem("console", m.text(), m.location().url); });
+  page.on("pageerror", e => problem("exception", e.message));
+  await context.route("**/*", route => {
+    const request = route.request(), url = new URL(request.url());
+    if (!/^https?:$/.test(url.protocol)) return route.continue();
+    if (!out.hosts.includes(url.host)) out.hosts.push(url.host);
+    if (loaded && request.isNavigationRequest() && request.frame() === page.mainFrame()) return route.abort();
+    if (!["GET", "HEAD", "OPTIONS"].includes(request.method())) {
+      out.blocked++; // Reading a map should send nothing, such as analytics or a form
+      return route.fulfill({status: 204, headers: {"access-control-allow-origin": "*"}});
+    }
+    return route.continue();
+  });
+  const response = await page.goto(address, {waitUntil: "load", timeout: 45000});
+  if (!response?.ok()) throw new Error(`The page answered ${response?.status() ?? "nothing"}`);
+  if (!out.sha256) out.sha256 = createHash("sha256").update(await response.body()).digest("hex");
+  loaded = true;
+  out.final = page.url();
+  await page.waitForLoadState("networkidle", {timeout: 10000}).catch(() => {});
+  const state = await page.evaluate(mapState);
+  await settle(page);
+  return {context, page, state};
+}
+
+let browser;
+try {
+  browser = await chromium.launch({
+    executablePath: process.env.CHART_CHROMIUM,
+    args: ["--enable-unsafe-swiftshader", "--disable-background-networking"], timeout: 15000,
+  });
+  out.browser = browser.version();
+  await Promise.all(Object.keys(SIZES).map(async size => {
+    const {context, page, state} = await open(browser, size, "light");
+    if (size === "desktop") {
+      out.map = state && {...state, style: undefined, zoom: state.zoom, min: state.min, max: state.max,
+        styleSha256: createHash("sha256").update(state.style).digest("hex")};
+      out.library = state ? "gl" : await page.evaluate(() => document.querySelector(".leaflet-container") ? "Leaflet"
+        : document.querySelector(".ol-viewport") ? "OpenLayers" : document.querySelector(".gm-style") ? "Google Maps"
+          : document.querySelector("canvas,svg,img,iframe") ? "unknown" : "none");
+    }
+    await record(page, size, `${size}-start`, state?.zoom ?? null, false);
+    if (state) {
+      const zooms = [state.zoom - 2, state.zoom + 2].map(z => Math.min(state.max, Math.max(state.min, z)));
+      for (const [i, zoom] of zooms.entries()) {
+        if (Math.abs(zoom - state.zoom) < .5) continue;
+        await page.evaluate(z => window.__outsideMap.jumpTo({zoom: z}), zoom);
+        await record(page, size, `${size}-${i ? "in" : "out"}`, zoom, false);
+      }
+      await page.evaluate(z => window.__outsideMap.jumpTo({zoom: z}), state.zoom);
+      await settle(page);
+    } else {
+      if (await zoomTo(page, -2)) await record(page, size, `${size}-out`, null, false);
+      if (await zoomTo(page, 4)) await record(page, size, `${size}-in`, null, false);
+      else out.fixed = true;
+    }
+    if (size === "desktop") out.keyboard = await visitKeyboard(page);
+    await context.close();
+    const dark = await open(browser, size, "dark");
+    await record(dark.page, size, `${size}-dark`, dark.state?.zoom ?? null, true);
+    await dark.context.close();
+  }));
+  const order = Object.keys(SIZES);
+  out.views.sort((a, b) => order.indexOf(a.size) - order.indexOf(b.size)); // stable, so zoom order stays
+} catch (error) {
+  out.failure = strip(error.message.split("\n")[0]);
+} finally {
+  await browser?.close();
+}
+writeFileSync(join(folder, "capture.json"), JSON.stringify(out));

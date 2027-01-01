@@ -428,3 +428,9 @@ The [visual screen](visual-holdout.md) adds two public practice pairs and a fres
 Forty-four focused offline tests passed across both protocols, including the packet boundaries, rejection of partial changes, scoring and existing recorder and comparison tests. [ADR-059](adr/059-visual-critic-screen.md) limits interpretation to the controlled cues. Keep actual model responses, assignments and findings local.
 
 Review added an even-pair requirement, source checks for the printer and verifier, and an exact raster comparison for the route and key. The evaluator passed 100 additional synthetic hierarchy pairs. Independent tests now reject a wrong pixel on the route and a locally hidden section.
+
+## Measured review of outside maps · 2027-01-01
+
+Seven planted print faults and seven planted web faults were each found with the spec and source withheld. Clean copies raised no finding, including rotated, scaled and CMYK PDFs. The [tests](../tests/acceptance/test_outside_maps.py) hold the faults and expected findings.
+
+The San Juan print and web maps were then reviewed as if they came from someone else. The first pass raised false alarms on both: a white casing read as a faint line, a "Source ·" credit was missed, and the keyboard check ignored the page's own zoom buttons. After those fixes the print map had no findings. The web map kept two moderate ones, island names at 11.2 px and a scale label at 11.6 px on a phone. No person has compared a review with their own yet.

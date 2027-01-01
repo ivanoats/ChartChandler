@@ -48,7 +48,7 @@ The ordinary and San Juan workers write run and evaluation records. San Juan use
 | Path | Contents |
 |---|---|
 | `spec/` | JSON Schemas, the authority for every record. TypeScript types are generated and checked against them |
-| `services/factory/chart_chandler/` | Python package: `intake`, `data`, `design`, `renderers`, `runner`, `evaluate`, plus the API and CLI |
+| `services/factory/chart_chandler/` | Python package: `intake`, `data`, `design`, `renderers`, `runner`, `evaluate`, plus the API and CLI. `outside` [reviews maps made elsewhere](map-review.md) and touches no job |
 | `adapters/qgis/` | GPL-3.0-only PyQGIS program that draws native sheets, guide plates and the terrain study |
 | `apps/studio/` | Next.js app for planning, drafts, job status and previews |
 | `apps/map-export/` | Vite and MapLibre web map, and the offline atlas and guide pages |

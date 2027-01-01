@@ -219,3 +219,7 @@ The owner confirmed the software user approves the proposed models and one combi
 ## Maps made elsewhere · 2027-01-01
 
 [ADR-060](adr/060-outside-maps.md) sets the Phase 8 boundary. The owner allows a model to see real maps and source code, and allows pushes to GitHub, in Phase 8 jobs only. The software user approves each model run with its file list and confirms each exact push. Ordinary jobs and Phase 7 agents keep synthetic inputs.
+
+## Measured review of outside maps · 2027-01-01
+
+[ADR-061](adr/061-measured-map-review.md) proposes measuring a PDF, image or web map with no spec or source data. It uses its own package and record, lists everything it could not check, and never scores the rubric or supplies acceptance evidence.

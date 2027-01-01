@@ -78,6 +78,10 @@ Open [http://127.0.0.1:8080](http://127.0.0.1:8080), and press Ctrl+C in the ter
 
 To draft and approve a map yourself, [set up the full workspace](#set-up-the-workspace) and follow [the operator workflow](#interview-draft-and-run). Stuck, or made something good? [Open an issue](https://github.com/ivanoats/ChartChandler/issues).
 
+## Review a map you already have
+
+Measure a PDF, an image or a web map that ChartChandler did not draw. It runs locally, uses no AI model and lists what it could not check. See [map review](docs/map-review.md).
+
 ## What runs where
 
 | Workflow | Requirements |

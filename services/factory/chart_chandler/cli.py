@@ -118,6 +118,14 @@ def main():
     decision.add_argument("--decision", choices=["approve", "revise", "reject"], required=True)
     decision.add_argument("--notes", required=True)
     decision.add_argument("--confirm-owner-review", action="store_true", required=True)
+    outside = commands.add_parser("map-review", allow_abbrev=False,
+                                  help="Measure a print or web map made elsewhere and write a local report")
+    outside.add_argument("map", help="PDF, image or http address. Nothing else is read")
+    outside.add_argument("--permission", required=True, help="Why you may use this map, such as 'I made it'")
+    outside.add_argument("--size", help="Intended print size, such as 11x17in, 420x594mm or a4")
+    outside.add_argument("--reader", help="Who the map is for")
+    outside.add_argument("--task", help="What the reader must do with it")
+    outside.add_argument("--output", type=Path, help="New folder under runs/")
     from . import agent_cli
     agent_cli.register(commands)
     args = parser.parse_args()
@@ -127,6 +135,16 @@ def main():
             result = agent_cli.prepare(args)
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return int(result.get("status") == "needs_input")
+        if cmd == "map-review":
+            from .outside.report import output_folder, review
+            folder = output_folder(args.output)
+            found = review(args.map, folder, permission=args.permission, size=args.size,
+                           reader=args.reader, task=args.task)
+            counts = {level: sum(f["severity"] == level for f in found["findings"])
+                      for level in ("serious", "moderate", "minor")}
+            print(json.dumps(dict(report=str(folder / "report.html"), findings=counts,
+                                  unchecked=len(found["unchecked"])), indent=2))
+            return 0
         if cmd == "salish-proof":
             from .salish import build
             print(json.dumps(build(args.output), indent=2))
