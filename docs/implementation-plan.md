@@ -170,11 +170,26 @@ The public worker accepts only these two drafts. The ordinary runner policies st
 
 ## Phase 7 · Put agents to work in the factory
 
-A software factory is a set of agents that coordinate to build software. ChartChandler should do the same for maps. No model runs in a normal job today: every step from proposal to evaluation is rule-based Python. The separate [AI cartographer](ai-cartographer.md) tries these agents on fictional proofs. This phase adds agents that help make each map and review it, and automates as much of the review as the evidence supports. A person still decides whether a map is good.
+The factory should coordinate agents to design, review and repair maps. Normal jobs still use rules. The separate [AI cartographer](ai-cartographer.md) tries agents on fictional proofs. A person decides whether a map is good.
 
 Code keeps drawing the geography. An agent chooses how the map looks and what to fix, never where something is or what it is called.
 
 The [replay workflow](visual-jobs.md) implements a bounded first pass under [ADR-046](adr/046-visual-repair.md). The user approves the proposed models and a combined USD cap per map job. Only a $0 replay can run. Intake and design use local rules, critique and repair use saved answers. The [public screening protocol](../fixtures/oracles/agent-trials.md) defines controls before any live trial. Free-form design, repairs beyond labels and leaders, measured model benefit, withheld cases and human comparisons remain open.
+
+### Phase 7 checkpoint · 2026-12-31
+
+Current work is **7.5 with 7.6**. The [leader comparison](progress.md#shorter-leaders-on-juniper-wash--2026-12-31) improves the rules that a repair can use. An agent still has to beat this stronger baseline.
+
+| Step | Working on synthetic maps | Still open |
+| --- | --- | --- |
+| 7.1 · Boundaries | Versioned visual jobs, saved answers, recovery, user-approved model and budget, independent veto | Live dispatch in normal jobs and enforcing paid limits |
+| 7.2 · Brief | Quoted requirements, questions, Studio confirmation and manual-entry parity on the [rehearsal](progress.md#phase-7--synthetic-print-rehearsal--2026-12-31) | Broader language, places and independent test cases |
+| 7.3 · Design | Task-specific choices among registered print treatments | A wider set of design choices with approved ranges |
+| 7.4 · Review | Replay of localized findings, a separate approved local capture path and stream interference reporting | Reliable detection on withheld faults and clean sheets |
+| 7.5 · Repair | Bounded label and leader moves with redraw, independent recheck and recovery | Approved changes to type, line weight, color and framing |
+| 7.6 · Evidence | Paired synthetic screens, per-stop comparisons and a rules baseline | Withheld cases, agent comparisons, blind preference and human time per map |
+
+The next evaluation should pair unseen maps containing known defects with clean controls. Record missed defects, wrong targets, false alarms, new faults and retained improvements before expanding repair authority. Any new live capture needs its own model and budget approval.
 
 ```mermaid
 flowchart TD

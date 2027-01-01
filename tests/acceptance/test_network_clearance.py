@@ -23,10 +23,11 @@ class NetworkClearance(TestCase):
         print_stages.check_versions(both, dict(versions, road_clearance="2"))
         print_stages.check_versions(both, dict(versions, road_clearance="3"))
         print_stages.check_versions(both, dict(versions, road_clearance="4"))
+        print_stages.check_versions(both, dict(versions, road_clearance="5"))
         print_stages.check_versions(stream, {"stream_clearance": "1"})
         for answers, tools in [
             (stream, versions), ({"road_clearance": True}, versions),
-            (both, {"stream_clearance": "1"}), (both, dict(versions, road_clearance="5")),
+            (both, {"stream_clearance": "1"}), (both, dict(versions, road_clearance="6")),
             (both, dict(versions, road_clearance=2)),
             (dict(both, road_clearance=False), versions)
         ]:
@@ -108,12 +109,12 @@ class NetworkClearance(TestCase):
                 control = dict(objects={"lake": ("water", fill)} if projected else {})
                 layers = {} if projected else {"water": [list(fill.exterior.coords)]}
                 with self.subTest(source=projected, lake=fill.bounds):
-                    for version in ("1", "2", "3", "4"):
+                    for version in ("1", "2", "3", "4", "5"):
                         s = dict(sheet, layers=layers, road_clearance=version)
                         m = network.measure(s, control)
                         self.assertEqual((m["water_hits"], m["water_backings"], m["water_leaders"]), counts)
                         issues = network.inspect(s, control, anchors)[1]
-                        self.assertEqual(len(issues), (counts[1]+counts[2]) if version in ("3", "4") else 0)
+                        self.assertEqual(len(issues), (counts[1]+counts[2]) if version in ("3", "4", "5") else 0)
                         self.assertTrue(all("Rise" in i and "open water" in i for i in issues))
         for bad in [[(0, 0), (7, 6), (4, 2)], [(0, 0), (7, 6), (0, 6), (7, 0), (0, 0)]]:
             with self.assertRaisesRegex(ValueError, "open water fill"):
@@ -189,7 +190,7 @@ class NetworkClearance(TestCase):
         with self.assertRaisesRegex(ValueError, "ambiguous stepped background"):
             group(0, 16)
 
-    def test_only_v4_accepts_a_shorter_top_row_extending_point_fifteen_em_right(self):
+    def test_v4_accepts_a_shorter_top_row_extending_point_fifteen_em_right(self):
         def grouped(size=11, version="4", offset=.15, width=20, seam=0, inset=0):
             pad, step = size*.05, size*1.15
             half = size*8/11-1+step/2
@@ -207,7 +208,8 @@ class NetworkClearance(TestCase):
 
         for size in (11, 14):
             sheet = grouped(size)
-            label, = sheet["labels"]
+            self.assertEqual(len(sheet["labels"]), 1)
+            label = sheet["labels"][0]
             self.assertEqual(label["box"][::2], (20, 50+size*.15))
             top, bottom = label["steps"]
             self.assertEqual(sheet["backings"], [(bottom[0], top[1], top[2], bottom[3])])
@@ -216,14 +218,89 @@ class NetworkClearance(TestCase):
             control = dict(objects={"pond": ("water", pond)})
             issues = network.inspect(sheet, control, {"Fern Steps": (28, 51)})[1]
             self.assertEqual(issues, ["Page 1: Fern Steps covers open water"])
+        for size in (11, 14):
+            offset = min(.5, 6/size)
+            grouped(size, version="5")
+            grouped(size, version="5", offset=offset)
+            centered = -5/size  # 20 pt first line centered on 30 pt second line
+            grouped(size, version="5", offset=centered)
+            for version, shift in (("4", offset), ("5", offset+.01), ("5", offset-.01), ("5", .4),
+                                   ("4", centered), ("5", centered+.01), ("5", centered-.01)):
+                with self.subTest(size=size, version=version, shift=shift), self.assertRaisesRegex(
+                    ValueError, "stepped background"
+                ):
+                    grouped(size, version=version, offset=shift)
         # Centered words can still have the wrong padding on either side.
-        for version, offset in (("3", 0), ("4", 0), ("4", .15)):
+        for version, offset in (("3", 0), ("4", 0), ("4", .15), ("5", .5), ("5", -5/11)):
             with self.subTest(version=version, offset=offset), self.assertRaisesRegex(ValueError, "background padding"):
                 grouped(version=version, offset=offset, inset=.1)
         for change in (dict(version="3"), dict(offset=.14), dict(offset=.16), dict(offset=-.15),
                        dict(width=29.99), dict(width=30), dict(width=32), dict(seam=.01)):
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, "stepped background"):
                 grouped(**change)
+
+    @staticmethod
+    def corner_pair(gap=4., rise=1., offset=6., version="5", centered=False):
+        # Two 14 pt names. The first word of the upper name is centered or
+        # flush right. The lower name has a rightward offset on its top row.
+        sheet = dict(page=1, road_clearance=version, backings=[], labels=[], symbols=[], layers={}, leaders=[])
+        half = 14*8/11-1+8.05
+        lower_y = 40+half+rise
+        lower_x = 69+1.4+gap-(37+offset-22)
+        for name, x, width, seam, direction in (
+            ("Oak", 32 if centered else 39, 30, 40, -1), ("Meadow", 25, 44, 40, 1),
+            ("Dry", lower_x+37+offset-22, 22, lower_y, -1), ("Gulch", lower_x, 37, lower_y, 1)
+        ):
+            y = seam + direction*8.05
+            sheet["labels"].append(dict(name=name, box=(x, y-7.8, x+width, y+7.8),
+                                        baseline=y+3.8*14/11, color=23, size=14, font="LiberationSans-Bold"))
+            sheet["backings"].append((x-.7, seam-half if direction < 0 else seam,
+                                      x+width+.7, seam if direction < 0 else seam+half))
+        network.group_lines(sheet, version, 14, 23)
+        return sheet
+
+    def test_only_verified_empty_corners_can_interleave(self):
+        sheet = self.corner_pair()
+        labels = sheet["labels"]
+        self.assertEqual(len(labels), 2)
+        self.assertTrue(box(*labels[0]["box"]).intersects(box(*labels[1]["box"])))
+        atlas.label_check([sheet])
+        sheet["labels"].reverse()
+        atlas.label_check([sheet])
+        atlas.label_check([self.corner_pair(centered=True)])
+        for options in (dict(gap=3.99), dict(rise=.99), dict(gap=-.5), dict(offset=2.1),
+                        dict(offset=2.1, version="4"), dict(offset=0)):
+            with self.subTest(options=options), self.assertRaisesRegex(atlas.PlacementDefect, "overlap"):
+                atlas.label_check([self.corner_pair(**options)])
+        for field in ("rows", "steps", "lines"):
+            sheet = self.corner_pair()
+            sheet["labels"][0].pop(field)
+            with self.subTest(field=field), self.assertRaisesRegex(atlas.PlacementDefect, "overlap"):
+                atlas.label_check([sheet])
+        sheet = self.corner_pair()
+        sheet["steps"].clear()
+        with self.assertRaisesRegex(atlas.PlacementDefect, "overlap"):
+            atlas.label_check([sheet])
+
+    def test_painted_corners_need_clearance_even_when_the_text_envelopes_miss(self):
+        for rise, expected in ((1., []), (.99, ["Page 1: Oak Meadow / Dry Gulch overlap"])):
+            sheet = self.corner_pair(gap=20.1, rise=rise)
+            labels = sheet["labels"]
+            self.assertEqual(len(labels), 2)
+            self.assertFalse(box(*labels[0]["box"]).intersects(box(*labels[1]["box"])))
+            anchors = {"Oak Meadow": (47, 40), "Dry Gulch": (92, 58)}
+            self.assertEqual(network.inspect(sheet, dict(objects={}), anchors)[1], expected)
+
+    def test_empty_corner_cannot_mask_a_symbol_or_a_protruding_row(self):
+        sheet = self.corner_pair()
+        sheet["symbols"].append(dict(box=(60, 42, 68, 50)))
+        with self.assertRaisesRegex(atlas.PlacementDefect, "overlaps stop symbol"):
+            atlas.label_check([sheet])
+        sheet = self.corner_pair()
+        first = sheet["labels"][0]["rows"][0]
+        first["box"] = (*first["box"][:3], 40.1)
+        with self.assertRaisesRegex(atlas.PlacementDefect, "overlap"):
+            atlas.label_check([sheet])
 
     def test_right_aligned_step_rejects_a_leader_ending_in_the_notch(self):
         a = dict(name="Fern", size=11, font="LiberationSans-Bold", color=23,
@@ -541,10 +618,13 @@ class NetworkClearance(TestCase):
         backing = (18, 13, 52, 27)
         self.assertFalse(lake.intersects(box(*backing)))
         control = dict(stops={"rise": ("Rise", (8, 20))}, objects={"pond": ("water", lake)})
-        for version in ("1", "2", "3", "4"):
+        for version in ("1", "2", "3", "4", "5"):
             save(art/"run.json", dict(versions=dict(road_clearance=version)))
-            sheet, = atlas.print_sheets(art, spec, 1)
-            ring, = sheet["layers"]["water"]
+            sheets = atlas.print_sheets(art, spec, 1)
+            self.assertEqual(len(sheets), 1)
+            sheet = sheets[0]
+            self.assertEqual(len(sheet["layers"]["water"]), 1)
+            ring = sheet["layers"]["water"][0]
             self.assertAlmostEqual(Polygon(ring).hausdorff_distance(lake), .08)
             sheet.update(labels=[dict(name="Rise", size=11, box=(20, 14, 50, 26))], backings=[backing],
                          symbols=[dict(box=(4, 16, 12, 24))])
@@ -554,7 +634,7 @@ class NetworkClearance(TestCase):
             m = network.measure(sheet, control)
             self.assertEqual((m["water_hits"], m["water_backings"]), (0, 1))
             issues = network.inspect(sheet, control, {"Rise": (8, 20)})[1]
-            self.assertEqual(issues, ["Page 1: Rise covers open water"] if version in ("3", "4") else [])
+            self.assertEqual(issues, ["Page 1: Rise covers open water"] if version in ("3", "4", "5") else [])
 
     def test_public_sheets_improve_on_experimental_placement(self):
         measurements = []
@@ -571,7 +651,7 @@ class NetworkClearance(TestCase):
             sheets = atlas.layout(spec, art, len(controls))
             versions = atlas.read(art, "run.json")["versions"]
             self.assertNotIn("stream_clearance_fallback", versions)
-            self.assertEqual(versions["road_clearance"], "4")
+            self.assertEqual(versions["road_clearance"], "5")
             for sheet, control in zip(sheets, controls, strict=True):
                 m = network.measure(sheet, control)
                 for key in ("road_hits", "stream_hits", "road_backings", "stream_backings",

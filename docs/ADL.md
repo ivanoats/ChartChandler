@@ -191,3 +191,7 @@ The owner confirmed the software user approves the proposed models and one combi
 ## Leader crossings across layouts · 2026-12-31
 
 [ADR-053](adr/053-leader-crossings.md) proposes a second bounded search for combined print layouts. It can move a nearby name to clear a road or stream crossing while retaining dry backgrounds, dry leader casings and existing positive association margins. The independent comparison checks each stop on each sheet.
+
+## Shorter leaders beside two-line names · 2026-12-31
+
+[ADR-054](adr/054-compact-leaders.md) proposes moving two names together after a crossing reduction. Version 5 can fit one word beside another name's shorter row. The independent evaluator requires proof of clearance for each printed word and each background.

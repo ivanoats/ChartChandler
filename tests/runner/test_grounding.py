@@ -153,7 +153,7 @@ class Grounding(TestCase):
         self.assertEqual(read(10.999), [])
 
     def test_stepped_name_requires_two_registered_rows_and_matching_version(self):
-        def names(*, offset=0, gap=0, pad_error=0, version="3", right=False):
+        def names(*, offset=0, gap=0, pad_error=0, version="3", right=False, centered=False):
             canvas = Canvas(str(self.pdf), pagesize=(400, 200))
             canvas.setFont("Helvetica-Bold", 11)
             height = 7 + 11*.575
@@ -161,6 +161,8 @@ class Grounding(TestCase):
             for i, text in enumerate(words):
                 width = canvas.stringWidth(text, "Helvetica-Bold", 11)
                 x = (150-width if right else 100) + offset*i
+                if centered:
+                    x = 150-width/2 + offset*i
                 canvas.rect(x-.55, 100-i*(height+gap), width+1.1+i*pad_error, height, stroke=0, fill=1)
                 canvas.drawString(x, 100-3.8+(.5-i)*11*1.15, text)
             canvas.save()
@@ -179,6 +181,14 @@ class Grounding(TestCase):
         stagger = dict(right=True, offset=-.15*11)
         self.assertEqual(names(**stagger), {})
         self.assertEqual(set(names(**stagger, version="4")), {"Red Spring"})
+        self.assertEqual(set(names(**stagger, version="5")), {"Red Spring"})
+        self.assertEqual(set(names(right=True, offset=-5.5, version="5")), {"Red Spring"})
+        self.assertEqual(names(right=True, offset=-5.5, version="4"), {})
+        self.assertEqual(names(right=True, offset=-6, version="5"), {})
+        self.assertEqual(set(names(centered=True, right=True, version="5")), {"Red Spring"})
+        self.assertEqual(names(centered=True, right=True, version="4"), {})
+        self.assertEqual(names(centered=True, right=True, offset=.1, version="5"), {})
+        self.assertEqual(names(centered=True, version="5"), {})
         self.assertEqual(names(right=True, offset=-1.7, version="4"), {})
         self.assertEqual(names(right=True, offset=1.65, version="4"), {})
         self.assertEqual(names(offset=-1.65, version="4"), {})
@@ -189,6 +199,16 @@ class Grounding(TestCase):
         self.assertEqual(names(gap=.15), {})
         self.assertEqual(names(pad_error=.25), {})
         self.runtime.assert_not_called()
+
+    def test_empty_corner_registration_is_scoped_to_version_five(self):
+        lower = dict(x0=0., x1=24., width=24.)
+        # The v4 reader checked right edges only, including narrow rows.
+        tiny = dict(x0=24.65, x1=25.65, width=1.)
+        self.assertTrue(vision._aligned_steps(tiny, lower, 11, "4"))
+        self.assertFalse(vision._aligned_steps(tiny, lower, 11, "5"))
+        for drift, expected in ((.0009, True), (.0011, False)):
+            top = dict(x0=4+drift, x1=20+drift, width=16.)
+            self.assertEqual(vision._aligned_steps(top, lower, 11, "5"), expected)
 
     def test_duplicate_catalog_names_are_unselectable(self):
         names = NAMES | {"stop-2": "Fox Spring"}

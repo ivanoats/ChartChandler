@@ -17,7 +17,7 @@ from ..runner import _sync_dir, _write
 from .models import Ollama
 
 
-STEPPED_VERSIONS = ("3", "4")
+STEPPED_VERSIONS = ("3", "4", "5")
 BACKED_VERSIONS = ("2", *STEPPED_VERSIONS)
 
 
@@ -68,7 +68,26 @@ def _preview(png):
         return output.getvalue()
 
 
-def _stepped_names(rows, *, stagger):
+def _aligned_steps(top, lower, size, clearance):
+    """Match the horizontal registration allowed by the recorded print version."""
+    if top["width"] > lower["width"] + .05:
+        return abs(top["x0"] - lower["x0"]) < .001
+    if lower["width"] <= top["width"] + .05:
+        return False
+    if clearance == "5" and top["x0"] >= lower["x1"]:
+        return False
+    shift = top["x1"] - lower["x1"]
+    if abs(shift) < .001:
+        return True
+    if clearance in ("4", "5") and abs(shift - .15*size) < .001:
+        return True
+    if clearance != "5":
+        return False
+    centered = abs((top["x0"] + top["x1"] - lower["x0"] - lower["x1"]) / 2) < .001
+    return centered or abs(shift - min(6., .5*size)) < .001
+
+
+def _stepped_names(rows, *, clearance):
     """Match two fitted, adjoining rows with the shorter line inset to the left or right."""
     rows.sort(key=lambda row: row[0]["top"])
     starts = [mask["top"] for mask, _ in rows]
@@ -79,11 +98,8 @@ def _stepped_names(rows, *, stagger):
         lo = bisect_left(starts, top["bottom"] - .001)
         hi = bisect_right(starts, top["bottom"] + .001)
         for lower, last in rows[lo:hi]:
-            left = top["width"] > lower["width"] + .05 and abs(top["x0"] - lower["x0"]) < .001
-            shift = top["x1"] - lower["x1"]
-            right = (lower["width"] > top["width"] + .05
-                     and (abs(shift) < .001 or (stagger and abs(shift - .15*size) < .001)))
-            if ((left or right) and first["fontname"] == last["fontname"] and isclose(size, last["size"])
+            if (_aligned_steps(top, lower, size, clearance)
+                    and first["fontname"] == last["fontname"] and isclose(size, last["size"])
                     and abs(top["bottom"] - lower["top"]) < .001
                     and abs(last["top"] - first["top"] - 1.15*size) <= .05):
                 yield dict(text=first["text"] + " " + last["text"], top=first["top"], bottom=last["bottom"],
@@ -119,7 +135,7 @@ def _backed_names(page, words, *, clearance):
             continue
         yield dict(text=" ".join(line["text"] for line in lines), top=first["top"], bottom=last["bottom"],
                    x0=min(line["x0"] for line in lines), x1=max(line["x1"] for line in lines))
-    yield from _stepped_names(rows, stagger=clearance == "4")
+    yield from _stepped_names(rows, clearance=clearance)
 
 
 def _positions(pdf, sheet, printed, *, clearance=None):

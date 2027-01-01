@@ -68,6 +68,20 @@ V3 = {
 }
 
 
+# Tighten each v3 bound that improved at 7226a94. Keep the stricter v3
+# Dry Gulch row limit even though its first word shifted by 0.06 pt.
+JUNIPER = ("juniper-wash", "overview", 14)
+V4 = {
+    **V3,
+    ("copper-vale", "overview", 11, 1, "Copper Ford"): (0, 0, {}),
+    ("alder-fork", "overview", 14, 1, "West Shelf"): (0, 1, {}),
+    (*JUNIPER, 1, "Sage Hollow"): (0, 0, {}),
+    (*JUNIPER, 1, "Mule Creek"): (0, 0, {}),
+    (*JUNIPER, 1, "Rim Spur"):
+        (0, 0, dict(edge=-26.40, text=-26.40, center=-30.88, row1=-31.22, row2=-31.56)),
+}
+
+
 def render(root, source, layout, size):
     needs = ["paper", "water"] + (["large_type", "monochrome"] if size == 14 else [])
     request = dict(audience="Day hikers", purpose="Trace streams and roads near marked stops.",
@@ -82,9 +96,11 @@ def render(root, source, layout, size):
     return spec, paths["render"], paths["source"]
 
 
-class NetworkMatrix(TestCase):
+class NetworkComparison:
+    """Shared assertions for the targeted CI case and the full matrix."""
+
     def check_name(self, key, row):
-        roads, streams, prior = V3.get(key, (0, 0, {}))
+        roads, streams, prior = V4.get(key, (0, 0, {}))
         self.assertLessEqual(row["road_crossings"], roads, key)
         self.assertLessEqual(row["stream_crossings"], streams, key)
         self.assertEqual(len(row["contacts"]), row["road_crossings"] + row["stream_crossings"], key)
@@ -100,6 +116,29 @@ class NetworkMatrix(TestCase):
             self.assertGreater(row["leader_pt"], 0, key)
         return roads + streams
 
+    def check_sheet(self, case, sheet, control):
+        before = 0
+        m = network_clearance.measure(sheet, control)
+        for field in ("water_hits", "water_backings", "water_leaders",
+                      "road_hits", "road_backings", "stream_hits", "stream_backings"):
+            self.assertEqual(m[field], 0, (sheet["page"], field))
+        rows = network_clearance.associations(sheet, control)
+        for name, row in rows.items():
+            key = (*case, sheet["page"], name)
+            before += self.check_name(key, row)
+        self.assertEqual(len(rows), m["labels"])
+        self.assertAlmostEqual(sum(r["leader_pt"] for r in rows.values()), m["leader_total_pt"])
+        if case == JUNIPER:
+            self.assertEqual(m["labels"], 11)
+            # Measure both leaders separately, including the parts under dots.
+            # An aggregate improvement could conceal one longer leader.
+            for name, old in (("Rim Spur", 82.71), ("Dry Gulch", 45.04)):
+                self.assertLess(rows[name]["leader_pt"], old - TOLERANCE_PT, name)
+            self.assertLess(m["leader_total_pt"], 331.13 - TOLERANCE_PT)
+        return m, before, rows
+
+
+class NetworkMatrix(NetworkComparison, TestCase):
     def test_first_attempts_across_network_layouts(self):
         sources = ("copper-vale", "juniper-wash", "alder-fork", "basalt-brook")
         seen = set()
@@ -109,7 +148,7 @@ class NetworkMatrix(TestCase):
             with self.subTest(case=case), TemporaryDirectory() as root:
                 spec, art, source = render(Path(root), *case)
                 versions = atlas.read(art, "run.json")["versions"]
-                self.assertEqual((versions["road_clearance"], versions["placement"]), ("4", "preferred"))
+                self.assertEqual((versions["road_clearance"], versions["placement"]), ("5", "preferred"))
                 for note in versions.get("stream_clearance_fallback", "").split(","):
                     self.assertTrue(not note or note.endswith(":preferred:limited:best"), note)
                 for check in atlas.inspect_atlas(spec, art, source)["checks"]:
@@ -119,15 +158,9 @@ class NetworkMatrix(TestCase):
                 sheets = atlas.layout(spec, art, len(controls))
                 before = after = 0
                 for sheet, control in zip(sheets, controls, strict=True):
-                    m = network_clearance.measure(sheet, control)
-                    for field in ("water_hits", "water_backings", "water_leaders",
-                                  "road_hits", "road_backings", "stream_hits", "stream_backings"):
-                        self.assertEqual(m[field], 0, (sheet["page"], field))
-                    rows = network_clearance.associations(sheet, control)
-                    for name, row in rows.items():
-                        key = (*case, sheet["page"], name)
-                        before += self.check_name(key, row)
-                        seen.add(key)
+                    m, prior, rows = self.check_sheet(case, sheet, control)
+                    seen.update((*case, sheet["page"], name) for name in rows)
+                    before += prior
                     roads += m["road_crossings"]
                     streams += m["stream_crossings"]
                     leaders += m["leaders"]
@@ -137,8 +170,9 @@ class NetworkMatrix(TestCase):
                 pages += len(sheets)
                 print(*case, f"pt, {len(sheets)} sheets, {before} → {after} contacts", flush=True)
         self.assertEqual((pages, len(seen)), (28, 146))
-        self.assertTrue(V3.keys() <= seen, V3.keys()-seen)
+        self.assertTrue(V4.keys() <= seen, V4.keys()-seen)
         self.assertEqual(sum(roads+streams for roads, streams, _ in V3.values()), 21)
+        self.assertEqual(sum(roads+streams for roads, streams, _ in V4.values()), 16)
         # Hold the measured v4 gains over v3 (3 road and 18 stream contacts,
         # 40 leaders totalling 1777.58 pt, longest 86.02 pt).
         self.assertLessEqual(roads, 2)
@@ -146,5 +180,5 @@ class NetworkMatrix(TestCase):
         self.assertLessEqual(leaders, 38)
         self.assertLessEqual(length, 1640.55 + TOLERANCE_PT)
         self.assertLessEqual(longest, 82.71 + TOLERANCE_PT)
-        print(f"16 first attempts, {pages} sheets, {len(seen)} names, 21 → {roads+streams} contacts, "
+        print(f"16 first attempts, {pages} sheets, {len(seen)} names, 16 → {roads+streams} contacts, "
               f"{leaders} leaders totalling {length:.2f} pt, longest {longest:.2f} pt")

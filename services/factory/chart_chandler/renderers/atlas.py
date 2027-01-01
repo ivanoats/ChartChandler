@@ -2,7 +2,7 @@
 from base64 import b64encode
 from dataclasses import dataclass
 from html import escape
-from math import ceil, hypot
+from math import ceil, hypot, isclose
 import json
 from pathlib import Path
 
@@ -68,10 +68,13 @@ class Label:
     size: int = LABEL_SIZE
     rows: tuple[tuple[str, float], ...] = ()
     stepped: bool = False
+    centered_step: bool = False
 
     def __post_init__(self):
         if self.stepped and (len(self.rows) != 2 or abs(self.rows[0][1] - self.rows[1][1]) <= .1):
             raise ValueError("Stepped names require two rows of distinct widths")
+        if self.centered_step and (not self.stepped or self.rows[0][1] >= self.rows[1][1] or self.staggered):
+            raise ValueError("Centered steps require a shorter first word and no overhang")
 
     @property
     def spread(self):
@@ -98,9 +101,13 @@ class Label:
     def staggered(self):
         return self.stepped and self.width > max(width for _, width in self.rows)
 
+    @property
+    def wide_step(self):
+        return self.staggered and isclose(self.width, self.rows[1][1] + min(6., self.size / 2))
+
     def row_x(self, width):
         """Center a pair, or align each row to its own backing."""
-        if self.stepped:
+        if self.stepped and not self.centered_step:
             if self.staggered and width == self.rows[1][1]:
                 return self.x
             return self.x if self.rows[0][1] == self.width else self.x + self.width - width
@@ -111,7 +118,7 @@ class Label:
         a, b, c, d = self.bounds
         if self.stepped:
             w0, w1 = (width for _, width in self.rows)
-            return ((self.row_x(w0)-self.pad, b+1, c, self.y),
+            return ((self.row_x(w0)-self.pad, b+1, self.row_x(w0)+w0+self.pad, self.y),
                     (a, self.y, self.x+w1+self.pad, d-1))
         return ((a, b+1, c, d-1),)
 
@@ -139,7 +146,18 @@ class Label:
         a, b, c, d = self.bounds
         e, f, g, h = other.bounds
         if a-4 < g and c+4 > e and b-1 < h and d+1 > f:
-            return True
+            # A wide step can leave a free corner above the lower word.
+            # Check every painted row, keeping the usual horizontal and
+            # vertical gaps. Ordinary labels still reserve the entire box.
+            if not (self.stepped and other.stepped):
+                return True
+            upper, lower = (self, other) if b < f else (other, self)
+            if not lower.wide_step or lower.x <= upper.x:
+                return True
+            for left, top, right, bottom in upper.backings:
+                for x, y, u, v in lower.backings:
+                    if left-4 < u and right+4 > x and top-1 < v and bottom+1 > y:
+                        return True
         for line, rect in ((self.leader, other.bounds), (other.leader, self.bounds)):
             if line and LineString(line).intersects(box(*rect)):
                 return True
@@ -888,7 +906,7 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
     if clearance:
         tools["stream_clearance"] = "1"
         if roads:
-            tools["road_clearance"] = "4"
+            tools["road_clearance"] = "5"
         fallbacks = [f"{i}:{note}" for i, plate in enumerate(plates, 1) for note in plate.clearance.fallbacks]
         if fallbacks:
             tools["stream_clearance_fallback"] = ",".join(fallbacks)

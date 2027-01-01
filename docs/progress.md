@@ -375,3 +375,20 @@ The [second placement search](adr/053-leader-crossings.md) removed five of 21 ro
 On the 11 pt Copper Vale overview, Copper Ford clears the road and its leader shortens from 86.0 to 32.7 pt. On 14 pt Alder Fork, West Shelf crosses the stream once instead of three times. Its center favors its own dot by 18.4 pt, up from 4.8 pt. On 14 pt Juniper Wash, Sage Hollow and Mule Creek sit beside their stops without leaders. This costs space at Dry Gulch and Rim Spur. Their leaders grow from 11.6 to 45.0 pt and from 38.7 to 82.7 pt respectively. Dry Gulch still favors its own dot at the center, but the advantage narrows from 5.3 to 2.0 pt. Its top word alone is 2.1 pt closer to another dot. Trace Rim Spur carefully. Its center is still closer to a competing dot by 30.9 pt.
 
 The independent [layout comparison](quality.md) checks each of 146 printed names. Neither road nor stream contacts increased at any stop. Every previously positive center, edge and row association stayed positive. Every center nearer another stop had a leader. No name or background obstructed a road or stream. All 16 placements passed on the first attempt. Both Juniper Wash overviews and the 14 pt Copper Vale overview reached a search limit with a complete layout. The separate four study sheets covering Beech Run and Fern Steps retained identical PDFs and page images. These measurements leave human review open.
+
+## Shorter leaders on Juniper Wash · 2026-12-31
+
+Compared the [version 5 placement](adr/054-compact-leaders.md) with [PR #43](https://github.com/ivanoats/ChartChandler/pull/43) at `7226a94`. The 14 pt Juniper Wash overview at 1:40,000 was the only changed PDF in 16 matched requests. The other 15 PDFs matched byte for byte. The two editions share the same MapSpecs, source geometry, type, scale and frames.
+
+| Juniper Wash overview | Version 4 | Version 5 |
+| --- | ---: | ---: |
+| Rim Spur leader (pt) | 82.71 | 59.99 |
+| Dry Gulch leader (pt) | 45.04 | 24.16 |
+| All six leaders (pt) | 331.13 | 287.52 |
+| Near-parallel length (pt) | 14.60 | 9.81 |
+| Stream contacts | 2 | 2 |
+| Road contacts | 0 | 0 |
+
+The first word of Dry Gulch now favors its own stop by 4.91 pt. It previously favored Mule Creek by 2.06 pt. Rim Spur still needs its leader. The center of the name is 29.65 pt closer to Sage Hollow, down from 30.88 pt. The center advantages of the two nearby direct labels narrowed from 21.06 to 16.78 pt at Sage Hollow and from 21.87 to 19.12 pt at Mule Creek. Read all four names together at print size. The printed rectangles have at least 4.05 pt of horizontal separation or 1.01 pt of vertical separation across the two pairs.
+
+Across 28 sheets and 146 printed names, no positive association changed sign and no stop gained a crossing. The totals stayed at two road and 14 stream contacts. No text or background obstructed either network. No name, background or cased leader touched open water. The [independent comparison](quality.md) includes a separate check on each displaced leader. This rules-only result leaves reader judgment and model effectiveness open.

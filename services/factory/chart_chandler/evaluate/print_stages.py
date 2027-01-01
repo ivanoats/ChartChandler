@@ -15,7 +15,7 @@ from . import digest
 from .atlas import require
 
 # Each generation retains the inspection requirements of its predecessors.
-SHORELINE_VERSIONS = ("3", "4")
+SHORELINE_VERSIONS = ("3", "4", "5")
 ASSOCIATION_VERSIONS = ("2", *SHORELINE_VERSIONS)
 ROAD_VERSIONS = ("1", *ASSOCIATION_VERSIONS)
 

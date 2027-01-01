@@ -264,7 +264,9 @@ def controls(spec, art, source):
 
 def label_check(sheets, frame=FRAME, *, ambiguous=(), report_all=False):
     """Only confirmed placement defects qualify for automatic repair."""
-    count = 0
+    from .network_clearance import interleaved
+
+    count = corners = 0
     problems = []
     for sheet in sheets:
         page = sheet["page"]
@@ -278,11 +280,14 @@ def label_check(sheets, frame=FRAME, *, ambiguous=(), report_all=False):
             for symbol in sheet["symbols"]:
                 if rect.intersects(pdf.Rect(symbol["box"])):
                     problems.append(f"Page {page}: {name} overlaps stop symbol")
-            boxes.append((name, rect))
+            boxes.append((label, rect))
             count += 1
         for (a, rect), (b, other) in combinations(boxes, 2):
             if rect.intersects(other):
-                problems.append(f"Page {page}: {a} / {b} overlap")
+                if sheet.get("road_clearance") == "5" and interleaved(sheet, a, b):
+                    corners += 1
+                    continue
+                problems.append(f"Page {page}: {a['name']} / {b['name']} overlap")
     # Legacy reports show only the first failing group. For network requests
     # a collision must not hide a road or stream obstruction in the same proof.
     if report_all:
@@ -291,6 +296,9 @@ def label_check(sheets, frame=FRAME, *, ambiguous=(), report_all=False):
         raise PlacementDefect(" | ".join(dict.fromkeys(problems)))
     if ambiguous:
         raise PlacementDefect(" | ".join(dict.fromkeys(ambiguous)))
+    if corners:
+        return (f"{count} labels clear of frame, symbols and other labels. "
+                f"Verified text and background clearance by row for {corners} interleaved pairs.")
     return f"{count} label bounds clear of frame, symbols and other labels"
 
 
@@ -518,6 +526,8 @@ def print_sheets(art, spec, count):
                     sheet["paper_rects"].append(offset(r))
                 if "backings" in sheet and items[0][0] == "re" and matches("paper", d["fill"]):
                     if answers.get("road_clearance"):
+                        if road_version == "5":
+                            require(len(items) == 1 and not d.get("compound_fill"), "Compound label background")
                         require(abs(d["fill_opacity"]-.86) < .001 and not d["stroke_opacity"],
                                 "Changed label background")
                     sheet["backings"].append(offset(r))
