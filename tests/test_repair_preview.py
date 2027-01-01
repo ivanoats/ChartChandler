@@ -60,8 +60,6 @@ class RepairPreviewTests(unittest.TestCase):
                 self.assertEqual(response.headers["cache-control"], "no-store")
                 self.assertEqual(response.headers["x-content-type-options"], "nosniff")
                 self.assertEqual(response.headers["content-type"].split(";")[0], media)
-                self.assertEqual(response.headers.get("content-security-policy"),
-                                 "sandbox allow-scripts" if media == "text/html" else None)
             self.assertEqual(self.client.get(self.url + prefix + "atlas.json").json(), {"number": i})
             report = self.client.get(self.url + prefix + "evaluation.json").json()
             self.assertEqual(report["checks"][0]["observation"], f"collision {i}")

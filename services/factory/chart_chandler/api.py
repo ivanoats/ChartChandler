@@ -150,11 +150,8 @@ def create_app(schema_path: Path, db_path: Path) -> FastAPI:
             data = jobs.artifact(job_id, stage, asset)
         except (KeyError, ValueError, OSError) as exc:
             raise HTTPException(404, "Preview unavailable") from exc
-        headers = {"X-Content-Type-Options":"nosniff", "Cache-Control":"no-store"}
-        if files[asset] == "text/html":
-            # Opened directly, a map must not act as this API's origin. Studio sets its own policy.
-            headers["Content-Security-Policy"] = "sandbox allow-scripts"
-        return Response(data, media_type=files[asset], headers=headers)
+        return Response(data, media_type=files[asset], headers={
+            "X-Content-Type-Options":"nosniff", "Cache-Control":"no-store"})
 
     @app.get("/v1/jobs/{job_id}")
     def status(job_id: str):

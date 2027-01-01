@@ -50,7 +50,7 @@ try {
           const cs=getComputedStyle(n);
           const stroke=n.localName==="polyline";
           return n.checkVisibility({opacityProperty:true,visibilityProperty:true}) &&
-            (stroke ? +cs.strokeOpacity>0 && Number.parseFloat(cs.strokeWidth)>0 : +cs.fillOpacity>0) &&
+            (stroke ? Number(cs.strokeOpacity)>0 && Number.parseFloat(cs.strokeWidth)>0 : Number(cs.fillOpacity)>0) &&
             color(n)!=="none" && color(n)!=="rgba(0, 0, 0, 0)";
         }
         // Reconstruct page units from browser pixels, independent of the SVG viewBox.
