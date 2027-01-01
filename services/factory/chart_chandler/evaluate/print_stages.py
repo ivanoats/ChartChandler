@@ -36,7 +36,7 @@ def check_versions(answers, versions):
     else:
         require("stream_clearance" not in versions, "Unrequested stream clearance")
     if answers.get("road_clearance"):
-        require(versions.get("road_clearance") in ("1", "2", "3"), "Missing or different road clearance version")
+        require(versions.get("road_clearance") in ("1", "2", "3", "4"), "Missing or different road clearance version")
     else:
         require("road_clearance" not in versions, "Unrequested road clearance")
     if "stream_clearance_fallback" in versions:

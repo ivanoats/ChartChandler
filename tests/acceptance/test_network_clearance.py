@@ -22,10 +22,11 @@ class NetworkClearance(TestCase):
         print_stages.check_versions(both, versions)
         print_stages.check_versions(both, dict(versions, road_clearance="2"))
         print_stages.check_versions(both, dict(versions, road_clearance="3"))
+        print_stages.check_versions(both, dict(versions, road_clearance="4"))
         print_stages.check_versions(stream, {"stream_clearance": "1"})
         for answers, tools in [
             (stream, versions), ({"road_clearance": True}, versions),
-            (both, {"stream_clearance": "1"}), (both, dict(versions, road_clearance="4")),
+            (both, {"stream_clearance": "1"}), (both, dict(versions, road_clearance="5")),
             (both, dict(versions, road_clearance=2)),
             (dict(both, road_clearance=False), versions)
         ]:
@@ -107,12 +108,12 @@ class NetworkClearance(TestCase):
                 control = dict(objects={"lake": ("water", fill)} if projected else {})
                 layers = {} if projected else {"water": [list(fill.exterior.coords)]}
                 with self.subTest(source=projected, lake=fill.bounds):
-                    for version in ("1", "2", "3"):
+                    for version in ("1", "2", "3", "4"):
                         s = dict(sheet, layers=layers, road_clearance=version)
                         m = network.measure(s, control)
                         self.assertEqual((m["water_hits"], m["water_backings"], m["water_leaders"]), counts)
                         issues = network.inspect(s, control, anchors)[1]
-                        self.assertEqual(len(issues), (counts[1]+counts[2]) if version == "3" else 0)
+                        self.assertEqual(len(issues), (counts[1]+counts[2]) if version in ("3", "4") else 0)
                         self.assertTrue(all("Rise" in i and "open water" in i for i in issues))
         for bad in [[(0, 0), (7, 6), (4, 2)], [(0, 0), (7, 6), (0, 6), (7, 0), (0, 0)]]:
             with self.assertRaisesRegex(ValueError, "open water fill"):
@@ -188,6 +189,38 @@ class NetworkClearance(TestCase):
         with self.assertRaisesRegex(ValueError, "ambiguous stepped background"):
             group(0, 16)
 
+    def test_only_v4_accepts_a_shorter_top_row_extending_point_fifteen_em_right(self):
+        def grouped(size=11, version="4", offset=.15, width=20, seam=0):
+            pad, step = size*.05, size*1.15
+            half = size*8/11-1+step/2
+            baseline = 30+3.8*size/11
+            right = 50+size*offset
+            first = dict(name="Fern", size=size, font="LiberationSans-Bold", color=23,
+                         box=(right-width, 30-step/2-6, right, 30-step/2+6), baseline=baseline-step/2)
+            last = dict(first, name="Steps", box=(20, 30+step/2-6, 50, 30+step/2+6), baseline=baseline+step/2)
+            top = (right-width-pad, 30-half, right+pad, 30)
+            bottom = (20-pad, 30+seam, 50+pad, 30+half)
+            sheet = dict(labels=[last, first], backings=[bottom, top], leaders=[], layers={},
+                         page=1, road_clearance=version)
+            network.group_lines(sheet, version, size, 23)
+            return sheet
+
+        for size in (11, 14):
+            sheet = grouped(size)
+            label, = sheet["labels"]
+            self.assertEqual(label["box"][::2], (20, 50+size*.15))
+            top, bottom = label["steps"]
+            self.assertEqual(sheet["backings"], [(bottom[0], top[1], top[2], bottom[3])])
+            # The overhang itself must still clear the water.
+            pond = box(51, 22, 52, 28)
+            control = dict(objects={"pond": ("water", pond)})
+            issues = network.inspect(sheet, control, {"Fern Steps": (28, 51)})[1]
+            self.assertEqual(issues, ["Page 1: Fern Steps covers open water"])
+        for change in (dict(version="3"), dict(offset=.14), dict(offset=.16), dict(offset=-.15),
+                       dict(width=29.99), dict(width=30), dict(width=32), dict(seam=.01)):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "stepped background"):
+                grouped(**change)
+
     def test_right_aligned_step_rejects_a_leader_ending_in_the_notch(self):
         a = dict(name="Fern", size=11, font="LiberationSans-Bold", color=23,
                  box=(30, 17.675, 50, 29.675), baseline=27.475)
@@ -249,6 +282,14 @@ class NetworkClearance(TestCase):
         self.assertEqual((rise["stop_id"], rise["leader_pt"], direct["leader_pt"]), ("A", 42, 0))
         self.assertEqual((rise["stream_crossings"], rise["stream_outside_dot"], rise["road_outside_dot"]), (2, 1, 1))
         self.assertEqual((rise["water_pt"], rise["water_backing_pt2"]), (12, 48))
+        self.assertCountEqual(rise["contacts"], [dict(kind="stream", point=(1, 20)),
+                                                 dict(kind="stream", point=(25, 20)),
+                                                 dict(kind="road", point=(36, 20))])
+        self.assertEqual(direct["contacts"], [])
+        run = dict(control, objects={"road": ("road", LineString([(1, 20), (5, 20)]))})
+        contact = network.associations(sheet, run)["Rise"]
+        self.assertEqual(contact["contacts"], [dict(kind="road", point=(3, 20))])
+        self.assertEqual((contact["road_crossings"], contact["road_outside_dot"]), (1, 1))
         self.assertEqual((direct["stacked_with"], rise["stacked_with"]), (["Rise"], ["Pass"]))
         self.assertEqual((rise["nearest_other"], rise["margin_pt"]), ("Pass", -18))
         self.assertEqual((rise["text_nearest_other"], rise["text_margin_pt"]), ("Pass", -18))
@@ -496,7 +537,7 @@ class NetworkClearance(TestCase):
         backing = (18, 13, 52, 27)
         self.assertFalse(lake.intersects(box(*backing)))
         control = dict(stops={"rise": ("Rise", (8, 20))}, objects={"pond": ("water", lake)})
-        for version in ("1", "2", "3"):
+        for version in ("1", "2", "3", "4"):
             save(art/"run.json", dict(versions=dict(road_clearance=version)))
             sheet, = atlas.print_sheets(art, spec, 1)
             ring, = sheet["layers"]["water"]
@@ -509,7 +550,7 @@ class NetworkClearance(TestCase):
             m = network.measure(sheet, control)
             self.assertEqual((m["water_hits"], m["water_backings"]), (0, 1))
             issues = network.inspect(sheet, control, {"Rise": (8, 20)})[1]
-            self.assertEqual(issues, ["Page 1: Rise covers open water"] if version == "3" else [])
+            self.assertEqual(issues, ["Page 1: Rise covers open water"] if version in ("3", "4") else [])
 
     def test_public_sheets_improve_on_experimental_placement(self):
         measurements = []
@@ -526,7 +567,7 @@ class NetworkClearance(TestCase):
             sheets = atlas.layout(spec, art, len(controls))
             versions = atlas.read(art, "run.json")["versions"]
             self.assertNotIn("stream_clearance_fallback", versions)
-            self.assertEqual(versions["road_clearance"], "3")
+            self.assertEqual(versions["road_clearance"], "4")
             for sheet, control in zip(sheets, controls, strict=True):
                 m = network.measure(sheet, control)
                 for key in ("road_hits", "stream_hits", "road_backings", "stream_backings",

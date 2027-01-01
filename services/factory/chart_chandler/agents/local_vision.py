@@ -4,6 +4,7 @@ from collections import Counter
 from copy import deepcopy
 from io import BytesIO
 import json
+from math import isclose
 import os
 from pathlib import Path
 import re
@@ -78,7 +79,7 @@ def _stepped_names(rows, *, stagger):
             shift = top["x1"] - lower["x1"]
             right = (lower["width"] > top["width"] + .05
                      and (abs(shift) < .001 or (stagger and abs(shift - .15*size) < .001)))
-            if ((left or right) and first["fontname"] == last["fontname"] and size == last["size"]
+            if ((left or right) and first["fontname"] == last["fontname"] and isclose(size, last["size"])
                     and abs(top["bottom"] - lower["top"]) < .001
                     and abs(last["top"] - first["top"] - 1.15*size) <= .05):
                 yield dict(text=first["text"] + " " + last["text"], top=first["top"], bottom=last["bottom"],
@@ -109,7 +110,7 @@ def _backed_names(page, words, *, clearance):
         if (abs(mask["height"] - (16*size/11 - 2 + advance)) > .05
                 or abs(last["top"] - first["top"] - advance) > .05
                 or abs(max(line["x1"]-line["x0"] for line in lines) + 2*pad - mask["width"]) > .05
-                or any(line["fontname"] != first["fontname"] or line["size"] != size
+                or any(line["fontname"] != first["fontname"] or not isclose(line["size"], size)
                        or abs(line["x0"]+line["x1"]-mask["x0"]-mask["x1"]) > .1 for line in lines)):
             continue
         yield dict(text=" ".join(line["text"] for line in lines), top=first["top"], bottom=last["bottom"],

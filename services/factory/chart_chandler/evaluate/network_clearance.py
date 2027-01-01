@@ -27,17 +27,25 @@ def _parallel(leader, network):
     return strips
 
 
-def _join_steps(sheet, height):
-    """Require two contiguous half-height fills sharing the edge opposite the notch."""
+def _join_steps(sheet, height, overhang):
+    """Require adjoining half-height fills. Only v4 can offset the shorter top line."""
+    def aligned(top, bottom):
+        if abs(bottom[1]-top[3]) >= .001:
+            return False
+        if abs(bottom[0]-top[0]) < .001:
+            return bottom[2] < top[2]-.05
+        if abs(bottom[2]-top[2]) < .001:
+            return bottom[0] < top[0]-.05
+        return (overhang is not None and abs(top[2]-bottom[2]-overhang) < .001
+                and top[0] < bottom[2] and top[2]-top[0] < bottom[2]-bottom[0]-.05)
+
     halves = [r for r in sheet["backings"] if abs(r[3]-r[1]-height/2) < .05]
     if not halves:
         return
     require(len(set(halves)) == len(halves), "Duplicate stepped background")
     steps = {}
     for top in halves:
-        matches = [r for r in halves if abs(r[1]-top[3]) < .001
-                   and ((abs(r[0]-top[0]) < .001 and r[2] < top[2]-.05)
-                        or (abs(r[2]-top[2]) < .001 and r[0] < top[0]-.05))]
+        matches = [r for r in halves if aligned(top, r)]
         if not matches:
             continue
         require(len(matches) == 1, "Ambiguous stepped background")
@@ -64,15 +72,15 @@ def group_lines(sheet, version, size, ink):
     """
     step, pad = 1.15 * size, .05 * size
     height = 16 * size / 11 - 2 + step
-    if version == "3":
-        _join_steps(sheet, height)
+    if version in ("3", "4"):
+        _join_steps(sheet, height, .15*size if version == "4" else None)
     labels = sheet["labels"]
     merged = {}
     used = set()
     for x, y, u, v in sheet["backings"]:
         if abs(v - y - height) >= .05:
             continue
-        require(version in ("2", "3"), "Unexpected two-line name in earlier placement")
+        require(version in ("2", "3", "4"), "Unexpected two-line name in earlier placement")
         baseline = (v+y) / 2 + 3.8 * size / 11
         indexes = []
         pair = sheet.get("steps", {}).get((x, y, u, v))
@@ -95,6 +103,8 @@ def group_lines(sheet, version, size, ink):
         a, b = first["box"], last["box"]
         require(abs(last["baseline"]-first["baseline"]-step) < .05, "Changed stop line spacing")
         if pair:
+            if pair[0][2] > pair[1][2]+.001 and pair[0][0] > pair[1][0]+.001:
+                require(a[2]-a[0] < b[2]-b[0], "Offset requires a shorter first word")
             require(all(abs(bounds[0]-r[0]-pad) < .05 and abs(r[2]-bounds[2]-pad) < .05
                         for r, bounds in zip(pair, (a, b), strict=True)), "Changed stepped background padding")
         else:
@@ -125,7 +135,9 @@ def _links(sheet, masks, anchors):
 
 def _crossings(leader, network):
     parts = [part for part in get_parts(leader.intersection(network)) if not part.is_empty]
-    return len(parts), sum(any(math.dist(xy, leader.coords[0]) > 4 for xy in p.coords) for p in parts)
+    # Locate shared runs at their midpoint, but test the full run for visibility.
+    points = [(p.interpolate(p.length/2) if p.length else p).coords[0] for p in parts]
+    return points, sum(any(math.dist(xy, leader.coords[0]) > 4 for xy in p.coords) for p in parts)
 
 
 def _stacked(a, b):
@@ -160,12 +172,12 @@ def _water(sheet, control):
     """Union the projected fills and actual PDF polygons, including their shores.
 
     A clipped source may contain an isolated vertex or line with no fill.
-    V3 requires valid printed rings. Earlier proofs only registered the
+    V3 and v4 require valid printed rings. Earlier proofs only registered the
     shorelines, so omit malformed rings from their optional area metrics.
     """
     fills = [part for kind, geometry in control["objects"].values() if kind == "water"
              for part in get_parts(geometry) if part.area > 0]
-    strict = sheet.get("road_clearance") == "3"
+    strict = sheet.get("road_clearance") in ("3", "4")
     for coords in sheet.get("layers", {}).get("water", []):
         if len(coords) < 4 or coords[0] != coords[-1]:
             require(not strict, "Unclosed open water fill")
@@ -213,7 +225,7 @@ def associations(sheet, control):
         other, distance = margin(rect, name)
         rival, center = margin(rect.centroid, name)
         line = links.get(name)
-        row = dict(stop_id=key, leader_pt=line.length if line is not None else 0.,
+        row = dict(stop_id=key, contacts=[], leader_pt=line.length if line is not None else 0.,
                    water_text_pt2=text.intersection(water).area,
                    text_nearest_other=text_rival, text_margin_pt=text_margin, row_center_margins_pt=centers,
                    water_backing_pt2=masks[name].intersection(water).area,
@@ -222,8 +234,9 @@ def associations(sheet, control):
                    center_nearest_other=rival, center_margin_pt=center,
                    stacked_with=sorted(k for k, b in labels.items() if k != name and _stacked(label, b)))
         for kind, layer in layers.items():
-            total, visible = _crossings(line, layer) if line is not None else (0, 0)
-            row[kind+"_crossings"], row[kind+"_outside_dot"] = total, visible
+            points, visible = _crossings(line, layer) if line is not None else ([], 0)
+            row["contacts"].extend(dict(kind=kind, point=xy) for xy in points)
+            row[kind+"_crossings"], row[kind+"_outside_dot"] = len(points), visible
         rows[name] = row
     return rows
 
@@ -258,9 +271,9 @@ def measure(sheet, control):
             result[kind+"_backings"] = sum(mask.distance(network) <= radius for mask in backings)
         count = affected = visible = 0
         for leader, strips in zip(leaders, close, strict=True):
-            total, outside = _crossings(leader, network)
-            count += total
-            affected += bool(total)
+            points, outside = _crossings(leader, network)
+            count += len(points)
+            affected += bool(points)
             visible += outside
             strips.extend(_parallel(leader, network))
         result[kind+"_crossings"] = count
@@ -320,9 +333,9 @@ def inspect(sheet, control, anchors):
             issues.append(f"Page {page}: {name} needs a leader")
     if any(a.intersects(b) for a, b in combinations(linked.values(), 2)):
         issues.append(f"Page {page}: leaders cross")
-    if sheet.get("road_clearance") in ("2", "3"):
+    if sheet.get("road_clearance") in ("2", "3", "4"):
         issues.extend(_association_issues(sheet, anchors, linked))
-    if sheet.get("road_clearance") == "3":
+    if sheet.get("road_clearance") in ("3", "4"):
         water = _water(sheet, control)
         for label in sheet["labels"]:
             name = label["name"]
