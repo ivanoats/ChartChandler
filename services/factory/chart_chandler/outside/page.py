@@ -268,8 +268,8 @@ def review_page(report, url, folder: Path):
         report.skip("Dark mode at other zoom levels")
     if any(v["frames"] for v in views):
         report.skip("Text and controls inside embedded frames")
-    if any(v["truncated"] for v in views):
-        report.skip("Page text after the first 1,500 pieces in a view")
+    if any(v["truncated"] or (v["map"] or {}).get("truncated") for v in views):
+        report.skip("Text after the first 1,500 pieces on the page or 800 labels on the map, in one view")
     if data["blocked"]:
         report.skip(f"{data['blocked']} requests that would have sent data from the page. They were held back, "
                     "which may hide a feature")

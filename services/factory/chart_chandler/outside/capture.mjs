@@ -134,6 +134,7 @@ function readLayers() {
   const canvas = map.getCanvas().getBoundingClientRect(), v = window.visualViewport;
   const layers = Object.fromEntries(map.getStyle().layers.map(l => [l.id, l]));
   const labels = new Map(), marks = new Map();
+  let truncated = false;
   const color = value => value == null ? null : String(value);
   const project = c => { const p = map.project(c);
     return [(p.x + canvas.left - v.offsetLeft) * v.scale, (p.y + canvas.top - v.offsetTop) * v.scale]; };
@@ -142,26 +143,29 @@ function readLayers() {
     if (f.layer.type === "symbol") {
       const text = layout["text-field"] == null ? "" : String(layout["text-field"]).trim();
       if (!text || paint["text-opacity"] === 0) continue;
-      const key = id + "\n" + text;
-      if (labels.has(key) || labels.size >= 800) continue;
       const g = f.geometry;
       const points = g.type === "Point" ? [g.coordinates] : g.type === "LineString" ? g.coordinates
         : g.type === "MultiPoint" ? g.coordinates : g.type === "MultiLineString" ? g.coordinates.flat()
           : g.type === "Polygon" ? g.coordinates[0] : g.type === "MultiPolygon" ? g.coordinates.flatMap(rings => rings[0]) : [];
       // Only the extent matters. The label's own pixels are found inside it.
-      const [xs, ys] = [0, 1].map(axis => points.map(c => project(c)[axis]));
-      labels.set(key, {
+      const [xs, ys] = [0, 1].map(axis => points.map(c => Math.round(project(c)[axis])));
+      const label = {
         layer: id, text: text.slice(0, 80), size: (layout["text-size"] ?? 16) * v.scale, color: color(paint["text-color"] ?? "#000"),
         opacity: paint["text-opacity"] ?? 1, halo: color(paint["text-halo-color"]), haloWidth: (paint["text-halo-width"] ?? 0) * v.scale,
-        line: g.type.includes("Line"), points: points.length ? [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]] : [],
-      });
+        line: g.type.includes("Line"),
+        points: points.length ? [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]] : [],
+      };
+      // Neighboring tiles can return one label twice. The same name elsewhere is another label.
+      const key = JSON.stringify(label);
+      if (labels.size < 800) labels.set(key, label);
+      else if (!labels.has(key)) truncated = true;
     } else if (["line", "circle", "fill"].includes(f.layer.type)) {
       const value = color(paint[f.layer.type + "-color"] ?? "#000");
       const opacity = paint[f.layer.type + "-opacity"] ?? 1;
       if (opacity > .2 && !paint[f.layer.type + "-pattern"]) marks.set(f.layer.type + value, {type: f.layer.type, color: value, layer: id});
     }
   }
-  return {labels: [...labels.values()], marks: [...marks.values()],
+  return {truncated, labels: [...labels.values()], marks: [...marks.values()],
     unread: Object.values(layers).filter(l => ["raster", "custom"].includes(l.type)).map(l => l.id)};
 }
 
@@ -169,9 +173,10 @@ function readLayers() {
 function hideText(hide) {
   const map = window.__outsideMap;
   if (hide) {
+    // `color` stays, because a background or border can use it.
     const sheet = window.__outsideSheet = new CSSStyleSheet();
-    sheet.replaceSync("*,*::before,*::after{transition:none!important;color:transparent!important;"
-      + "-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:transparent!important}"
+    sheet.replaceSync("*,*::before,*::after,*::placeholder{transition:none!important;"
+      + "-webkit-text-fill-color:transparent!important;text-decoration-color:transparent!important;text-shadow:none!important;caret-color:transparent!important}"
       + "svg text,svg tspan{fill:transparent!important;stroke:transparent!important}");
     document.adoptedStyleSheets.push(sheet);
     window.__outsideOpacity = [];
