@@ -68,6 +68,11 @@ class Ollama:
             raise ValueError("Local model changed during this run")
         self.revision = identity["revision"]
 
+    def _decode(self, answer, complete):
+        if not complete:
+            raise ValueError("Incomplete or unexpected model reply")
+        return read_requirements(answer.encode())
+
     def answer(self, request, png, deadline):
         self._check(deadline, bool(png))
         content = json.dumps(request["input"], ensure_ascii=False)
@@ -90,12 +95,12 @@ class Ollama:
                                 dict(role="user", content=content, images=images)]
             result = _local("/api/chat", deadline, body)
             answer = result.get("message", {}).get("content")
-        if (result.get("model") != self.name or result.get("done_reason") != "stop"
-                or not isinstance(answer, str) or result.get("message", {}).get("tool_calls")):
+        if (result.get("model") != self.name or not isinstance(answer, str)
+                or result.get("message", {}).get("tool_calls")):
             raise ValueError("Incomplete or unexpected model reply")
         self._check(deadline, bool(png))
         return (dict(provider="ollama", name=self.name, revision=self.revision, options=options,
-                     payload_sha256=digest(body)), read_requirements(answer.encode()))
+                     payload_sha256=digest(body)), self._decode(answer, result.get("done_reason") == "stop"))
 
 
 class Waiting(ValueError):

@@ -66,6 +66,13 @@ class HoldoutWire(TestCase):
             with self.subTest(change=change):
                 self.assertEqual(decode(CONCERN | change, request), INVALID)
 
+    def test_quoted_and_possessive_names_keep_the_longest_stop(self):
+        for text in ("'Pine Arch'", "Pine Arch's label", "‘Pine Arch’", "Pine Arch’s label"):
+            with self.subTest(text=text):
+                self.assertEqual(decode(CONCERN | dict(observation=text), question()), INVALID)
+                same = text.replace("Pine Arch", "East Bend")
+                self.assertEqual(decode(CONCERN | dict(observation=same), question())["feature"], "East Bend")
+
     def test_clear_and_abstain_need_null_targets_and_audit_text(self):
         for verdict in ("clear", "abstain"):
             output = dict(verdict=verdict, feature=None, kind=None)

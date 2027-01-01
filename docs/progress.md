@@ -405,4 +405,6 @@ The [recorder](critic-holdout.md#capture-a-local-critic) separates proposal, con
 
 Review of [PR #50](https://github.com/ivanoats/ChartChandler/pull/50) added independent tests for competing recorders, invalid progress records, unsafe sheet identifiers, changed validation code and an unusable model reply. All five failed before the fixes and passed afterward. Capture now closes the temporary assignment before contacting the model and records handled failures separately from interruptions.
 
+A follow-up test distinguishes an absent reply from malformed or truncated model text. The recorder preserves the latter as invalid. The decoder also checks contradictions in quoted names and possessives.
+
 A reserved call with no recoverable reply counts as missing. It cannot earn credit or be repeated. A local model readiness check precedes reservation. Practice results cannot qualify a model. The test harness has no map approval or repair authority. Keep all assignment-specific proposals, responses and scores local.

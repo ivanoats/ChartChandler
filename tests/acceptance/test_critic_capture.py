@@ -1,4 +1,5 @@
 """Check isolated capture against generated practice sheets and a transport double."""
+import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -42,8 +43,9 @@ class CriticCapture(TestCase):
         self.assertEqual(model.revision, REVISION[1])
         identity = dict(provider="ollama", name=NAME, revision=REVISION[1], payload_sha256=digest(wire),
                         options=dict(temperature=0, num_ctx=4096, num_predict=512))
-        return identity, dict(verdict="clear", feature=None, kind=None, observation=OBSERVATION,
-                              uncertainty="Small sheet.")
+        answer = dict(verdict="clear", feature=None, kind=None, observation=OBSERVATION,
+                      uncertainty="Small sheet.")
+        return identity, dict(text=json.dumps(answer), complete=True)
 
     def start(self, **changes):
         options = dict(expected=self.expected, reviewer=REVIEWER, confirm=True)
@@ -156,8 +158,33 @@ class CriticCapture(TestCase):
         with patch.object(capture, "_runtime_sha256", return_value="c" * 64), self.assertRaises(ValueError):
             capture.report(self.root, self.dataset, self.expected)
 
-    def test_bad_model_output_leaves_evidence_and_is_never_retried(self):
-        self.runtime.side_effect = ValueError("Incomplete or unexpected model reply")
+    def test_malformed_and_truncated_replies_are_preserved_and_scored_invalid(self):
+        replies = []
+
+        def invalid_reply(model, wire, png, deadline):
+            identity, reply = self.fake(model, wire, png, deadline)
+            if not replies:
+                reply["text"] = '  {"verdict": "clear", broken}\n'
+            else:
+                reply["complete"] = False
+            replies.append(reply.copy())
+            return identity, reply
+
+        self.runtime.side_effect = invalid_reply
+        self.start(limit=2)
+        ids = [q["id"] for q in self.questions[:2]]
+        self.assertEqual([holdout.read(self.root / (i + ".response"))["answer"] for i in ids], replies)
+        self.runtime.side_effect = self.fake
+        resumed = self.start()
+        self.assertEqual((resumed["answered"], resumed["missing"], resumed["failures"]), (6, 0, {}))
+        report = capture.report(self.root, self.dataset, self.expected)["report"]
+        self.assertEqual({c["id"] for c in report["cases"] if c["outcome"] == "invalid"}, set(ids))
+        self.assertFalse(report["screen"]["complete"])
+        self.assertEqual([digest_bytes(c.args[2]) for c in self.runtime.call_args_list],
+                         [q["image_sha256"] for q in self.questions])
+
+    def test_transport_failure_without_a_reply_is_never_retried(self):
+        self.runtime.side_effect = ValueError("Local model unavailable or timed out")
         with self.assertRaises(ValueError):
             self.start()
         failed = self.questions[0]["id"]

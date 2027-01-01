@@ -54,7 +54,7 @@ def wire(request: dict) -> dict:
 def _contradiction(answer, names):
     """A different named stop conflicts with a concern. Never infer a target from prose."""
     pattern = "|".join(re.escape(name) for name in sorted(names, key=len, reverse=True))
-    cited = re.compile(r"(?<![\w'’\-])(?:" + pattern + r")(?![\w'’\-])", re.I)
+    cited = re.compile(r"(?<![\w\-])(?:" + pattern + r")(?![\w\-])", re.I)
     text = "\n".join((answer["observation"], answer["uncertainty"]))
     return any(m.group().casefold() != answer["feature"].casefold() for m in cited.finditer(text))
 

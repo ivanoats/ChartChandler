@@ -11,7 +11,7 @@ from pathlib import Path
 from secrets import token_hex
 from time import monotonic
 
-from chart_chandler import agents, contracts
+from chart_chandler import agents, contracts, hashing
 from chart_chandler.agents import holdout_wire, local_trials, local_vision, models
 from chart_chandler.intake import request
 from chart_chandler.agents.local_trials import _refuse_ci, _write
@@ -45,8 +45,9 @@ def _terms(root, pin, mode, model, nonce, packets):
             or not all(re.fullmatch(r"[a-f0-9]{64}", model[k]) for k in ("revision", "runtime_sha256"))):
         raise ValueError("Expected a pinned local Ollama model")
     questions = [dict(packet=p["sha256"], wire=digest(w)) for _, p, w in packets]
-    return dict(version="blind-critic-1", trial=nonce, folder_sha256=digest(str(root.resolve())),
-                assignment_sha256=pin, mode=mode, model=model, role="critic", maps=len(packets),
+    return dict(version="blind-critic-2", runtime_sha256=_runtime_sha256(), trial=nonce,
+                folder_sha256=digest(str(root.resolve())), assignment_sha256=pin,
+                mode=mode, model=model, role="critic", maps=len(packets),
                 questions_sha256=digest(questions), max_cost_usd_per_job=0, max_calls_per_job=1,
                 max_calls=len(packets), repairs=0, publication=False, synthetic_only=True,
                 transport_sha256=digest_bytes(Path(models.__file__).read_bytes()),
@@ -93,7 +94,7 @@ def _trial(root, dataset, expected, *, scoring=False):
             packets = _packets(replay)
             current = _terms(root, pin, manifest["mode"], proposal["model"], proposal["trial"], packets)
             if digest(current) != expected:
-                raise ValueError("Trial location, transport or questions changed")
+                raise ValueError("Trial location, runtime, transport or questions changed")
             key = screen.read(replay / "private/key.json") if scoring else None
         # The temporary answer key and paired files are gone before any model access.
         yield proposal, packets, key
@@ -102,8 +103,8 @@ def _trial(root, dataset, expected, *, scoring=False):
 
 
 def _runtime_sha256():
-    """Freeze supporting code at the first confirmed start, including offline decode."""
-    modules = (agents, contracts, request, local_trials, local_vision)
+    """Bind supporting code at proposal time, including offline decode."""
+    modules = (agents, contracts, hashing, request, local_trials, local_vision)
     files = [Path(__file__), *(Path(module.__file__) for module in modules)]
     return digest([version("jsonschema"), *(digest_bytes(path.read_bytes()) for path in files)])
 
@@ -111,15 +112,14 @@ def _runtime_sha256():
 def _consent(root, expected, reviewer):
     if not isinstance(reviewer, str) or not reviewer.strip():
         raise ValueError("A named software user must confirm the proposal")
-    record = dict(proposal_sha256=expected, reviewer=reviewer, max_cost_usd_per_job=0,
-                  runtime_sha256=_runtime_sha256())
+    record = dict(proposal_sha256=expected, reviewer=reviewer, max_cost_usd_per_job=0)
     path = root / "consent.json"
     if not os.path.lexists(path):
         if any(p.suffix in {".call", ".response", ".failure"} for p in root.iterdir()):
             raise ValueError("Consent missing for an existing attempt")
         _publish(path, canonical(record))
     if canonical(_read(path)) != canonical(record):
-        raise ValueError("Trial consent changed or capture runtime differs")
+        raise ValueError("Trial consent changed")
     return record
 
 
@@ -156,8 +156,6 @@ def _record_failure(call, receipt, error):
     # Never trust or echo arbitrary daemon text as an answer or diagnostic.
     if isinstance(error, TimeoutError) or isinstance(error.__cause__, OSError):
         category = "unavailable"
-    elif isinstance(error.__cause__, json.JSONDecodeError):
-        category = "malformed-answer"
     else:
         category = "rejected"
     record = dict(receipt_sha256=digest(receipt), category=category)
@@ -168,9 +166,20 @@ def _failure(path, receipt):
     record = _read(path)
     checksum = record.pop("sha256", None)
     if (checksum != digest(record) or record.get("receipt_sha256") != digest(receipt)
-            or record.get("category") not in ("unavailable", "malformed-answer", "rejected")):
+            or record.get("category") not in ("unavailable", "rejected")):
         raise ValueError("Invalid failure record")
     return record["category"]
+
+
+def _judgment(envelope, task):
+    if (not isinstance(envelope, dict) or envelope.keys() != {"text", "complete"}
+            or type(envelope["complete"]) is not bool or not isinstance(envelope["text"], str)):
+        raise ValueError("Invalid capture envelope")
+    try:
+        answer = request.read_requirements(envelope["text"].encode()) if envelope["complete"] else None
+    except ValueError:
+        answer = None
+    return holdout_wire.decode(answer, task)
 
 
 def _scan(root, packets, consent, model):
@@ -195,7 +204,7 @@ def _scan(root, packets, consent, model):
             if type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds < 0:
                 raise ValueError("Invalid call timing")
             times[packet["id"]] = seconds
-            answer = holdout_wire.decode(raw, packet["request"])
+            answer = _judgment(raw, packet["request"])
             answers.append(dict(id=packet["id"], sha256=packet["sha256"], **answer))
     _validate_sequence(root, packets, times, consent)
     activity = dict(planned=len(packets), reserved=len(times), answered=len(answers),
@@ -218,6 +227,10 @@ def _permission(root, consent, model):
 
 
 class _LocalCritic(Ollama):
+    def _decode(self, answer, complete):
+        """Journal model text before interpreting it, including incomplete generations."""
+        return dict(text=answer, complete=complete)
+
     def preflight(self, runtime_sha256):
         """Check the pinned weights and vision support before spending an attempt."""
         self.resume(dict(revision=runtime_sha256))
