@@ -81,7 +81,7 @@ def _behind(row, pixels):
     halo = parse_color(row["halo"])
     if not halo or row["haloWidth"] < LIMITS["halo_px"]:
         return pixels
-    alpha = halo[1] * row["opacity"]
+    alpha = halo[1] * row["opacity"] * row.get("haloOpacity", 1)
     return over(halo[0], alpha, pixels) if pixels.size or alpha < 1 else np.asarray([halo[0]], float)
 
 
@@ -139,7 +139,7 @@ def _review_text(report, folder, views):
             if row.get("grouped"):
                 unread["see-through text with its own background"] += 1
                 continue
-            ink, alpha = color[0], color[1] * row["opacity"]
+            ink, alpha = color[0], color[1] * row["opacity"] * row.get("inkOpacity", 1)
             pixels = _behind(row, pixels)
             if not pixels.size or alpha <= 0:
                 unread["map labels whose letters could not be isolated"] += 1
@@ -221,14 +221,21 @@ def _review_keyboard(report, data, start):
                        "The map cannot be moved or zoomed from the keyboard",
                        "It takes focus, but plus, minus and the arrow keys change nothing.",
                        "Turn keyboard handling back on, or add zoom buttons.", [])
+
+
+def _review_controls(report, views):
+    """Each view adds only the controls that no earlier view showed, such as a menu that exists on phones alone."""
     for key, problem, remedy in (
             ("markers", "clickable marker{s} cannot be reached from the keyboard",
              "Use a button for each marker, or list the same places beside the map."),
             ("unnamed", "control{s} without a name for screen readers", "Give each one a text label or aria-label.")):
-        if rows := start[key]:
-            report.finding("keyboard" if key == "markers" else "names", "moderate", "accessibility_and_audience_fit",
-                           start["where"], f"{len(rows)} " + problem.format(s="s" if len(rows) > 1 else ""),
-                           ", ".join(dict.fromkeys(r["at"] for r in rows)), remedy, _boxes(rows))
+        seen = set()
+        for view in views:
+            if rows := [row for row in view[key] if row["at"] not in seen]:
+                seen.update(row["at"] for row in rows)
+                report.finding("keyboard" if key == "markers" else "names", "moderate", "accessibility_and_audience_fit",
+                               view["where"], f"{len(rows)} " + problem.format(s="s" if len(rows) > 1 else ""),
+                               ", ".join(dict.fromkeys(r["at"] for r in rows)), remedy, _boxes(rows))
 
 
 def _review_errors(report, data, start):
@@ -278,6 +285,7 @@ def review_page(report, url, folder: Path):
     _review_text(report, folder, views)
     _review_credit(report, data, views)
     _review_keyboard(report, data, start)
+    _review_controls(report, views)
     _review_errors(report, data, start)
     measured = set()
     for view in [start] + [v for v in views if v["dark"]][:1]:

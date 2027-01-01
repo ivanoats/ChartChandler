@@ -95,6 +95,7 @@ function readPage() {
       shadow: style.textShadow !== "none",
       // SVG labels draw their halo as a stroke, half of it outside the letter.
       halo: svg && style.stroke !== "none" ? style.stroke : null, haloWidth: svg ? parseFloat(style.strokeWidth) * unit * scale / 2 : 0,
+      inkOpacity: svg ? Number(style.fillOpacity) : 1, haloOpacity: svg ? Number(style.strokeOpacity) : 1,
       disabled: !!element.closest(":disabled,[aria-disabled=true]"),
     };
     texts.push(...boxes.map(rect => ({...entry, box: place(rect)})));

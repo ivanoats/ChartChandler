@@ -65,11 +65,14 @@ else document.querySelector("#map").insertAdjacentHTML("beforeend",
 if (has("page-contrast")) document.querySelector("#note").style.color = "#b9bec3";
 if (has("scaled")) Object.assign(document.querySelector("#note").style, {scale: ".625", transform: "scale(.8)"}); // 16 px drawn at 8
 if (has("names")) {
+  if (screen.width < 700) document.querySelector("header").insertAdjacentHTML("beforeend", '<button id="menu"></button>');
   const label = document.querySelector("#area"), search = document.createElement("input");
   search.value = "Gull Point";
   label.firstChild.remove();
   label.after(search);
 }
+if (has("svg")) document.querySelector("header").insertAdjacentHTML("beforeend",
+  '<svg width="200" height="30"><text y="20" font-size="16" fill="currentColor" fill-opacity=".1">Low tide path</text></svg>');
 if (has("send")) fetch("/collect?token=secret", {method: "POST", body: "x"});
 if (has("errors")) throw new Error("planted failure");
 </script>

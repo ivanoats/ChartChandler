@@ -149,7 +149,7 @@ class Boundary(unittest.TestCase):
         for finished, findings, skips in ((True, 1, 0), (False, 0, 1)):
             report = Mock()
             _review_keyboard(report, dict(library="maplibre", keyboard=dict(keys, finished=finished)),
-                             dict(where={}, markers=[], unnamed=[]))
+                             dict(where={}))
             self.assertEqual((report.finding.call_count, report.skip.call_count), (findings, skips))
 
 
@@ -157,7 +157,7 @@ class Boundary(unittest.TestCase):
                      "Set CHART_BROWSER_TESTS=1 with Chromium installed")
 class WebReview(Folder):
     def test_planted_faults_clean_copy_and_plain_page(self):
-        groups = (("text-size", "page-contrast", "attribution", "color-vision", "district", "send"), ("text-contrast", "keyboard", "errors", "scaled", "names", "phone-credit"))
+        groups = (("text-size", "page-contrast", "attribution", "color-vision", "district", "send"), ("text-contrast", "keyboard", "errors", "scaled", "names", "phone-credit", "svg"))
         with website() as (address, requests), ThreadPoolExecutor(2) as pool:
             def run(query):
                 return review(address + query, self.folder / (query.replace("?", "-").replace(",", "-") or "clean"),
@@ -173,6 +173,8 @@ class WebReview(Folder):
             self.assertEqual(found(record), {WEB_FAULTS[f] for f in group if f != "send"})
         self.assertIn("Smallest is 8.0 px", reasons(second)["Page text is below 12 px on a desktop screen"])
         self.assertIn("select, input", reasons(second).values())
+        self.assertIn("button#menu", reasons(second).values())  # only phones show it
+        self.assertIn("Low tide path", " ".join(reasons(second).values()))
         self.assertIn("Map text is below 11 px on a phone screen", reasons(second))  # a 14 px label shrinks with the page
         credit = reasons(second)["A data credit the map's own sources ask for is not shown"]
         self.assertIn("phone", credit)
