@@ -64,6 +64,9 @@ else document.querySelector("#map").insertAdjacentHTML("beforeend",
   '<button aria-label="Zoom in" style="position:absolute;top:0;left:0;z-index:2">+</button>'); // does nothing
 if (has("page-contrast")) document.querySelector("#note").style.color = "#b9bec3";
 if (has("scaled")) Object.assign(document.querySelector("#note").style, {scale: ".625", transform: "scale(.8)"}); // 16 px drawn at 8
+if (has("shrunk")) document.querySelector("#map").style.transform = "scale(.5)";
+if (has("field")) document.querySelector("header").insertAdjacentHTML("beforeend",
+  '<input aria-label="Search" value="Harbor" style="font-size:7px"><input aria-label="Filter" placeholder="Any beach" style="font-size:16px;color:#888;background:#999">');
 if (has("names")) {
   if (screen.width < 700) document.querySelector("header").insertAdjacentHTML("beforeend", '<button id="menu"></button>');
   const label = document.querySelector("#area"), search = document.createElement("input");

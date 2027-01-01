@@ -163,6 +163,7 @@ class WebReview(Folder):
                 return review(address + query, self.folder / (query.replace("?", "-").replace(",", "-") or "clean"),
                               permission="Synthetic")
             first, second, clean, plain = pool.map(run, ["?fault=" + ",".join(groups[0]), "wide?fault=" + ",".join(groups[1]), "", "plain"])
+            shrunk = run("?fault=shrunk,field")
             with self.assertRaisesRegex(ValueError, "404"):
                 run("missing")
         self.assertEqual(clean["findings"], [])
@@ -180,6 +181,11 @@ class WebReview(Folder):
         self.assertIn("phone", credit)
         self.assertNotIn("desktop", credit)
         self.assertIn("It takes focus", reasons(second)["The map cannot be moved or zoomed from the keyboard"])
+        self.assertEqual(found(shrunk), {("text-size", "serious"), ("text-contrast", "serious")})
+        sizes = reasons(shrunk)
+        self.assertIn("“Harbor”", sizes["Page text is below 12 px on a desktop screen"])
+        self.assertIn("Smallest is 7.0 px", sizes["Map text is below 11 px on a desktop screen"])  # drawn at half size
+        self.assertIn("Any beach", " ".join(sizes.values()))
         self.assertIn("Text in layer district-name is hard to read against its background", reasons(first))
         for record in (first, second, clean, plain):
             self.assertIn("coordinates are right", record["unchecked"][0])

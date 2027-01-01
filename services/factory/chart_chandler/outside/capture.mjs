@@ -61,19 +61,14 @@ function readPage() {
     + [...e.classList].slice(0, 2).map(c => "." + c).join("");
   const visible = e => e.checkVisibility({opacityProperty: true, visibilityProperty: true});
   const texts = [];
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   let truncated = false;
-  for (let node; (node = walker.nextNode());) {
-    const text = node.textContent.replace(/\s+/g, " ").trim(), element = node.parentElement;
-    if (!/[\p{L}\p{N}]/u.test(text) || !visible(element)) continue;
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    // One box for each line of wrapped text, leaving out any covered, clipped or meant for screen readers only.
-    const boxes = [...range.getClientRects()].filter(rect => shown(rect) && element.contains(
+  const keep = (text, element, style, rects) => {
+    // Leave out any part that is covered, clipped or meant for screen readers only.
+    const boxes = rects.filter(rect => shown(rect) && element.contains(
       document.elementFromPoint((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2)));
-    if (!boxes.length) continue;
-    if (texts.length + boxes.length > 1500) { truncated = true; break; }
-    const style = getComputedStyle(element), svg = element instanceof SVGElement;
+    if (!boxes.length) return;
+    if (texts.length + boxes.length > 1500) { truncated = true; return; }
+    const svg = element instanceof SVGElement;
     // A transform changes the painted size but not the font size the browser reports.
     let opacity = 1, matrix = new DOMMatrix(), painted = false, grouped = false;
     for (let e = element; e; e = e.parentElement) {
@@ -99,6 +94,26 @@ function readPage() {
       disabled: !!element.closest(":disabled,[aria-disabled=true]"),
     };
     texts.push(...boxes.map(rect => ({...entry, box: place(rect)})));
+  };
+  const readable = (text, element) => /[\p{L}\p{N}]/u.test(text) && visible(element);
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node; !truncated && (node = walker.nextNode());) {
+    const text = node.textContent.replace(/\s+/g, " ").trim(), element = node.parentElement;
+    if (!readable(text, element)) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    keep(text, element, getComputedStyle(element), [...range.getClientRects()]); // one box for each line of wrapped text
+  }
+  // The words shown inside a field are not in the document's text.
+  const wordless = ["checkbox", "radio", "range", "color", "file", "image", "hidden"];
+  for (const field of document.querySelectorAll("input,select,textarea")) {
+    const filled = field.tagName === "SELECT" ? field.selectedOptions[0]?.label : field.value;
+    const text = (filled || field.placeholder || "").replace(/\s+/g, " ").trim();
+    if (truncated || wordless.includes(field.type) || !readable(text, field)) continue;
+    const r = field.getBoundingClientRect(), edge = getComputedStyle(field);
+    const inset = side => parseFloat(edge[`padding${side}`]) + parseFloat(edge[`border${side}Width`]);
+    keep(field.type === "password" ? "Password" : text, field, filled ? edge : getComputedStyle(field, "::placeholder"),
+      [new DOMRect(r.left + inset("Left"), r.top + inset("Top"), r.width - inset("Left") - inset("Right"), r.height - inset("Top") - inset("Bottom"))]);
   }
   // What a person typed or chose is the control's value, not its name.
   const own = e => e.matches("input[type=button],input[type=submit],input[type=reset]")
@@ -136,13 +151,14 @@ function readPage() {
 function readLayers() {
   const map = window.__outsideMap;
   if (!map) return null;
-  const canvas = map.getCanvas().getBoundingClientRect(), v = window.visualViewport;
+  const surface = map.getCanvas(), canvas = surface.getBoundingClientRect(), v = window.visualViewport;
+  const wide = canvas.width / surface.offsetWidth, tall = canvas.height / surface.offsetHeight; // a transform may shrink the map
   const layers = Object.fromEntries(map.getStyle().layers.map(l => [l.id, l]));
   const labels = new Map(), marks = new Map();
   let truncated = false;
   const color = value => value == null ? null : String(value);
   const project = c => { const p = map.project(c);
-    return [(p.x + canvas.left - v.offsetLeft) * v.scale, (p.y + canvas.top - v.offsetTop) * v.scale]; };
+    return [(p.x * wide + canvas.left - v.offsetLeft) * v.scale, (p.y * tall + canvas.top - v.offsetTop) * v.scale]; };
   for (const f of map.queryRenderedFeatures()) {
     const id = f.layer.id, paint = f.layer.paint ?? {}, layout = f.layer.layout ?? {};
     if (f.layer.type === "symbol") {
@@ -155,8 +171,8 @@ function readLayers() {
       // Only the extent matters. The label's own pixels are found inside it.
       const [xs, ys] = [0, 1].map(axis => points.map(c => Math.round(project(c)[axis])));
       const label = {
-        layer: id, text: text.slice(0, 80), size: (layout["text-size"] ?? 16) * v.scale, color: color(paint["text-color"] ?? "#000"),
-        opacity: paint["text-opacity"] ?? 1, halo: color(paint["text-halo-color"]), haloWidth: (paint["text-halo-width"] ?? 0) * v.scale,
+        layer: id, text: text.slice(0, 80), size: (layout["text-size"] ?? 16) * tall * v.scale, color: color(paint["text-color"] ?? "#000"),
+        opacity: paint["text-opacity"] ?? 1, halo: color(paint["text-halo-color"]), haloWidth: (paint["text-halo-width"] ?? 0) * tall * v.scale,
         line: g.type.includes("Line"),
         points: points.length ? [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]] : [],
       };
