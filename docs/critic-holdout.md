@@ -1,0 +1,59 @@
+# Can the critic find the right stop?
+
+Trace a walking route and the nearby streams, roads and shores. Does a stop name or its white background hide part of a feature? Name the stop and the affected feature class, say the sheet is clear or abstain.
+
+## Try the public examples
+
+From a [configured workspace](../README.md#set-up-the-workspace), create a fresh practice directory.
+
+```sh
+services/factory/.venv/bin/python scripts/critic_holdout.py build runs/practice --practice
+```
+
+Open `runs/practice/index.html` offline. Each of three examples shows an altered map first. Reveal the original to see where a label moved. These repeatable examples are for learning the task. Their results cannot meet the sample minimum.
+
+## Prepare a withheld assignment
+
+```sh
+services/factory/.venv/bin/python scripts/critic_holdout.py build runs/withheld
+```
+
+The command uses fresh local randomness and refuses an existing directory. Record the printed `pin` outside that directory before collecting answers. Set `PIN` to that value for the commands below. Keep the entire set private. Never put the seed, PDFs, questions or key in a PR.
+
+- Each of the 12 new landscapes has five named stops, a walking route, streams, roads, water, woodland and contours. The names use 11 or 14 pt type. A geography must support all three fault classes before one is planted.
+- Each landscape has a clean copy and one altered copy. Four labels hide a stream, four a road and four open water. The stop symbol, trail, other features, typography and all other names stay fixed.
+- Lists `A` and `B` each contain six controls and two of each fault. The twins always go to different lists. Process opaque folder names in sorted order. Use a fresh isolated context for **each** sheet. Give it only `map.png` and the `request` from the adjacent `question.json`. The coordinates locate every printed name as percentages from the top left. Keep the ID and hashes with the recorder.
+- Neither list is a practice set. Freeze prompts and settings before use. Withhold feedback until both lists are complete. Retire the assignment once exposed for tuning. Make a fresh assignment for a later evaluation.
+
+This tool cannot call a model or grant approval. A live comparison needs separate user approval for its model and USD cap, an isolated capture path and a record of model revision, time, cost and every attempt. The local directory boundary assumes a trusted operator. Never give an agent with filesystem access the set root.
+
+## Verify and score
+
+```sh
+services/factory/.venv/bin/python scripts/critic_holdout.py verify runs/withheld --pin "$PIN"
+services/factory/.venv/bin/python scripts/critic_holdout.py score runs/withheld --pin "$PIN" runs/answers.json
+```
+
+Use the same checkout and toolchain. The set pin covers the seed, version, scoring code and file digests. Both commands check the files and rebuild the entire set in temporary storage. Changed evidence or an interrupted build cannot produce a score. Keep answers and reports outside the set. For an offline rehearsal use `runs/practice/private/automatic.json` with the practice directory and practice pin.
+
+The answers file contains a JSON array. Copy `id` and `sha256` from each question. The latter covers the canonical question excluding its own digest, including the image hash. A concern needs the exact printed name and `stream`, `road` or `water`. The scorer also records `route` and `sheet` as misdirected concerns. For `clear` or `abstain` both fields must be null. For example, replace the illustrative IDs, digests and stop name below.
+
+```json
+[
+  {"id":"first-id","sha256":"first-digest","verdict":"concern","feature":"Maple Fen","kind":"stream"},
+  {"id":"second-id","sha256":"second-digest","verdict":"clear","feature":null,"kind":null}
+]
+```
+
+## Interpret the results
+
+The independent verifier reads the printed name, its backing and its nearest stop. It compares PDF drawing operations, allows one matching translation of text and backing, and checks the original masks against route, road and stream stroke widths and lake polygons. The altered mask must cover at least 6 pt of a road or stream centerline or 40 square points of lake. At least eight pixels of that feature’s color must disappear at the 144 dpi question resolution. A line painted over a label can fail this last test despite a geometric intersection.
+
+The screen requires **at least three exact hits out of four in each class**, zero false alarms and all 24 decisions with no abstentions. This allows one miss per class while ruling out trading spurious repairs for recall. These provisional thresholds qualify a critic for more testing only.
+
+- Recall uses every planted fault. A wrong stop counts before a wrong class. Both count as misses, as do clear, missing and abstained responses on faulty sheets.
+- False alarms are concerns on controls divided by all controls. Read this alongside clear, missing and abstained counts. A missing answer never earns credit. A pair is correct only when both sheets are correct.
+- The automatic comparison uses a single PDF and shares geometry conventions with the independent verifier. It does not see the other PDF. A critic gets only pixels and the task. The packet score establishes neither model identity nor human preference.
+- Clean means clear of the tested obstructions. All maps share a template and palette. This exercise cannot establish real-world generalization, repair quality, readability of every label or the usefulness of a map to a walker.
+
+See [ADR-055](adr/055-critic-holdout.md) and the [quality rules](quality.md).
