@@ -353,7 +353,7 @@ Input is a PDF or image with its intended print size, or a web map at a local ad
 
 Start with MapLibre GL and Mapbox GL projects, where the style is JSON that code can read. Other libraries get written advice until there is a reason to support them.
 
-- Read a local checkout without running it. Find the map library and version, style files, layers built in code, data sources, zoom range, and the site's own colors, fonts and dark mode. Cite the file and line for each fact. List styles assembled at run time as unresolved instead of guessing.
+- Read a local checkout without running it. Find the map library and version, style files, layers built in code, data sources, zoom range, and the site's own colors, fonts and dark mode. Cite the file and line for each fact. List styles assembled at run time as unresolved instead of guessing. Those projects get written advice with file and line references, and no style file.
 - Ask for the audience and reader task when the repository does not state them.
 - Suggest up to three styles that differ in purpose, such as quiet background, outdoor detail or strong contrast. For each, give the reason, the tradeoffs, the palette and type choices, and the layers it changes.
 - Deliver each suggestion as a style file with a preview beside the current map at the same views. Render previews with the project's own data only when it is in the checkout or the person allows the network request.
@@ -361,14 +361,14 @@ Start with MapLibre GL and Mapbox GL projects, where the style is JSON that code
 - Check every suggestion with the [MapLibre style validator](https://github.com/maplibre/maplibre-style-spec), the contrast rules from 8.1 and the [E3](#e3--detect-visual-convergence-within-a-brief) comparison, so the options are valid and distinct. Map Mapbox-only features to an explicit unsupported list.
 - Record the license of every font, icon set and borrowed style. Do not suggest one the project may not use.
 
-**Done when** two synthetic repositories with different readers get visibly different suggestions, each style loads in its project without code changes outside the style, and a comparison shows no source or filter changed.
+**Done when** two synthetic repositories with style files and different readers get visibly different suggestions, each style loads in its project without code changes outside the style, and a comparison shows no source or filter changed. A third repository that builds its layers in code gets written advice only, with the unresolved parts listed.
 
 ### 8.3 Work on a pull request to a web map codebase
 
 This covers two cases: reviewing or improving a pull request that is already open, and opening one for a style chosen in 8.2. Build it in three steps and stop after any that proves enough.
 
 1. **Review only.** Compare the base and the proposed branch at the same views. Write a local report with before and after images, new and fixed findings, and the lines responsible. Nothing is posted.
-2. **Local patch.** Turn chosen findings into a small commit on a local branch. Edit style files, map colors, fonts and layer options only. Refuse changes to data, dependencies, build settings or CI, and list them as suggestions. Repeat the 8.1 checks and drop a patch that adds a fault.
+2. **Local patch.** Turn chosen findings into a small commit on a local branch. Edit style files, map colors, fonts and layer options only. Refuse changes to data, dependencies, build settings or CI, and list them as suggestions. Repeat the 8.1 checks. Discard any patch that introduces a new fault.
 3. **Publish.** Show the exact diff, branch, comment text and images. The person confirms that version, then their own `gh` sign-in pushes it or opens a draft pull request. Any change needs a fresh confirmation. ChartChandler never pushes to a default branch, force-pushes, approves or merges. Images in a public pull request are public, so they need their own yes.
 
 The project's own tests and maintainers keep the final say. Note in the pull request which changes were measured, which are design judgment, and that a tool helped prepare them.
