@@ -69,3 +69,17 @@ chart-chandler agent-summary JOB_ID
 Paths in the summary are relative to `runs/`. Attempt 0 has measured conflicts. Attempt 1 tries alternate positions. The scripted critic reports that Willow Draw covers a stream on sheet 1 and abstains on sheet 2. Attempt 2 moves just that name and adds a leader. The independent checks run again. On a regression the packet can reference an earlier attempt. Use the packet’s binding for [human review](human-review.md). No review is recorded by these commands.
 
 See the [independent screening protocol](../fixtures/oracles/agent-trials.md) for the baseline, blind comparisons still needed and limitations of the stream-interference measure.
+
+## Rehearse concurrent reservations
+
+The [budget rehearsal](adr/058-shared-budget-rehearsal.md) exercises the accounting that multiple workers would need. It has no network transport. Existing commands keep their current behavior. To run the rehearsal from a configured checkout, use the independent tests with a temporary registry.
+
+```sh
+services/factory/.venv/bin/python -m unittest tests.acceptance.test_budget_rehearsal
+```
+
+Four workers compete against one balance. For example, a $2 pool can cover only two requests for $0.666667 each. The third would exceed the pool by one millionth of a dollar. The tests also interrupt the caller after a reservation, reopen the registry, look up the receipt and verify that the hold is still counted.
+
+For local simulations, `BudgetRehearsal(factory, total_usd)` sets the registry ceiling on first use. Use a disposable factory. Supply a positive planning decision and the original proposal digest to `reserve`, together with its role, exact model name, stable request digest, maximum cost in millionths of a dollar and any original design offer. Retain the same request digest when recovering the same attempt. Use `lookup` with the draft approval ID and request digest to recover the receipt. Call `settle` only with a simulated final amount. Inspect held, spent and available amounts with `status`.
+
+Do not use this simulation to dispatch a job or manage real funds. See [what would change on a server](architecture.md#what-would-change-on-a-server).

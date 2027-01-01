@@ -207,3 +207,7 @@ The owner confirmed the software user approves the proposed models and one combi
 ## Matched critic comparison · 2027-01-01
 
 [ADR-057](adr/057-matched-critic-comparison.md) proposes offline comparison of distinct model revisions and the PDF checks on the same assignment. Count correct faults, controls and whole pairs separately. Keep all evidence and conclusions local.
+
+## Concurrent budget rehearsal · 2027-01-01
+
+[ADR-058](adr/058-shared-budget-rehearsal.md) proposes simulating shared reservations in the factory registry. Each request must fit the job and registry ceilings. Unknown outcomes keep their holds. Existing planning records still cannot start a paid job.

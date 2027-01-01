@@ -414,3 +414,9 @@ A reserved call with no recoverable reply counts as missing. It cannot earn cred
 The [offline comparison](critic-holdout.md#compare-completed-trials) reads a single pinned assignment and replays the supplied journals. Each method gets credit for a pair only if it identifies the fault and clears the matching control. [ADR-057](adr/057-matched-critic-comparison.md) records the limits.
 
 Four independent acceptance tests passed with temporary practice sheets and imitation clients. They checked known differences in accuracy, an unanswered call, a malformed reply, an abstention, zero elapsed time and a run without any timing samples. Changing a saved report had no effect. Changing baseline or response evidence blocked the comparison. Neither output included individual case labels, packet IDs or observations. Keep actual assignments and reports private.
+
+## Concurrent model budgets · 2027-01-01
+
+Seven independent [budget rehearsal](visual-jobs.md#rehearse-concurrent-reservations) tests covered the job and shared ceilings, duplicate requests, competing workers, restart, lost receipts and conflicting settlement. A separate local exercise used four spawned processes and eight synthetic jobs, submitting each request twice. A simulated $3 pool admitted exactly three $1 reservations. After reopening the registry, settling each for $0.25 left $0.75 spent and $2.25 available. No provider calls or money were involved in these accounting checks.
+
+[ADR-058](adr/058-shared-budget-rehearsal.md) leaves normal workers on replay. The simulation does not establish distributed throughput or reconcile provider invoices.
