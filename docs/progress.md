@@ -420,3 +420,9 @@ Four independent acceptance tests passed with temporary practice sheets and imit
 Ten independent [budget rehearsal](visual-jobs.md#rehearse-concurrent-reservations) tests covered the job and shared ceilings, duplicate requests, competing workers, restart, lost receipts and conflicting settlement. The review added tests for a busy writer, interruption before commit and a second confirmation with a different timestamp. Three worker tests covered a critic and repair racing for the same job balance, loss of the receipt after commit, and different design offers that contain the same map. A separate local exercise used four spawned processes and eight synthetic jobs, submitting each request twice. A simulated $3 pool admitted exactly three $1 reservations. After reopening the registry, settling each for $0.25 left $0.75 spent and $2.25 available. No provider calls or money were involved in these accounting checks.
 
 [ADR-058](adr/058-shared-budget-rehearsal.md) leaves normal workers on replay. The simulation does not establish distributed throughput or reconcile provider invoices.
+
+## Visual reading tasks · 2027-01-01
+
+The [visual screen](visual-holdout.md) adds two public practice pairs and a fresh private assignment generator to Phase 7.6. The print and evaluation agents separately checked 2,000 synthetic layouts and 200 rendered development pairs. The two practice images were inspected at 144 dpi. The first practice set for the older obstruction test reproduced with its pre-change pin.
+
+Forty-four focused offline tests passed across both protocols, including the packet boundaries, rejection of partial changes, scoring and existing recorder and comparison tests. [ADR-059](adr/059-visual-critic-screen.md) limits interpretation to the controlled cues. Keep actual model responses, assignments and findings local.

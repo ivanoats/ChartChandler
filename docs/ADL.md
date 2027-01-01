@@ -211,3 +211,7 @@ The owner confirmed the software user approves the proposed models and one combi
 ## Concurrent budget rehearsal · 2027-01-01
 
 [ADR-058](adr/058-shared-budget-rehearsal.md) proposes simulating shared reservations in the factory registry. Each request must fit the job and registry ceilings. Unknown outcomes keep their holds. Existing planning records still cannot start a paid job.
+
+## Stop association and route hierarchy · 2027-01-01
+
+[ADR-059](adr/059-visual-critic-screen.md) proposes testing a two-stop tie and a weaker walking route on a separate set of matched maps. Check visible changes in the PDF and image, withhold coordinates from the critic and score each task separately.
