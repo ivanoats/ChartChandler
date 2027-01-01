@@ -410,6 +410,7 @@ def _print_origin(number, position):
 
 def print_sheets(art, spec, count):
     from .compositions import placement
+    from .print_stages import ROAD_VERSIONS, SHORELINE_VERSIONS
     from . import pipelines
     colors = spec["style"]["palette"]
     answers = {}
@@ -419,7 +420,7 @@ def print_sheets(art, spec, count):
         answers = request["answers"]
     if answers.get("road_clearance"):
         road_version = read(art, "run.json").get("versions", {}).get("road_clearance")
-        require(road_version in ("1", "2", "3", "4"), "Missing or different road clearance version")
+        require(road_version in ROAD_VERSIONS, "Missing or different road clearance version")
     edition, composition = answers.get("edition"), answers.get("composition")
     width, height = dimensions(spec)
     position = placement(composition, width, height)
@@ -489,7 +490,7 @@ def print_sheets(art, spec, count):
                         sheet["hatched_key"] = True
                     else:
                         sheet["hatches"].append([(p.x-left, p.y-top) for p in items[0][1:]])
-                water_fill = answers.get("road_clearance") and road_version in ("3", "4") and matches("water", d["fill"])
+                water_fill = answers.get("road_clearance") and road_version in SHORELINE_VERSIONS and matches("water", d["fill"])
                 if water_fill:
                     # The key is entirely outside. A clipped lake must not
                     # disappear from QA by extending across the neatline.

@@ -53,6 +53,80 @@ class Refinement(TestCase):
         self.assertEqual(self.policy._contacts(shorter), (0, 0))
         self.assertFalse(shorter.conflicts(revised["a"]))
 
+    def test_tighten_skips_shorter_leaders_that_break_a_constraint(self):
+        moved = Label(76, 116, 22, ((110, 50), (98, 109)))
+        safe = Label(76, 114, 22, ((110, 50), (98, 107)))
+        near = Label(65, 105, 22, ((110, 50), (87, 98)))
+        wrong = Label(63, 105, 22, ((110, 50), (85, 98)))
+        stream = LineString([(95, 80), (98, 80)])
+        for reason, option, fixed, waterway in (
+            ("contact", near, self.before["a"], stream),
+            ("margin", wrong, self.before["a"], LineString()),
+            ("neighbor", near, Label(40, 107, 22), LineString()),
+        ):
+            with self.subTest(reason=reason):
+                policy = network.NetworkClearance(
+                    [self.a, self.b], (160, 160), LineString(), LineString(), waterway, Polygon()
+                )
+                self.assertLess(dist(*option.leader), dist(*safe.leader))
+                self.assertLess(dist(*safe.leader), dist(*moved.leader))
+                # Isolate each rejection so another gate cannot hide a regression.
+                self.assertEqual(policy._contacts(option), (0, int(reason == "contact")))
+                margins = network._margins(option, self.b["point"], [self.a["point"]])
+                self.assertEqual(min(margins) < 0, reason == "margin")
+                self.assertEqual(option.conflicts(fixed), reason == "neighbor")
+                before = dict(self.before, a=fixed)
+                revised = dict(before, b=moved)
+                with patch.object(policy, "_positions", return_value=[(1, safe), (2, option)]):
+                    policy._tighten(before, revised)
+                self.assertEqual(revised, dict(before, b=safe))
+
+    def test_tighten_rechecks_the_casing_of_every_attachment(self):
+        label = Label(62, 109, 24, ((40, 50), (62, 102)))
+
+        def tips(water):
+            policy = network.NetworkClearance(
+                [self.a], (160, 160), LineString(), LineString(), LineString(), water
+            )
+            return {item.leader[1] for _, item in policy._positions(self.a, label, "tighten")
+                    if item.bounds == label.bounds}
+
+        dry = tips(Polygon())
+        self.assertEqual(dry, {(62, 102), (68, 102), (74, 102), (80, 102)})
+        for tip in dry:
+            with self.subTest(tip=tip):
+                # Put the shore just inside this casing, off the centerline.
+                x = (40 + tip[0]) / 2
+                water = box(x + .8, 75.9, x + 1, 76.1)
+                gap = LineString([self.a["point"], tip]).distance(water)
+                self.assertGreater(gap, 0)
+                self.assertLess(gap, 1.125)
+                self.assertEqual(tips(water), dry - {tip})
+
+    def test_a_run_along_a_road_counts_as_one_contact(self):
+        label = Label(80, 20, 22, ((15, 20), (80, 20)))
+        self.assertGreater(LineString(label.leader).intersection(self.policy.roads).length, 0)
+        self.assertEqual(self.policy._contacts(label), (1, 0))
+
+    def test_staggered_rows_never_revert_to_a_solid_backing(self):
+        label = Label(45, 105, 31.65, rows=(("Low", 20), ("Ridge", 30)), stepped=True)
+        self.assertTrue(label.staggered)
+        top, bottom = label.backings
+        for water, expected in (
+            (Polygon(), True),
+            (box(46, 95, 50, 99), True),  # empty corner beside the shorter row
+            (box(60, 95, 65, 99), False),
+            (box(46, 108, 50, 112), False),
+        ):
+            with self.subTest(water=water):
+                policy = network.NetworkClearance(
+                    [self.a], (160, 160), LineString(), LineString(), LineString(), water
+                )
+                full, free = policy._fit([(label.x, label.y)], label, self.a["point"][1])
+                self.assertFalse(full[0])
+                self.assertEqual(free[0], expected)
+                self.assertEqual(box(*top).union(box(*bottom)).disjoint(water), expected)
+
     def test_keep_complete_layout_on_blocked_move_or_exhaustion(self):
         pools = dict(self.pools, b=self.pools["b"][:1])
         with patch.object(self.policy, "_positions", return_value=[(5, self.after["a"])]):

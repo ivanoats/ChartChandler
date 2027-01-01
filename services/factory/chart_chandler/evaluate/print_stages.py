@@ -14,6 +14,11 @@ from PIL import Image
 from . import digest
 from .atlas import require
 
+# Each generation retains the inspection requirements of its predecessors.
+SHORELINE_VERSIONS = ("3", "4")
+ASSOCIATION_VERSIONS = ("2", *SHORELINE_VERSIONS)
+ROAD_VERSIONS = ("1", *ASSOCIATION_VERSIONS)
+
 CHOICES = {"preparation": ("atlas", "survey"), "lettering": ("classic", "compositor"),
            "rasterizer": ("pdfium", "poppler")}
 POPPLER = Path("/opt/homebrew/bin/pdftoppm")
@@ -36,7 +41,7 @@ def check_versions(answers, versions):
     else:
         require("stream_clearance" not in versions, "Unrequested stream clearance")
     if answers.get("road_clearance"):
-        require(versions.get("road_clearance") in ("1", "2", "3", "4"), "Missing or different road clearance version")
+        require(versions.get("road_clearance") in ROAD_VERSIONS, "Missing or different road clearance version")
     else:
         require("road_clearance" not in versions, "Unrequested road clearance")
     if "stream_clearance_fallback" in versions:

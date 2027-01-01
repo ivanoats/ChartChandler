@@ -69,6 +69,10 @@ class Label:
     rows: tuple[tuple[str, float], ...] = ()
     stepped: bool = False
 
+    def __post_init__(self):
+        if self.stepped and (len(self.rows) != 2 or abs(self.rows[0][1] - self.rows[1][1]) <= .1):
+            raise ValueError("Stepped names require two rows of distinct widths")
+
     @property
     def spread(self):
         return self.size * 1.15 / 2 if self.rows else 0

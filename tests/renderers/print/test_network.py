@@ -110,6 +110,43 @@ class NetworkPlacement(TestCase):
             policy = NetworkClearance([stop], (160, 160), LineString(), LineString(), LineString(), water)
             self.assertEqual(policy._leaders(stop, [leader]), [])
 
+    def test_equal_width_rows_use_one_centered_background(self):
+        for width in (22, 22.05):
+            rows = (("Top", 22), ("Bottom", width))
+            label = Label(50, 60, width, rows=rows)
+            self.assertEqual(len(label.backings), 1)
+            for _, w in rows:
+                self.assertAlmostEqual(label.row_x(w) + w / 2, 50 + width / 2)
+            with self.assertRaisesRegex(ValueError, "distinct widths"):
+                Label(50, 60, width + 1.65, rows=rows, stepped=True)
+
+    def test_tightening_reserves_each_full_grid_before_scanning(self):
+        stops = [dict(id=k, point=(x, 20)) for k, x in (("a", 40), ("b", 110))]
+        policy = NetworkClearance(stops, (160, 160), LineString(), LineString(), LineString(), Polygon())
+        direct = {s["id"]: Label(s["point"][0], 40, 20) for s in stops}
+        moved = {s["id"]: Label(s["point"][0], 80, 20, (s["point"], (s["point"][0], 73))) for s in stops}
+        revised = moved.copy()
+        with patch.object(network, "TIGHTEN_SLOT_LIMIT", 23**2), patch.object(
+            policy, "_positions", return_value=[(0, direct["a"])]
+        ) as search:
+            self.assertTrue(policy._tighten(direct, revised))
+            search.assert_called_once_with(stops[0], moved["a"], "tighten")
+        self.assertEqual(revised, {"a": direct["a"], "b": moved["b"]})
+
+    def test_refinement_pair_exhaustion_reports_the_original_complete_layout(self):
+        stops = [dict(id=k, point=(x, 50)) for k, x in (("a", 40), ("b", 110))]
+        policy = NetworkClearance(stops, (160, 160), LineString(), LineString(),
+                                  LineString([(25, 75), (60, 75)]), Polygon())
+        initial = {"a": Label(30, 107, 22, ((40, 50), (40, 100))), "b": Label(99, 36, 22)}
+        pools = [[(1, label)] for label in initial.values()]
+        better = [(2, Label(30, 35, 22)), (3, Label(36, 35, 22))]
+        with patch.object(network, "PAIR_LIMIT", 1), patch.object(
+            policy, "_pool", side_effect=pools
+        ), patch.object(policy, "_positions", return_value=better) as search:
+            self.assertEqual(policy.layout(initial, "preferred"), initial)
+            search.assert_called_once_with(stops[0], initial["a"], "refine")
+        self.assertEqual(policy.fallbacks, ["preferred:limited:best"])
+
     def test_stepped_shapes_trim_only_the_shorter_row(self):
         for widths, corner, common in (
             ((40, 20), box(81, 62, 87, 66), 0),

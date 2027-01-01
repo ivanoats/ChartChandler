@@ -5,6 +5,7 @@ import math
 from shapely import LineString, Point, Polygon, box, get_parts, union_all
 
 from .atlas import registered_stops, require
+from .print_stages import ASSOCIATION_VERSIONS, SHORELINE_VERSIONS
 
 
 # Include the full painted road casing, not just its 1.5 pt interior.
@@ -72,7 +73,7 @@ def group_lines(sheet, version, size, ink):
     """
     step, pad = 1.15 * size, .05 * size
     height = 16 * size / 11 - 2 + step
-    if version in ("3", "4"):
+    if version in SHORELINE_VERSIONS:
         _join_steps(sheet, height, .15*size if version == "4" else None)
     labels = sheet["labels"]
     merged = {}
@@ -80,7 +81,7 @@ def group_lines(sheet, version, size, ink):
     for x, y, u, v in sheet["backings"]:
         if abs(v - y - height) >= .05:
             continue
-        require(version in ("2", "3", "4"), "Unexpected two-line name in earlier placement")
+        require(version in ASSOCIATION_VERSIONS, "Unexpected two-line name in earlier placement")
         baseline = (v+y) / 2 + 3.8 * size / 11
         indexes = []
         pair = sheet.get("steps", {}).get((x, y, u, v))
@@ -177,7 +178,7 @@ def _water(sheet, control):
     """
     fills = [part for kind, geometry in control["objects"].values() if kind == "water"
              for part in get_parts(geometry) if part.area > 0]
-    strict = sheet.get("road_clearance") in ("3", "4")
+    strict = sheet.get("road_clearance") in SHORELINE_VERSIONS
     for coords in sheet.get("layers", {}).get("water", []):
         if len(coords) < 4 or coords[0] != coords[-1]:
             require(not strict, "Unclosed open water fill")
@@ -333,9 +334,9 @@ def inspect(sheet, control, anchors):
             issues.append(f"Page {page}: {name} needs a leader")
     if any(a.intersects(b) for a, b in combinations(linked.values(), 2)):
         issues.append(f"Page {page}: leaders cross")
-    if sheet.get("road_clearance") in ("2", "3", "4"):
+    if sheet.get("road_clearance") in ASSOCIATION_VERSIONS:
         issues.extend(_association_issues(sheet, anchors, linked))
-    if sheet.get("road_clearance") in ("3", "4"):
+    if sheet.get("road_clearance") in SHORELINE_VERSIONS:
         water = _water(sheet, control)
         for label in sheet["labels"]:
             name = label["name"]

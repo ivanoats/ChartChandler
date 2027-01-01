@@ -12,6 +12,9 @@ from .clearance import Clearance
 VISIT_LIMIT = 5000
 PAIR_LIMIT = 2_500_000
 POSITION_LIMIT = 48
+TIGHTEN_SLOT_LIMIT = 4096
+TIGHTEN_RADIUS = 14
+MARGIN_EPSILON = .05  # print points, to allow for PDF coordinate rounding
 
 
 def _crowded(a, b):
@@ -81,7 +84,11 @@ def _margins(label, anchor, others):
 
 
 def _best(choices, *, checked_pairs=0):
-    """Bounded branch and bound. Keep the best complete layout found."""
+    """Bounded branch and bound. Keep the best complete layout found.
+
+    Pools must be sorted by ascending cost. Both the lower bound and the
+    early break rely on this, including when a refinement has negative cost.
+    """
     remaining = VISIT_LIMIT
     pairs = PAIR_LIMIT - checked_pairs
     limited = False
@@ -228,7 +235,7 @@ class NetworkClearance(Clearance):
         # Scan more finely on a retry. Test footprints in bulk before
         # considering any leader geometry. All distances are in print points.
         reach, step = {"preferred": (90, 3), "alternates": (14, 1), "leaders": (90, 2), "refine": (40, 1),
-                       "tighten": (min(int(size), 14), 1)}[mode]
+                       "tighten": (min(int(size), TIGHTEN_RADIUS), 1)}[mode]
 
         # Align the text origin to print points. A finer grid close to
         # the anchor also finds tight gaps that fit a two-line name.
@@ -429,8 +436,8 @@ class NetworkClearance(Clearance):
             pools[key].sort(key=lambda pair: pair[0])
         revised, limited = _best(pools, checked_pairs=checked_pairs)
         if revised and sum(sum(self._contacts(l)) for l in revised.values()) < sum(sum(v) for v in before.values()):
-            self._tighten(best, revised)
-            return revised, limited
+            truncated = self._tighten(best, revised)
+            return revised, limited or truncated
         return best, limited
 
     def _tighten(self, before, revised):
@@ -438,14 +445,20 @@ class NetworkClearance(Clearance):
         def length(label):
             return dist(*label.leader) if label.leader else 0.
 
+        remaining = TIGHTEN_SLOT_LIMIT
         for stop in self.stops:
             key = stop["id"]
             moved = revised[key]
             if length(moved) <= length(before[key]):
                 continue
+            # Reserve the whole square before building any candidates.
+            # Each grid slot can emit at most four leader attachments.
+            remaining -= (2 * min(int(moved.size), TIGHTEN_RADIUS) + 1) ** 2
+            if remaining < 0:
+                return True
             hits = self._contacts(moved)
             others = [s["point"] for s in self.stops if s is not stop]
-            limits = [min(.1, m) for m in _margins(moved, stop["point"], others)]
+            limits = [min(MARGIN_EPSILON, m) for m in _margins(moved, stop["point"], others)]
             ranked = self._positions(stop, moved, "tighten")
             for _, option in sorted(ranked, key=lambda pair: length(pair[1])):
                 if length(option) >= length(moved):
@@ -459,6 +472,7 @@ class NetworkClearance(Clearance):
                        for k, label in revised.items()):
                     revised[key] = option
                     break
+        return False
 
     def _safe(self, stop, base, hits, options, *, improve):
         anchor = stop["point"]
@@ -474,7 +488,7 @@ class NetworkClearance(Clearance):
             trial = _margins(label, anchor, others)
             # Allow for rounding at zero. Never trade away a positive
             # association, or lose another em on an already ambiguous name.
-            if any(value < (.05 if old > -.05 else old - label.size)
+            if any(value < (MARGIN_EPSILON if old > -MARGIN_EPSILON else old - label.size)
                    for value, old in zip(trial, margins, strict=True)):
                 continue
             # Removing one contact outweighs moving every name. The

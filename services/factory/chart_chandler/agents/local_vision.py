@@ -17,6 +17,10 @@ from ..runner import _sync_dir, _write
 from .models import Ollama
 
 
+STEPPED_VERSIONS = ("3", "4")
+BACKED_VERSIONS = ("2", *STEPPED_VERSIONS)
+
+
 def _manifest_blob(root, layer):
     ref = layer["digest"]
     if not re.fullmatch(r"sha256:[a-f0-9]{64}", ref):
@@ -99,7 +103,7 @@ def _backed_names(page, words, *, clearance):
         lines.sort(key=lambda word: word["top"])
         first, last = lines[0], lines[-1]
         size = first["size"]
-        if (clearance in ("3", "4") and len(lines) == 1
+        if (clearance in STEPPED_VERSIONS and len(lines) == 1
                 and abs(mask["height"] - (8*size/11 + .575*size - 1)) <= .05
                 and abs(first["x0"] - mask["x0"] - .05*size) <= .05
                 and abs(mask["x1"] - first["x1"] - .05*size) <= .05):
@@ -129,7 +133,7 @@ def _positions(pdf, sheet, printed, *, clearance=None):
         page = document.pages[sheet - 1]
         words = page.extract_words(keep_blank_chars=True, use_text_flow=True, x_tolerance=.25,
                                    y_tolerance=.25, extra_attrs=["fontname", "size"])
-        if clearance in ("2", "3", "4"):
+        if clearance in BACKED_VERSIONS:
             words = _backed_names(page, words, clearance=clearance)
         for word in words:
             name = word["text"]
@@ -293,7 +297,7 @@ class LocalVision:
         if digest_bytes(raw) != hashes["atlas.pdf"]:
             raise ValueError("Grounding PDF changed")
         clearance = manifest.get("versions", {}).get("road_clearance")
-        backed = clearance in ("2", "3", "4")
+        backed = clearance in BACKED_VERSIONS
         positions = _positions(raw, sheet, set(self.names.values()), clearance=clearance)
         self.sheet = (sheet, hashes[f"page-{sheet:02}.png"], hashes["atlas.pdf"], backed, positions)
 

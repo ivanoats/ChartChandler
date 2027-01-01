@@ -190,13 +190,13 @@ class NetworkClearance(TestCase):
             group(0, 16)
 
     def test_only_v4_accepts_a_shorter_top_row_extending_point_fifteen_em_right(self):
-        def grouped(size=11, version="4", offset=.15, width=20, seam=0):
+        def grouped(size=11, version="4", offset=.15, width=20, seam=0, inset=0):
             pad, step = size*.05, size*1.15
             half = size*8/11-1+step/2
             baseline = 30+3.8*size/11
             right = 50+size*offset
             first = dict(name="Fern", size=size, font="LiberationSans-Bold", color=23,
-                         box=(right-width, 30-step/2-6, right, 30-step/2+6), baseline=baseline-step/2)
+                         box=(right-width+inset, 30-step/2-6, right-inset, 30-step/2+6), baseline=baseline-step/2)
             last = dict(first, name="Steps", box=(20, 30+step/2-6, 50, 30+step/2+6), baseline=baseline+step/2)
             top = (right-width-pad, 30-half, right+pad, 30)
             bottom = (20-pad, 30+seam, 50+pad, 30+half)
@@ -216,6 +216,10 @@ class NetworkClearance(TestCase):
             control = dict(objects={"pond": ("water", pond)})
             issues = network.inspect(sheet, control, {"Fern Steps": (28, 51)})[1]
             self.assertEqual(issues, ["Page 1: Fern Steps covers open water"])
+        # Centered words can still have the wrong padding on either side.
+        for version, offset in (("3", 0), ("4", 0), ("4", .15)):
+            with self.subTest(version=version, offset=offset), self.assertRaisesRegex(ValueError, "background padding"):
+                grouped(version=version, offset=offset, inset=.1)
         for change in (dict(version="3"), dict(offset=.14), dict(offset=.16), dict(offset=-.15),
                        dict(width=29.99), dict(width=30), dict(width=32), dict(seam=.01)):
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, "stepped background"):
