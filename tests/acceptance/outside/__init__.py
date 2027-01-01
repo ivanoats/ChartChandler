@@ -7,6 +7,7 @@ from threading import Thread
 from urllib.parse import urlsplit
 
 from PIL import Image, ImageDraw
+from pypdf import PdfWriter
 from reportlab.lib.colors import CMYKColor, HexColor
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
@@ -40,7 +41,6 @@ def printed(fault=None, *, rotate=0, cmyk=False, scale=1):
     out = BytesIO()
     width, height = (612, 792) if fault == "page-size" else (576, 720)
     c = Canvas(out, pagesize=(width, height), trimBox=(0, 0, width, height))
-    c.setPageRotation(rotate)
     c.saveState()
     c.scale(1/scale, 1/scale)
 
@@ -57,6 +57,11 @@ def printed(fault=None, *, rotate=0, cmyk=False, scale=1):
         c.setStrokeColor(HexColor(color))
         c.setLineWidth(size(.1 if fault == "line-width" else 2))
         c.line(*map(size, points))
+    c.setFillColor(HexColor("#16222c"))
+    c.setFont(font, size(4))
+    c.drawString(size(330), size(100), "Covered note")  # the box drawn next hides it
+    c.setFillColor(HexColor("#eef1ea"))
+    c.rect(size(320), size(90), size(60), size(20), stroke=0, fill=1)
     c.setFillColor(CMYKColor(.6, .5, .4, .8) if cmyk else HexColor("#16222c"))
     c.setFont(font, size(20))
     c.drawString(size(60), size(670), "Larch Harbor walks")
@@ -67,6 +72,11 @@ def printed(fault=None, *, rotate=0, cmyk=False, scale=1):
     c.drawString(size(330), size(600), "Mill Cove")
     c.restoreState()
     c.save()
+    if rotate:  # reportlab would also swap the page edges, and cut off the map
+        writer = PdfWriter(clone_from=out)
+        writer.pages[0].rotate(rotate)
+        out = BytesIO()
+        writer.write(out)
     return out.getvalue()
 
 

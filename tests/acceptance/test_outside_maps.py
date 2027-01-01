@@ -54,6 +54,7 @@ class PrintReview(Folder):
             with self.subTest(name):
                 record = self.print_review(printed(**options), name)
                 self.assertEqual(record["findings"], [])
+                self.assertIn("too fine to sample, 1 in all", " ".join(record["unchecked"]))
                 facts, = record["facts"]["pages"]
                 self.assertEqual((facts["smallest_text_pt"], facts["lowest_image_ppi"], facts["lines"]), (9, 300, 2))
 

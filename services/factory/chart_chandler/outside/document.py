@@ -205,14 +205,10 @@ def _review_images(report, where, shown):
     return ppis
 
 
-def _review_text_contrast(report, where, label, pixels, texts):
-    hidden, weak = 0, defaultdict(list)
+def _review_text_contrast(report, where, texts):
+    weak = defaultdict(list)
     for row in texts:
-        measured = _text_contrast(pixels, row)
-        if measured is None:
-            hidden += 1
-            continue
-        ratio, ink, ground = measured
+        ratio, ink, ground = row["contrast"]
         large = row["size"] >= LIMITS["large_text_pt"] or row["bold"] and row["size"] >= 14
         if ratio < (LIMITS["text_contrast_serious"] if large else LIMITS["text_contrast"]):
             serious = ratio < LIMITS["text_contrast_serious"] and not large
@@ -225,8 +221,6 @@ def _review_text_contrast(report, where, label, pixels, texts):
                        + _sample([r[1]["text"] for r in rows]),
                        "Darken or lighten the text, or add a halo, to reach 4.5 to 1. "
                        "Large text needs 3 to 1.", [r[1]["box"] for r in rows])
-    if hidden:
-        report.skip(f"{label}: contrast of {hidden} pieces of text that are covered, clipped or too fine to sample")
 
 
 def _review_lines(report, where, pixels, lines):
@@ -275,7 +269,12 @@ def _review_page(report, pdf, raw, index, unit, name):
 
     shown = [i for i in images if min(i["inches"]) >= .5 and min(i["pixels"]) > 2]
     flat = not texts and any(i["inches"][0] * i["inches"][1] > .8 * width * height for i in shown)
-    _size_finding(report, where, texts, "printed", unit="pt",
+    for row in texts:
+        row["contrast"] = _text_contrast(pixels, row)
+    seen = [row for row in texts if row["contrast"]]
+    if len(seen) < len(texts):
+        report.skip(f"{label}: size and contrast of text that is covered, clipped or too fine to sample, {len(texts) - len(seen)} in all")
+    _size_finding(report, where, seen, "printed", unit="pt",
                   serious=LIMITS["text_serious_pt"], moderate=LIMITS["text_moderate_pt"])
     if not texts:
         report.skip(f"{label}: no readable text in the file, so text size and text contrast were not measured. "
@@ -287,13 +286,13 @@ def _review_page(report, pdf, raw, index, unit, name):
                        "Export again with every font embedded. A printer may substitute another typeface.", [])
 
     ppis = _review_images(report, where, shown)
-    _review_text_contrast(report, where, label, pixels, texts)
+    _review_text_contrast(report, where, seen)
     _review_lines(report, where, pixels, lines)
     for kind, colors in (("Line", Counter(hex_color(line["ink"][:3]) for line in lines)),
                          ("Area", Counter(hex_color(ink[:3]) for ink in fills))):
         vision_findings(report, where, kind, [color for color, _ in colors.most_common(12)])
     return dict(page=index+1, width_in=round(width, 3), height_in=round(height, 3), text_objects=len(texts),
-                smallest_text_pt=round(min((r["size"] for r in texts), default=0), 2) or None,
+                smallest_text_pt=round(min((r["size"] for r in seen), default=0), 2) or None,
                 fonts=fonts, images=len(images), lowest_image_ppi=round(min(ppis)) if ppis else None,
                 lines=len(lines), flat=flat)
 
