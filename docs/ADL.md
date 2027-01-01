@@ -199,3 +199,7 @@ The owner confirmed the software user approves the proposed models and one combi
 ## Withheld critic evaluation · 2026-12-31
 
 [ADR-055](adr/055-critic-holdout.md) proposes a local comparison on paired fictional trails. Keep the practice maps separate. Verify a single visible obstruction independently, split the twins between sessions and count misses, wrong targets and false alarms before considering repairs.
+
+## Local critic capture · 2026-12-31
+
+[ADR-056](adr/056-blind-critic-capture.md) proposes an opt-in local recorder for the paired label tests. A separate user decision binds each model and budget. The recorder checks one synthetic image per fresh conversation, consumes each reserved attempt once and delays scoring until both lists finish.

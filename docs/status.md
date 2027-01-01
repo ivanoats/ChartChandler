@@ -9,6 +9,7 @@ Last checked 2026-12-31. Update this page when a capability or gate changes, and
 | Verify the installed proposal CLI with two Juniper Wash budgets | macOS, Linux | [Quickstart](../README.md#quickstart) |
 | Follow a selected job through retries, failure or completion and inspect isolated previews | macOS, Linux | [Studio](../README.md#development-and-review) |
 | Compare local visual critique and repair with rules | Opt-in local CLI with a separately approved installed Ollama model | [Paired trials](local-agent-trials.md) |
+| Prepare a blinded critic evaluation and score isolated local replies | Synthetic maps and a separately approved local model | [Critic screen](critic-holdout.md#capture-a-local-critic) |
 | Keep names clear of roads and streams, highlight their stops and inspect leader crossings | Studio and local print worker | [Placement comparison](intake.md#keep-names-off-roads-and-streams) |
 | Request stream-aware print labels and compare feature identification on two synthetic routes | Print intake and local CLI | [Stream placement](local-agent-trials.md#compare-stream-placement) |
 | Draft requirements from a paragraph, compare registered print options and replay a sheet repair | Studio intake and local CLI | [Visual jobs](visual-jobs.md) |

@@ -25,7 +25,7 @@ The command uses fresh local randomness and refuses an existing directory. Recor
 - Lists `A` and `B` each contain six controls and two of each fault. The twins always go to different lists. Process opaque folder names in sorted order. Use a fresh isolated context for **each** sheet. Give it only `map.png` and the `request` from the adjacent `question.json`. The coordinates locate every printed name as percentages from the top left. Keep the ID and hashes with the recorder.
 - Neither list is a practice set. Freeze prompts and settings before use. Withhold feedback until both lists are complete. Retire the assignment once exposed for tuning. Make a fresh assignment for a later evaluation.
 
-This tool cannot call a model or grant approval. A live comparison needs separate user approval for its model and USD cap, an isolated capture path and a record of model revision, time, cost and every attempt. The local directory boundary assumes a trusted operator. Never give an agent with filesystem access the set root.
+The set builder and scorer cannot call a model or grant approval. The separate [capture command](#capture-a-local-critic) requires explicit user approval of its model and USD cap. The local directory boundary assumes a trusted operator. Never give an agent with filesystem access the set root.
 
 ## Export one list at a time
 
@@ -34,6 +34,37 @@ services/factory/.venv/bin/python scripts/critic_holdout.py export runs/withheld
 ```
 
 The command creates a new local folder with only that list’s questions and PNGs. It copies from a verified rebuild. Keep the original directory with the operator. The seed and answer key stay under `private`. Never share the parent directory. Use `B` and a different destination for the other session. **No reviewer or model conversation may see both lists.** A comparison of twins would give away the move. Keep class proportions out of prompts. This is a separation procedure for a trusted local operator, without operating system isolation of the reviewer.
+
+## Capture a local critic
+
+Use [ADR-056](adr/056-blind-critic-capture.md) only with synthetic assignments. Prepare a separate trial directory for each model. Set `PIN` to the assignment pin and `MODEL` to the exact name and tag of a locally installed Ollama vision model. Preparation reads the installed manifests without contacting a provider.
+
+```sh
+services/factory/.venv/bin/python scripts/critic_capture.py prepare runs/trial runs/withheld \
+  --pin "$PIN" --model "$MODEL"
+```
+
+Review `runs/trial/proposal.json`. It binds the set, prompts, installed and runtime model revisions, protocol, adapter and trial location. The full screen allows one inference per map, 24 in total. Practice covers six sheets and cannot qualify. Both use **$0 USD per map job** in provider fees. There are no downloads, hosted calls, repairs, retries or publication. Local compute uses time and power.
+
+Only after the software user approves this exact model, assignment and budget, set `PROPOSAL` to the printed proposal digest and `REVIEWER` to the approving person’s name. The command requires both values on each start. A change of model or assignment needs a separate proposal and approval.
+
+```sh
+services/factory/.venv/bin/python scripts/critic_capture.py run runs/trial runs/withheld \
+  --confirm "$PROPOSAL" --reviewer "$REVIEWER"
+```
+
+The recorder rebuilds the assignment itself. It creates a fresh conversation for each image in sorted order in A, then B. It passes the task, names, centers and response requirements without exposing the list, file paths, results or previous conversations. Each answer includes a short observation and uncertainty statement. A concern that also names another stop is invalid.
+
+To pause after a few new attempts, append `--limit 2`. Repeat the confirmed command to continue. Keep the original trial directory intact. A reservation without a reply counts as missing, even after interruption. Never remove records to retry a sheet. Changed or mismatched evidence stops the run. The live command refuses CI.
+
+Once both lists have been attempted, obtain the local report offline.
+
+```sh
+services/factory/.venv/bin/python scripts/critic_capture.py report runs/trial runs/withheld \
+  --proposal "$PROPOSAL" > runs/trial-report.json
+```
+
+Compare the report with the original set’s `private/baseline.json` only after completing the planned trials. Per-packet times are seconds spent waiting on the transport for a returned answer. Missing replies have no elapsed measurement. Keep the trial, proposal, reports and original answers private. These records can detect changes but cannot authenticate consent or the provider.
 
 ## Verify and score
 
