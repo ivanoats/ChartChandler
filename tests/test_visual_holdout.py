@@ -1,8 +1,10 @@
 """Offline packet and replay checks. No critic or provider access."""
 from collections import Counter
+from dataclasses import replace
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -16,6 +18,11 @@ class VisualPackets(TestCase):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name) / "set"
+
+    def test_unbalanced_schedules_are_rejected_before_printing(self):
+        for count in (0, -2, 1, 7, 6.0):
+            with self.subTest(count=count), self.assertRaisesRegex(ValueError, "positive even"):
+                replace(VISUAL, scorer=SimpleNamespace(MIN_PAIRS=count))
 
     def test_full_assignment_splits_twins_and_never_sends_geometry(self):
         with patch.object(packets, "token_hex", return_value="d" * 64):
@@ -59,7 +66,9 @@ class VisualPackets(TestCase):
         packets.export(self.root, pin, "B", dest, screen=VISUAL)
         self.assertEqual(len(list(dest.iterdir())), 2)
         self.assertEqual({p.name for p in dest.glob("*/*")}, {"question.json", "map.png"})
-        packet = packets.read(next(dest.glob("*/question.json")))
+        questions = sorted(dest.glob("*/question.json"))
+        self.assertEqual(len(questions), 2)
+        packet = packets.read(questions[0])
         request = packet["request"]
         decision = dict(verdict="concern", kind="hierarchy", feature="route")
         reply = dict(decision, observation="Faint stroke.", uncertainty="Display scale.")
@@ -71,8 +80,15 @@ class VisualPackets(TestCase):
         report = packets.grade(self.root, pin, [answer], screen=VISUAL)["report"]
         self.assertFalse(report["screen"]["criteria_met"])
         self.assertEqual(report["controls"]["invalid"] + report["faults"]["invalid"], 1)
-        with patch.object(packets.Screen, "scorer_digest", "changed"), self.assertRaisesRegex(ValueError, "Scorer"):
-            packets.grade(self.root, pin, [], screen=VISUAL)
-        next(self.root.glob("A/*/map.png")).write_bytes(b"changed")
+        for module in (VISUAL.scorer, *VISUAL.protocol_dependencies):
+            with (
+                self.subTest(module=module.__name__),
+                patch.object(module, "__file__", __file__),
+                self.assertRaisesRegex(ValueError, "Scorer"),
+            ):
+                packets.grade(self.root, pin, [], screen=VISUAL)
+        images = sorted(self.root.glob("A/*/map.png"))
+        self.assertEqual(len(images), 2)
+        images[0].write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError, "Set changed"):
             packets.grade(self.root, pin, [], screen=VISUAL)

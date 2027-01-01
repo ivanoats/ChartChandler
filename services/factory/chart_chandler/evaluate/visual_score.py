@@ -2,7 +2,7 @@
 from collections import Counter
 import re
 
-from . import holdout_score as records
+from .holdout_score import ANSWER_FIELDS, KEY_FIELDS, _check_target, _faults, _index, _text
 
 
 KINDS = ("association", "hierarchy")
@@ -17,8 +17,8 @@ def _valid_target(kind, feature, names):
 
 def _check_case(case):
     # The original name checks exclude reserved words such as the route sentinel.
-    records._check_target(dict(names=case["names"], kind=None, target=None))
-    if not records._text(case["pair"]):
+    _check_target(dict(names=case["names"], kind=None, target=None))
+    if not _text(case["pair"]):
         raise ValueError("Missing pair ID")
     if case["kind"] is None and case["target"] is None:
         return
@@ -27,7 +27,7 @@ def _check_case(case):
 
 
 def _assignment(key):
-    cases = records._index(key, records.KEY_FIELDS)
+    cases = _index(key, KEY_FIELDS)
     faults, controls, pins = {}, {}, set()
     for case in cases.values():
         _check_case(case)
@@ -59,7 +59,8 @@ def _outcome(case, reply):
         return "invalid"
     if case["kind"] is None:
         return "false_alarm"
-    # The kinds have disjoint targets, so a wrong diagnosis also changes the target.
+    # A valid diagnosis for the other class counts as wrong_kind.
+    # An unsupported kind/feature combination is invalid and was rejected above.
     if case["kind"] != kind:
         return "wrong_kind"
     return "hit" if feature == case["target"] else "wrong_feature"
@@ -83,7 +84,7 @@ def _screen(groups, counts):
 def score(key, answers):
     """Bind every answer to its sheet, keeping all assigned pairs in the denominators."""
     cases, faults, controls = _assignment(key)
-    replies = records._index(answers, records.ANSWER_FIELDS)
+    replies = _index(answers, ANSWER_FIELDS)
     if replies.keys() - cases.keys():
         raise ValueError("Answer for unassigned packet")
     outcomes = {i: _outcome(case, replies.get(i)) for i, case in cases.items()}
@@ -100,10 +101,10 @@ def score(key, answers):
 
     total = len(faults)
     counts = Counter(outcomes.values())
-    return dict(faults=records._faults(sum(altered.values(), Counter())),
+    return dict(faults=_faults(sum(altered.values(), Counter())),
                 controls=_controls(sum(clean.values(), Counter())),
                 pairs=dict(total=total, correct=matched, accuracy=matched/total),
-                by_kind={k: records._faults(v) for k, v in altered.items()},
+                by_kind={k: _faults(v) for k, v in altered.items()},
                 controls_by_kind={k: _controls(v) for k, v in clean.items()},
                 cases=[dict(id=i, outcome=v) for i, v in outcomes.items()],
                 screen=_screen(altered, counts))

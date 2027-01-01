@@ -19,7 +19,7 @@ Open `runs/visual-practice/index.html` locally. Find the ambiguous name or compa
 | Associate a name with its circle by direct proximity | Each stop center wins by at least 15 pt measured from the label center and 12 pt measured from the backing’s nearest edge | One name moves above two circles. Their distances agree within 2 pt by both measures and each center is within 40 pt of the backing |
 | Trace the walking route before secondary lines | A 2.5 pt red route stands out against the 1.5 pt brown road | A muted brown 0.85 pt route recedes against the road. Its key sample changes too. The light casing stays in place |
 
-An independent verifier reads the PDFs and checks the 144 dpi images. It checks that the original stop is one of the two tied circles, that label backings keep clear of mapped lines and water, and that visible changes stay within the moved name or the route and key. The single-sheet diagnostic uses the same proximity and style rules on one PDF. Its access to exact geometry and palette gives it an advantage over an image-only critic.
+An independent verifier reads the page content streams and checks the 144 dpi images. It reproduces the route and key changes using the original resources and requires an exact pixel match across the sheet. It checks that the original stop is one of the two tied circles, that label backings keep clear of mapped lines and water, and that visible changes stay within the moved name or the route and key. The single-sheet diagnostic uses the same proximity and style rules on one PDF. Its access to exact geometry and palette gives it an advantage over an image-only critic.
 
 ## Prepare and replay a private assignment
 
@@ -27,7 +27,7 @@ An independent verifier reads the PDFs and checks the 144 dpi images. It checks 
 services/factory/.venv/bin/python scripts/visual_holdout.py build runs/visual-set
 ```
 
-Save the printed `pin` outside the set and use it as `PIN` below. Each fresh set pairs six examples of each change with twelve clean controls. Each list gets three of each change and six controls, one member of every pair. The verifier rebuilds the set before export and scoring. Changed files, tools, scorer or a pin from the [obstruction screen](critic-holdout.md) block replay.
+Save the printed `pin` outside the set and use it as `PIN` below. Each fresh set pairs six examples of each change with twelve clean controls. Each list gets three of each change and six controls, one member of every pair. The verifier rebuilds the set before export and scoring. Changes to the files, tools, printer, verifier or scoring code, or a pin from the [obstruction screen](critic-holdout.md) block replay.
 
 ```sh
 services/factory/.venv/bin/python scripts/visual_holdout.py verify runs/visual-set --pin "$PIN"

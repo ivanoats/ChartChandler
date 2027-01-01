@@ -10,7 +10,7 @@
 
 Use a [separate visual screen](../visual-holdout.md) with two controlled changes. Move one name to a two-stop tie or weaken the walking route against the road. Pair each change with the same map before alteration. Preserve the existing obstruction protocol, scoring code and assignment pins.
 
-Require independent inspection of both PDFs and their rendered pixels before releasing any questions. Give the critic a single image, the same two questions on every sheet and answer choices in varying order. Withhold coordinates, geometry and the companion sheet. Keep the assignment, evidence and conclusions private. The operator needs explicit approval of any model and budget under [ADR-045](045-paid-model-access.md). The shared scripts work offline.
+Inspect each PDF’s page content stream and rendered pixels independently before releasing any questions. Compare the weakened route with a rendering of the original page after changing only the four approved color and width operators. Bind the visual assignment to its printer, verifier, scoring sources and selected dependencies. The inspection does not certify unchanged PDF resources, annotations or metadata. Give the critic a single image, the same two questions on every sheet and answer choices in varying order. Withhold coordinates, geometry and the companion sheet. Keep the assignment, evidence and conclusions private. The operator needs explicit approval of any model and budget under [ADR-045](045-paid-model-access.md). The shared scripts work offline.
 
 ## Limits
 

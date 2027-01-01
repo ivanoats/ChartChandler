@@ -24,7 +24,6 @@ from chart_chandler.renderers.typefaces import FONT_SET
 
 VERSION = "critic-holdout-1"
 KINDS = holdout_score.KINDS
-PRACTICE = digest([VERSION, "practice"])
 TASK = ("Follow the walking route between named stops and trace nearby streams, roads and shores. "
         "Do any stop names or their backgrounds cover a stream, road or open water? "
         "Report one concern with the exact printed stop name and affected kind, clear if none, "
@@ -34,13 +33,20 @@ TASK = ("Follow the walking route between named stops and trace nearby streams, 
 @dataclass(frozen=True)
 class Screen:
     version: str
-    pairs: int
     printer: Callable
     inspector: ModuleType
     scorer: ModuleType
     question: Callable
     gallery: Callable
-    score_dependencies: tuple[ModuleType, ...] = ()
+    protocol_dependencies: tuple[ModuleType, ...] = ()
+
+    def __post_init__(self):
+        if type(self.pairs) is not int or self.pairs < 2 or self.pairs % 2:
+            raise ValueError("Each kind needs a positive even number of pairs")
+
+    @property
+    def pairs(self):
+        return self.scorer.MIN_PAIRS
 
     @property
     def practice_seed(self):
@@ -48,9 +54,9 @@ class Screen:
 
     @property
     def scorer_digest(self):
-        modules = (self.scorer, *self.score_dependencies)
+        modules = (self.scorer, *self.protocol_dependencies)
         pins = [digest_bytes(Path(m.__file__).read_bytes()) for m in modules]
-        return digest(pins) if self.score_dependencies else pins[0]
+        return digest(pins) if self.protocol_dependencies else pins[0]
 
 
 def schedule(secret, practice, *, screen=None):
@@ -58,7 +64,7 @@ def schedule(secret, practice, *, screen=None):
     screen = screen or OBSTRUCTION
     for kind in screen.scorer.KINDS:
         # Rank independently of both map content and packet display order.
-        order = sorted(range(screen.pairs), key=lambda i: digest([secret, "assignment", kind, i]))
+        order = sorted(range(screen.pairs), key=lambda i, group=kind: digest([secret, "assignment", group, i]))
         for index in range(1 if practice else screen.pairs):
             seed = digest([secret, kind, index])
             yield seed, kind, "A" if index in order[:screen.pairs // 2] else "B"
@@ -107,7 +113,7 @@ def _automatic(row, pdf, screen):
     # One document at a time. No second copy or target is passed to the detector.
     findings = screen.inspector.detect(pdf)
     if any(kind not in screen.scorer.KINDS for _, kind in findings):
-        raise ValueError("Unexpected obstruction outside the task")
+        raise ValueError("Unexpected finding outside the task")
     if len(findings) > 1:
         raise ValueError("Ambiguous single-fault comparison")
     feature, kind = findings[0] if findings else (None, None)
@@ -180,7 +186,8 @@ def fresh_folder(destination):
         staged.rename(destination)
 
 
-OBSTRUCTION = Screen(VERSION, 4, render_pair, holdout_ink, holdout_score, question, _gallery)
+OBSTRUCTION = Screen(VERSION, render_pair, holdout_ink, holdout_score, question, _gallery)
+PRACTICE = OBSTRUCTION.practice_seed
 
 
 def build(root, *, practice=False, screen=OBSTRUCTION):
@@ -248,7 +255,7 @@ def check(root, pin, *, screen=OBSTRUCTION):
     if manifest["tools"] != _versions():
         raise ValueError("Toolchain differs from the recorded build")
     if manifest["scorer_sha256"] != screen.scorer_digest:
-        raise ValueError("Scorer changed since the assignment was built")
+        raise ValueError("Scorer or protocol source changed since the assignment was built")
     return manifest
 
 

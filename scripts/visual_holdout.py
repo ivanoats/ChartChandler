@@ -3,8 +3,9 @@ from html import escape
 
 from chart_chandler.agents import fields
 from chart_chandler.contracts import ContractValidator, digest
-from chart_chandler.evaluate import holdout_score, visual_ink, visual_score
-from chart_chandler.renderers.print.visual_challenge import render_pair
+from chart_chandler import pdf_support
+from chart_chandler.evaluate import holdout_ink, holdout_score, visual_ink, visual_score
+from chart_chandler.renderers.print import challenge, visual_challenge
 
 if __package__:
     from scripts import critic_holdout as packets
@@ -60,8 +61,10 @@ def _gallery(root, key):
                              question_text="What might slow a walker down?", explain=explain)
 
 
-VISUAL = packets.Screen("critic-visual-1", 6, render_pair, visual_ink, visual_score, question, _gallery,
-                        score_dependencies=(holdout_score,))
+# Bind the verifier and printer too. Output replay alone cannot detect a relaxed check.
+VISUAL = packets.Screen("critic-visual-1", visual_challenge.render_pair, visual_ink, visual_score, question, _gallery,
+                        protocol_dependencies=(holdout_score, visual_ink, holdout_ink, visual_challenge,
+                                               challenge, pdf_support))
 
 
 if __name__ == "__main__":

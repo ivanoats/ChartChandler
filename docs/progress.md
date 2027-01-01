@@ -426,3 +426,5 @@ Ten independent [budget rehearsal](visual-jobs.md#rehearse-concurrent-reservatio
 The [visual screen](visual-holdout.md) adds two public practice pairs and a fresh private assignment generator to Phase 7.6. The print and evaluation agents separately checked 2,000 synthetic layouts and 200 rendered development pairs. The two practice images were inspected at 144 dpi. The first practice set for the older obstruction test reproduced with its pre-change pin.
 
 Forty-four focused offline tests passed across both protocols, including the packet boundaries, rejection of partial changes, scoring and existing recorder and comparison tests. [ADR-059](adr/059-visual-critic-screen.md) limits interpretation to the controlled cues. Keep actual model responses, assignments and findings local.
+
+Review added an even-pair requirement, source checks for the printer and verifier, and an exact raster comparison for the route and key. The evaluator passed 100 additional synthetic hierarchy pairs. Independent tests now reject a wrong pixel on the route and a locally hidden section.

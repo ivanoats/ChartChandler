@@ -98,10 +98,32 @@ class VisualInk(TestCase):
                 if area[0] == 1:
                     changed.putpixel((1, 1), (0, 0, 0))
                 with (
-                    patch("chart_chandler.evaluate.visual_ink.raster", side_effect=[before, changed]),
+                    patch("chart_chandler.evaluate.visual_ink.raster", side_effect=[before, changed, after]),
                     self.assertRaises(ValueError),
                 ):
                     verify(clean, altered, kind)
+
+    def test_unexpected_pixel_inside_the_route_is_rejected(self):
+        clean, altered = plate(), plate(route=FAINT)
+        before, expected = (raster(pdf, 0, 144) for pdf in (clean, altered))
+        actual = expected.copy()
+        actual.putpixel((200, 498), (0, 0, 255))  # Center of the horizontal trail.
+        with (
+            patch("chart_chandler.evaluate.visual_ink.raster", side_effect=[before, actual, expected]),
+            self.assertRaisesRegex(ValueError, "Unexpected pixels"),
+        ):
+            verify(clean, altered, "hierarchy")
+
+    def test_segment_hidden_in_both_renders_cannot_pass_on_the_whole_trail_average(self):
+        clean, altered = plate(), plate(route=FAINT)
+        before, after = (raster(pdf, 0, 144) for pdf in (clean, altered))
+        for image in (before, after):
+            image.paste((255, 255, 255), (320, 480, 486, 520))
+        with (
+            patch("chart_chandler.evaluate.visual_ink.raster", side_effect=[before, after, after]),
+            self.assertRaisesRegex(ValueError, "No visible contrast reduction"),
+        ):
+            verify(clean, altered, "hierarchy")
 
     def test_printer_pairs_meet_the_independent_specification(self):
         for seed, kind in enumerate(("association", "hierarchy")):
