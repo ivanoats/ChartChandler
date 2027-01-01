@@ -53,3 +53,7 @@ For new contracts, report geographic integrity, cartographic craft, aesthetic qu
 [ADR-015](adr/015-quality-authorities.md) keeps independent vetoes and requires a fresh decision for a changed candidate. A6 owns the expected checks. Missing evidence, an unbound review or a blocking failure prevents promotion. Keep legacy scoring for its original protocol only.
 
 For a planned synthetic atlas, follow the [owner review procedure](human-review.md). Use the final sheets at delivery size and identify the feature and sheet in each observation. Check the independent findings before deciding. Keep unresolved issues visible in a rejection or revision request. A matching recovered job supplies repeatability evidence only. It cannot establish visual quality.
+
+## Review agent evaluation
+
+The [withheld critic screen](critic-holdout.md) checks whether a saved answer identifies both the affected stop and the obscured feature class. Use a fresh set after development. A6 verifies both the PDF geometry and the visible loss of ink. The vector comparison reads one sheet at a time. Neither the score nor a clear control supplies a human judgment or changes a QA verdict.

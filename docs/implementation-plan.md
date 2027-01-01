@@ -174,11 +174,11 @@ The factory should coordinate agents to design, review and repair maps. Normal j
 
 Code keeps drawing the geography. An agent chooses how the map looks and what to fix, never where something is or what it is called.
 
-The [replay workflow](visual-jobs.md) implements a bounded first pass under [ADR-046](adr/046-visual-repair.md). The user approves the proposed models and a combined USD cap per map job. Only a $0 replay can run. Intake and design use local rules, critique and repair use saved answers. The [public screening protocol](../fixtures/oracles/agent-trials.md) defines controls before any live trial. Free-form design, repairs beyond labels and leaders, measured model benefit, withheld cases and human comparisons remain open.
+The [replay workflow](visual-jobs.md) implements a bounded first pass under [ADR-046](adr/046-visual-repair.md). The user approves the proposed models and a combined USD cap per map job. Only a $0 replay can run. Intake and design use local rules, critique and repair use saved answers. The [public screening protocol](../fixtures/oracles/agent-trials.md) defines controls before any live trial. Free-form design, repairs beyond labels and leaders, measured model benefit and human comparisons remain open.
 
 ### Phase 7 checkpoint · 2026-12-31
 
-Current work is **7.5 with 7.6**. The [leader comparison](progress.md#shorter-leaders-on-juniper-wash--2026-12-31) improves the rules that a repair can use. An agent still has to beat this stronger baseline.
+Current work is **7.6**, measuring the review agent in 7.4 after the bounded placement work in 7.5. The [leader comparison](progress.md#shorter-leaders-on-juniper-wash--2026-12-31) improves the rules that a repair can use. An agent still has to beat this stronger baseline.
 
 | Step | Working on synthetic maps | Still open |
 | --- | --- | --- |
@@ -187,9 +187,9 @@ Current work is **7.5 with 7.6**. The [leader comparison](progress.md#shorter-le
 | 7.3 · Design | Task-specific choices among registered print treatments | A wider set of design choices with approved ranges |
 | 7.4 · Review | Replay of localized findings, a separate approved local capture path and stream interference reporting | Reliable detection on withheld faults and clean sheets |
 | 7.5 · Repair | Bounded label and leader moves with redraw, independent recheck and recovery | Approved changes to type, line weight, color and framing |
-| 7.6 · Evidence | Paired synthetic screens, per-stop comparisons and a rules baseline | Withheld cases, agent comparisons, blind preference and human time per map |
+| 7.6 · Evidence | Paired synthetic screens, per-stop comparisons and a [withheld critic set](critic-holdout.md) with a vector baseline | Model performance on withheld cases, blind preference and human time per map |
 
-The next evaluation should pair unseen maps containing known defects with clean controls. Record missed defects, wrong targets, false alarms, new faults and retained improvements before expanding repair authority. Any new live capture needs its own model and budget approval.
+The [screen](critic-holdout.md) pairs 12 unseen maps containing known defects with clean controls. Measure missed defects, wrong targets and false alarms before attempting repair. A separate repair comparison must check new faults and retained improvements. Any new live capture needs its own model and budget approval.
 
 ```mermaid
 flowchart TD
@@ -287,7 +287,7 @@ Today the worker can only move labels, using a fixed policy. This agent picks a 
 
 ### 7.6 Prove that each agent earns its place
 
-The [first paired screen](local-agent-trials.md) compares live visual review and label repair with rules for two synthetic print tasks. The software user approves a separate $0 local capture. The factory replays its answers. A [second screen](local-agent-trials.md#compare-stream-placement) compares ordinary and stream-aware lettering on two further routes. It measures feature identification separately from the change in stream visibility. A [rules-only comparison](intake.md#compare-the-two-placement-options) checks road and stream visibility alongside leader length and crossings. It also pairs each printed name with its stop and reports competing dots and open-water overlap under [ADR-050](adr/050-label-association.md). The full comparison below still requires independent holdouts, human timing and broader agent conditions.
+The [first paired screen](local-agent-trials.md) compares live visual review and label repair with rules for two synthetic print tasks. The software user approves a separate $0 local capture. The factory replays its answers. A [second screen](local-agent-trials.md#compare-stream-placement) compares ordinary and stream-aware lettering on two further routes. It measures feature identification separately from the change in stream visibility. A [rules-only comparison](intake.md#compare-the-two-placement-options) checks road and stream visibility alongside leader length and crossings. It also pairs each printed name with its stop and reports competing dots and open-water overlap under [ADR-050](adr/050-label-association.md). The [critic screen](critic-holdout.md) now generates independent test pairs for label obstruction. The full comparison below still needs model results, other kinds of holdouts, human timing and broader agent conditions.
 
 Set the pass marks before the first real model run. The evaluator owner writes the expected answers and keeps some cases back.
 

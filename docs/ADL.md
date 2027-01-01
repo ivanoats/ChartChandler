@@ -195,3 +195,7 @@ The owner confirmed the software user approves the proposed models and one combi
 ## Shorter leaders beside two-line names · 2026-12-31
 
 [ADR-054](adr/054-compact-leaders.md) proposes moving two names together after a crossing reduction. Version 5 can fit one word beside another name's shorter row. The independent evaluator requires proof of clearance for each printed word and each background.
+
+## Withheld critic evaluation · 2026-12-31
+
+[ADR-055](adr/055-critic-holdout.md) proposes a local comparison on paired fictional trails. Keep the practice maps separate. Verify a single visible obstruction independently, split the twins between sessions and count misses, wrong targets and false alarms before considering repairs.

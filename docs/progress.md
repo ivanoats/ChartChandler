@@ -392,3 +392,9 @@ Compared the [version 5 placement](adr/054-compact-leaders.md) with [PR #43](htt
 The first word of Dry Gulch now favors its own stop by 4.91 pt. It previously favored Mule Creek by 2.06 pt. Rim Spur still needs its leader. The center of the name is 29.65 pt closer to Sage Hollow, down from 30.88 pt. The center advantages of the two nearby direct labels narrowed from 21.06 to 16.78 pt at Sage Hollow and from 21.87 to 19.12 pt at Mule Creek. Read all four names together at print size. The printed rectangles have at least 4.05 pt of horizontal separation or 1.01 pt of vertical separation across the two pairs.
 
 Across 28 sheets and 146 printed names, no positive association changed sign and no stop gained a crossing. The totals stayed at two road and 14 stream contacts. No text or background obstructed either network. No name, background or cased leader touched open water. The [independent comparison](quality.md) includes a separate check on each displaced leader. This rules-only result leaves reader judgment and model effectiveness open.
+
+## Withheld critic evaluation · 2026-12-31
+
+[Phase 7.6](critic-holdout.md) now has a repeatable practice set and a private assignment generator. The printer, paired PDF verifier and scorer were developed separately. The verifier exercised 200 development landscapes with each of three planted faults. All 600 pairs passed the independent geometry and lost-ink checks. An adversarial sheet with a stream drawn back on top of a name failed the visibility requirement as intended.
+
+The vector detector and paired verifier share PDF conventions. Keep withheld results private. The [practice gallery](critic-holdout.md#try-the-public-examples) was checked offline at desktop and mobile widths. No live calls, map decisions, reader recruitment or change in repair authority.
