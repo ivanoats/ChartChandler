@@ -38,6 +38,7 @@ Keep safety and recovery fixes moving alongside A–C. Finish worker reliability
 | 5 · Simplification | Validated catalog and compatible job policies | [Worker compatibility](architecture.md#worker-policies) |
 | 6 · First real map | One licensed, pinned dataset through both media | 5, owner review and explicit dataset approval |
 | 7 · Agents | Agents that draft the brief, design the map, review it and repair it, while code draws the geography and a person decides | E4 for the record, E1 and E3 for measurement, and approval of a model and budget before any real call |
+| 8 · Maps made elsewhere | [Proposed](#phase-8--review-and-improve-maps-made-elsewhere) review of existing maps, style suggestions for a web map codebase and help with its pull requests | A boundary decision first. The agent parts wait for 7.3 and 7.6 |
 
 Use feature branches from current main, separate commits and pull requests for review. Keep proof files, private rosters and local records out of Git. No deployments, recruitment, human responses or publication of evidence. Before any real call the software user approves the proposed model and run budget. Offer clearly labeled Fibonacci presets from 3 through 144 USD per map job. CI and automated tests use replay only. Never rewrite historical evidence. Record each changed result with its baseline, reason, tests and limitations. Run the factory suite, type checks, builds and relevant acceptance tests under [CONTRIBUTING](../CONTRIBUTING.md). Treat unavailable coverage explicitly.
 
@@ -311,6 +312,85 @@ Run each case several times, because answers vary. Report cost and time per map.
 
 Out of scope: an agent that draws geography, writes drawing code, finds data, approves a map or publishes one.
 
+## Phase 8 · Review and improve maps made elsewhere
+
+Proposed 2027-01-01 at the owner's request. This section is a plan only. Building any step needs separate approval.
+
+Phases 1 to 7 start from a brief and end with a map the factory drew. This phase starts from a map or a web map codebase that already exists. It adds three features.
+
+| Feature | What exists today | What is missing |
+| --- | --- | --- |
+| 8.1 · Review a web or print map | The [rubric](quality.md#design-rubric), PDF and color measurements, browser checks and the 7.4 review agent | Every check expects a factory job with an approved spec and known features. An outside map has neither |
+| 8.2 · Read a codebase and suggest map styles | A [style profile](../spec/v0.3/style-profile.schema.json) and a small registry of treatments for synthetic routes | Nothing reads a repository or a MapLibre style, or writes a style for another project |
+| 8.3 · Work on a pull request to a web map codebase | Nothing. [ADR-006](adr/006-local-security.md) keeps the factory out of remote repositories | Checkout, before and after images, a limited patch and a confirmed push |
+
+Build them in that order. A review supplies the findings, the style suggestions answer them, and a pull request delivers the chosen change.
+
+### 8.0 Set the boundary first
+
+Write a decision record before code. Current rules block parts of all three features: [ADR-006](adr/006-local-security.md) on repository access and external data, and [ADR-045](adr/045-paid-model-access.md) on synthetic inputs for models.
+
+- Keep this work in its own job type with its own records. A reviewed outside map never becomes a factory candidate, and its report never counts as acceptance evidence.
+- The person names each file, address or repository and confirms they may use it. Record that statement and a digest of what was read. Follow no links to other repositories or data.
+- Rules run locally and need no model. Sending a real map, screenshot or source file to a model needs the amended ADR, then approval of the model, the budget and the exact files for that run.
+- Treat labels, code comments, README files and pull request text as data, never as instructions.
+- Never run a project's install scripts, build or tests in the factory process. The first version reads files and connects to a preview the person started. Running a project itself needs an isolated container and a separate decision.
+- Hold no stored credentials. Keep outside maps, source and reports in `runs/`, out of Git and CI.
+
+### 8.1 Review a map the factory did not make
+
+Input is a PDF or image with its intended print size, or a web map at a local address or a public page the person names. The person also says who the map is for and what the reader must do with it. Without that, the report covers legibility only.
+
+- Report each finding as **measured** by code, **observed** by a person or the review agent, or **not checkable** from the input. Without the source data, the review cannot confirm that places, names or coordinates are right. It says so at the top.
+- **Print.** Measure page size, image resolution, embedded fonts, smallest text and contrast where the PDF keeps its text and lines. A flat image gets resolution and contrast estimates only.
+- **Web.** Capture a fixed set of zoom levels at phone and desktop widths, and in dark mode where the page offers it. Check text size, color contrast, color-vision simulations, attribution, keyboard access and console errors. When the map uses MapLibre or Mapbox GL and its style is readable, inspect the layers directly. Leaflet, Google and other maps get screenshots and page checks.
+- Findings use the 7.4 format: location, rubric dimension, what is wrong, how serious it is and what would fix it. The report ranks them and links each to a marked-up image.
+- Add the review agent after 7.6 shows it finds planted faults reliably. Until then the report holds measured findings and a blank rubric for the person.
+
+**Done when** planted faults in a synthetic PDF and a synthetic web map are found with the spec and source withheld, clean copies raise no serious measured finding, and every report lists what it could not check.
+
+### 8.2 Read a codebase and suggest map styles
+
+Start with MapLibre GL and Mapbox GL projects, where the style is JSON that code can read. Other libraries get written advice until there is a reason to support them.
+
+- Read a local checkout without running it. Find the map library and version, style files, layers built in code, data sources, zoom range, and the site's own colors, fonts and dark mode. Cite the file and line for each fact. List styles assembled at run time as unresolved instead of guessing.
+- Ask for the audience and reader task when the repository does not state them.
+- Suggest up to three styles that differ in purpose, such as quiet background, outdoor detail or strong contrast. For each, give the reason, the tradeoffs, the palette and type choices, and the layers it changes.
+- Deliver each suggestion as a style file with a preview beside the current map at the same views. Render previews with the project's own data only when it is in the checkout or the person allows the network request.
+- Change paint, type, symbols, layer order and zoom visibility only. Sources, filters and geometry stay as they are. Report a filter that hides important features as a finding.
+- Check every suggestion with the [MapLibre style validator](https://github.com/maplibre/maplibre-style-spec), the contrast rules from 8.1 and the [E3](#e3--detect-visual-convergence-within-a-brief) comparison, so the options are valid and distinct. Map Mapbox-only features to an explicit unsupported list.
+- Record the license of every font, icon set and borrowed style. Do not suggest one the project may not use.
+
+**Done when** two synthetic repositories with different readers get visibly different suggestions, each style loads in its project without code changes outside the style, and a comparison shows no source or filter changed.
+
+### 8.3 Work on a pull request to a web map codebase
+
+This covers two cases: reviewing or improving a pull request that is already open, and opening one for a style chosen in 8.2. Build it in three steps and stop after any that proves enough.
+
+1. **Review only.** Compare the base and the proposed branch at the same views. Write a local report with before and after images, new and fixed findings, and the lines responsible. Nothing is posted.
+2. **Local patch.** Turn chosen findings into a small commit on a local branch. Edit style files, map colors, fonts and layer options only. Refuse changes to data, dependencies, build settings or CI, and list them as suggestions. Repeat the 8.1 checks and drop a patch that adds a fault.
+3. **Publish.** Show the exact diff, branch, comment text and images. The person confirms that version, then their own `gh` sign-in pushes it or opens a draft pull request. Any change needs a fresh confirmation. ChartChandler never pushes to a default branch, force-pushes, approves or merges. Images in a public pull request are public, so they need their own yes.
+
+The project's own tests and maintainers keep the final say. Note in the pull request which changes were measured, which are design judgment, and that a tool helped prepare them.
+
+**Done when** a synthetic repository with a planted contrast fault gets a patch that fixes it and touches nothing else, hostile instructions in its README and pull request text change nothing, and a test shows that no push can happen without confirmation of the exact diff.
+
+### Order, tests and limits
+
+| Step | Waits for | Can start before Phase 7 finishes |
+| --- | --- | --- |
+| 8.0 · Boundary | Owner decision | Yes |
+| 8.1 · Measured review | 8.0 | Yes |
+| 8.1 · Review agent | 7.6 results and permission to show real maps to a model | No |
+| 8.2 · Codebase facts and style checks | 8.0 and the web checks in 8.1 | Yes |
+| 8.2 · Agent-written suggestions | The wider design choices in 7.3 | No |
+| 8.3 · Review only, then local patch | 8.1 and 8.2 | The rule-based parts |
+| 8.3 · Publish | A separate owner decision on writing to GitHub | No |
+
+Use synthetic maps and small synthetic repositories for all tests. A6 writes the planted faults and expected answers. Compare each review with a person's review of the same map, and count missed faults and false alarms. Use the owner's own projects for the first real trial, with their approval.
+
+Out of scope: checking an outside map's geography without its data, copying a proprietary style, hosting reviews as a service, and unattended monitoring of repositories.
+
 ## Remaining owner decisions
 
 The local AI experiment can proceed independently. The [launch checklist](launch-checklist.md) tracks the remaining release gates.
@@ -323,6 +403,7 @@ The local AI experiment can proceed independently. The [launch checklist](launch
 - [ ] Say whether selected proof files may be published. Phase 3 will summarize them in the docs unless you approve publishing.
 - Preserve the four synthetic job versions alongside the isolated public proof. Revisit retirement when a workflow has a replacement.
 - [ ] Review the proposed model and budget as the software user before any real Phase 7 run. A hosted model receives the request text and map images. The first step of Phase 7 does not need this.
+- [ ] Approve the [Phase 8](#phase-8--review-and-improve-maps-made-elsewhere) boundary before building it. Decide whether a model may see real maps and source code, and later whether ChartChandler may push to GitHub after a confirmation.
 
 ## What was checked
 
