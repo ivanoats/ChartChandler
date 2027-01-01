@@ -26,6 +26,7 @@ WEB_FAULTS = {
     "text-size": ("text-size", "serious"), "text-contrast": ("text-contrast", "serious"),
     "page-contrast": ("text-contrast", "serious"), "attribution": ("attribution", "serious"),
     "keyboard": ("keyboard", "serious"), "errors": ("errors", "serious"), "color-vision": ("color-vision", "moderate"),
+    "scaled": ("text-size", "serious"), "names": ("names", "moderate"),
 }
 SIZE = "8x10in"
 
@@ -103,7 +104,7 @@ def website():
             self.send_error(500)
 
         def log_message(self, *args):
-            pass
+            """Keep requests out of the test output."""
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         Thread(target=server.serve_forever, daemon=True).start()

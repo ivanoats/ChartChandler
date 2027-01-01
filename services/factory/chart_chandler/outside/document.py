@@ -154,7 +154,7 @@ def _casings(lines):
 def _text_contrast(pixels, row):
     """Contrast with the most common color around the letters. None when they are hidden."""
     patch = _patch(pixels, row["box"], 2)
-    if not len(patch):
+    if not patch.size:
         return None
     ink = np.asarray(row["ink"][:3], float)
     far = patch[np.linalg.norm(patch - ink, axis=1) > 24]
@@ -185,6 +185,79 @@ def _size_finding(report, where, rows, place, *, unit, serious, moderate):
             [row["box"] for row in small])
 
 
+def _review_images(report, where, shown):
+    """Report low resolution and return every printed image's pixels per inch."""
+    low, ppis = [], []
+    for item in shown:
+        item["ppi"] = min(px / inch for px, inch in zip(item["pixels"], item["inches"]))
+        ppis.append(item["ppi"])
+        if item["ppi"] < LIMITS["image_moderate_ppi"]:
+            low.append(item)
+    if low:
+        worst = min(item["ppi"] for item in low)
+        report.finding("image-resolution", "serious" if worst < LIMITS["image_serious_ppi"] else "moderate",
+                       "legibility_and_label_placement", where,
+                       f"{len(low)} image{'s print' if len(low) > 1 else ' prints'} below "
+                       f"{LIMITS['image_moderate_ppi']} pixels per inch",
+                       f"Lowest is {worst:.0f} pixels per inch at the printed size.",
+                       "Export the image at 300 pixels per inch for this page size.", [i["box"] for i in low])
+    return ppis
+
+
+def _review_text_contrast(report, where, label, pixels, texts):
+    hidden, weak = 0, defaultdict(list)
+    for row in texts:
+        measured = _text_contrast(pixels, row)
+        if measured is None:
+            hidden += 1
+            continue
+        ratio, ink, ground = measured
+        large = row["size"] >= LIMITS["large_text_pt"] or row["bold"] and row["size"] >= 14
+        if ratio < (LIMITS["text_contrast_serious"] if large else LIMITS["text_contrast"]):
+            serious = ratio < LIMITS["text_contrast_serious"] and not large
+            weak[hex_color(row["ink"][:3]), serious].append((ratio, row, ink, ground))
+    for (_, serious), rows in weak.items():
+        ratio, row, ink, ground = min(rows, key=lambda r: r[0])
+        report.finding("text-contrast", "serious" if serious else "moderate", "legibility_and_label_placement", where,
+                       f"Text in {hex_color(row['ink'][:3])} is hard to read against its background",
+                       f"Lowest contrast is {ratio:.1f} to 1, {hex_color(ink)} on {hex_color(ground)}. "
+                       + _sample([r[1]["text"] for r in rows]),
+                       "Darken or lighten the text, or add a halo, to reach 4.5 to 1. "
+                       "Large text needs 3 to 1.", [r[1]["box"] for r in rows])
+    if hidden:
+        report.skip(f"{label}: contrast of {hidden} pieces of text that are covered, clipped or too fine to sample")
+
+
+def _review_lines(report, where, pixels, lines):
+    thin = [line for line in lines if line["width"] < LIMITS["line_moderate_pt"]]
+    if thin:
+        report.finding("line-width", "moderate", "symbols_and_legend", where,
+                       f"{len(thin)} line{'s are' if len(thin) > 1 else ' is'} thinner than "
+                       f"{LIMITS['line_moderate_pt']} pt",
+                       f"Thinnest is {min(line['width'] for line in thin):.2f} pt.",
+                       "Use at least 0.25 pt so the line survives printing.", [line["box"] for line in thin])
+    inks = defaultdict(list)
+    cased = _casings(lines)
+    for line in lines:
+        if id(line) in cased:
+            continue
+        inks[hex_color(line["ink"][:3])].append(line)
+    faint = []
+    for group in inks.values():
+        sample = group[::max(1, len(group) // 40)]
+        ratios = [float(contrast(over(line["ink"][:3], line["ink"][3]/255, ground), ground)) for line in sample
+                  if (patch := _patch(pixels, line["box"], 4)).size for ground in (dominant(patch),)]
+        if ratios and np.median(ratios) < LIMITS["line_contrast_minor"]:
+            faint.append((float(np.median(ratios)), group))
+    if faint:
+        ratio, _ = min(faint, key=lambda f: f[0])
+        report.finding("line-contrast", "minor", "figure_ground", where,
+                       "Some lines barely separate from the ground",
+                       f"{', '.join(hex_color(g[0]['ink'][:3]) for _, g in faint)}. Lowest contrast is {ratio:.1f} to 1.",
+                       "This suits quiet background lines. Strengthen them if the reader needs them.",
+                       [line["box"] for _, g in faint for line in g])
+
+
 def _review_page(report, pdf, raw, index, unit, name):
     page = pdf[index]
     width, height = (edge * unit / 72 for edge in page.get_size())
@@ -212,70 +285,9 @@ def _review_page(report, pdf, raw, index, unit, name):
                        "Fonts are not embedded in the PDF", ", ".join(missing),
                        "Export again with every font embedded. A printer may substitute another typeface.", [])
 
-    low, ppis = [], []
-    for item in shown:
-        item["ppi"] = min(px / inch for px, inch in zip(item["pixels"], item["inches"]))
-        ppis.append(item["ppi"])
-        if item["ppi"] < LIMITS["image_moderate_ppi"]:
-            low.append(item)
-    if low:
-        worst = min(item["ppi"] for item in low)
-        report.finding("image-resolution", "serious" if worst < LIMITS["image_serious_ppi"] else "moderate",
-                       "legibility_and_label_placement", where,
-                       f"{len(low)} image{'s print' if len(low) > 1 else ' prints'} below "
-                       f"{LIMITS['image_moderate_ppi']} pixels per inch",
-                       f"Lowest is {worst:.0f} pixels per inch at the printed size.",
-                       "Export the image at 300 pixels per inch for this page size.", [i["box"] for i in low])
-
-    hidden, weak = 0, defaultdict(list)
-    for row in texts:
-        measured = _text_contrast(pixels, row)
-        if measured is None:
-            hidden += 1
-            continue
-        ratio, ink, ground = measured
-        large = row["size"] >= LIMITS["large_text_pt"] or row["bold"] and row["size"] >= 14
-        if ratio < (LIMITS["text_contrast_serious"] if large else LIMITS["text_contrast"]):
-            serious = ratio < LIMITS["text_contrast_serious"] and not large
-            weak[hex_color(row["ink"][:3]), serious].append((ratio, row, ink, ground))
-    for (_, serious), rows in weak.items():
-        ratio, row, ink, ground = min(rows, key=lambda r: r[0])
-        report.finding("text-contrast", "serious" if serious else "moderate", "legibility_and_label_placement", where,
-                       f"Text in {hex_color(row['ink'][:3])} is hard to read against its background",
-                       f"Lowest contrast is {ratio:.1f} to 1, {hex_color(ink)} on {hex_color(ground)}. "
-                       + _sample([r[1]["text"] for r in rows]),
-                       "Darken or lighten the text, or add a halo, to reach 4.5 to 1. "
-                       "Large text needs 3 to 1.", [r[1]["box"] for r in rows])
-    if hidden:
-        report.skip(f"{label}: contrast of {hidden} pieces of text that are covered, clipped or too fine to sample")
-
-    thin = [line for line in lines if line["width"] < LIMITS["line_moderate_pt"]]
-    if thin:
-        report.finding("line-width", "moderate", "symbols_and_legend", where,
-                       f"{len(thin)} line{'s are' if len(thin) > 1 else ' is'} thinner than "
-                       f"{LIMITS['line_moderate_pt']} pt",
-                       f"Thinnest is {min(line['width'] for line in thin):.2f} pt.",
-                       "Use at least 0.25 pt so the line survives printing.", [line["box"] for line in thin])
-    inks = defaultdict(list)
-    cased = _casings(lines)
-    for line in lines:
-        if id(line) in cased:
-            continue
-        inks[hex_color(line["ink"][:3])].append(line)
-    faint = []
-    for group in inks.values():
-        sample = group[::max(1, len(group) // 40)]
-        ratios = [float(contrast(over(line["ink"][:3], line["ink"][3]/255, ground), ground)) for line in sample
-                  if len(patch := _patch(pixels, line["box"], 4)) for ground in (dominant(patch),)]
-        if ratios and np.median(ratios) < LIMITS["line_contrast_minor"]:
-            faint.append((float(np.median(ratios)), group))
-    if faint:
-        ratio, _ = min(faint, key=lambda f: f[0])
-        report.finding("line-contrast", "minor", "figure_ground", where,
-                       "Some lines barely separate from the ground",
-                       f"{', '.join(hex_color(g[0]['ink'][:3]) for _, g in faint)}. Lowest contrast is {ratio:.1f} to 1.",
-                       "This suits quiet background lines. Strengthen them if the reader needs them.",
-                       [line["box"] for _, g in faint for line in g])
+    ppis = _review_images(report, where, shown)
+    _review_text_contrast(report, where, label, pixels, texts)
+    _review_lines(report, where, pixels, lines)
     for kind, colors in (("Line", Counter(hex_color(line["ink"][:3]) for line in lines)),
                          ("Area", Counter(hex_color(ink[:3]) for ink in fills))):
         vision_findings(report, where, kind, [color for color, _ in colors.most_common(12)])

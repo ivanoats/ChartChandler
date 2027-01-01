@@ -128,7 +128,7 @@ class Boundary(unittest.TestCase):
                      "Set CHART_BROWSER_TESTS=1 with Chromium installed")
 class WebReview(Folder):
     def test_planted_faults_clean_copy_and_plain_page(self):
-        groups = (("text-size", "page-contrast", "attribution", "color-vision", "send"), ("text-contrast", "keyboard", "errors"))
+        groups = (("text-size", "page-contrast", "attribution", "color-vision", "send"), ("text-contrast", "keyboard", "errors", "scaled", "names"))
         with website() as (address, requests), ThreadPoolExecutor(2) as pool:
             def run(query):
                 return review(address + query, self.folder / (query.strip("?").replace(",", "-") or "clean"),
@@ -141,6 +141,9 @@ class WebReview(Folder):
         self.assertTrue(clean["facts"]["dark_mode"])
         for group, record in zip(groups, (first, second)):
             self.assertEqual(found(record), {WEB_FAULTS[f] for f in group if f != "send"})
+        evidence = {f["check"]: f["evidence"] for f in second["findings"]}
+        self.assertIn("Smallest is 8.0 px", evidence["text-size"])
+        self.assertEqual(evidence["names"], "select, input")
         for record in (first, second, clean, plain):
             self.assertIn("coordinates are right", record["unchecked"][0])
         self.assertNotIn("POST", [method for method, _ in requests])

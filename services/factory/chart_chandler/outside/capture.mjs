@@ -74,10 +74,17 @@ function readPage() {
     if (!hit || !element.contains(hit)) continue; // covered, clipped or for screen readers only
     if (texts.length === 1500) { truncated = true; break; }
     const style = getComputedStyle(element), svg = element instanceof SVGElement;
-    let opacity = 1;
-    for (let e = element; e; e = e.parentElement) opacity *= Number(getComputedStyle(e).opacity);
-    // An SVG user unit can be scaled, so its text is measured by the transform that paints it.
-    const unit = svg && element.getScreenCTM ? Math.hypot(element.getScreenCTM().c, element.getScreenCTM().d) : 1;
+    // A transform changes the painted size but not the font size the browser reports.
+    let opacity = 1, matrix = new DOMMatrix();
+    for (let e = element; e; e = e.parentElement) {
+      const {opacity: own, transform, scale: resize, display} = getComputedStyle(e);
+      opacity *= Number(own);
+      if (svg || display === "inline") continue;
+      if (transform !== "none") matrix = new DOMMatrix(transform).multiply(matrix);
+      if (resize !== "none") matrix = new DOMMatrix().scale(...resize.split(" ").map(Number)).multiply(matrix);
+    }
+    const drawn = svg ? element.getScreenCTM?.() ?? matrix : matrix;
+    const unit = Math.hypot(drawn.c, drawn.d) * (svg ? 1 : element.currentCSSZoom ?? 1);
     texts.push({
       text: text.slice(0, 80), at: describe(element), box: place(rect), opacity,
       size: parseFloat(style.fontSize) * unit * scale, weight: Number(style.fontWeight),
@@ -88,9 +95,18 @@ function readPage() {
       disabled: !!element.closest(":disabled,[aria-disabled=true]"),
     });
   }
-  const name = e => (e.getAttribute("aria-label") || e.title || e.innerText || e.value || e.placeholder
+  // What a person typed or chose is the control's value, not its name.
+  const own = e => e.matches("input[type=button],input[type=submit],input[type=reset]")
+    ? e.value || (e.type === "button" ? "" : e.type)
+    : e.matches("input[type=image]") ? e.alt : e.matches("input,select,textarea") ? e.placeholder : e.innerText;
+  const words = label => {
+    const copy = label.cloneNode(true);
+    copy.querySelectorAll("select,textarea").forEach(control => control.remove());
+    return copy.textContent;
+  };
+  const name = e => (e.getAttribute("aria-label") || e.title || own(e)
     || (e.getAttribute("aria-labelledby") ?? "").split(/\s+/).map(id => document.getElementById(id)?.textContent ?? "").join("")
-    || [...e.labels ?? []].map(l => l.textContent).join("")
+    || [...e.labels ?? []].map(words).join("")
     || [...e.querySelectorAll("img[alt],svg title")].map(i => i.alt ?? i.textContent).join("")).trim();
   const unnamed = [...document.querySelectorAll("button,a[href],input:not([type=hidden]),select,textarea,[role=button]")]
     .filter(e => visible(e) && shown(e.getBoundingClientRect()) && !name(e))

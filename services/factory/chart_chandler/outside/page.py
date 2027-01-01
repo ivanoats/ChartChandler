@@ -114,7 +114,7 @@ def _review_text(report, folder, views):
             halo = parse_color(row["halo"])
             if halo and row["haloWidth"] >= LIMITS["halo_px"] and halo[1] >= .7:
                 pixels = np.asarray([halo[0]], float)
-            if not len(pixels) or alpha <= 0:
+            if not pixels.size or alpha <= 0:
                 unread["map labels whose letters could not be isolated"] += 1
                 continue
             ratio = _worst(ink, alpha, pixels)
@@ -132,7 +132,7 @@ def _review_text(report, folder, views):
                        + _in(seen),
                        f"Set it at {floor} px or larger at this zoom, or show fewer labels.", _boxes(here))
     for (at, ink, serious), low, view, here, rows, seen in weak.each():
-        worst = min(here, key=lambda r: r["ground"] == ink)
+        worst = min(here, key=lambda r: r["ground"] == r["ink"])
         report.finding("text-contrast", "serious" if serious else "moderate", "legibility_and_label_placement", view["where"],
                        f"Text in {at} is hard to read against its background",
                        f"Lowest contrast is {-low:.1f} to 1, {ink} on about {worst['ground']}. "
@@ -210,7 +210,7 @@ def review_page(report, url, folder: Path):
     script = Path(__file__).with_name("capture.mjs")
     try:
         done = subprocess.run(["node", str(script), address(url), str(folder)], timeout=420, capture_output=True,
-                              text=True, env=dict(os.environ))
+                              check=False, text=True, env=dict(os.environ))
         data = json.loads((folder / "capture.json").read_bytes())
     except (OSError, subprocess.SubprocessError, ValueError) as error:
         raise ValueError("The browser could not start. Install the pnpm packages and Chromium first") from error
@@ -219,8 +219,9 @@ def review_page(report, url, folder: Path):
         raise ValueError(data.get("failure") or "The browser could not open that address")
     views = data["views"]
     offered = False
+    starts = {v["size"]: v for v in views if v["name"] == v["size"] + "-start"}
     for view in [v for v in views if v["dark"]]:
-        light = next(v for v in views if v["name"] == view["size"] + "-start")
+        light = starts[view["size"]]
         with Image.open(folder / view["image"]) as a, Image.open(folder / light["image"]) as b:
             gap = np.abs(np.asarray(a.convert("RGB"), int) - np.asarray(b.convert("RGB"), int)).sum(2)
         if (gap > 60).mean() > .02:
