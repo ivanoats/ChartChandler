@@ -11,6 +11,12 @@ def detail(sheet, control, readings):
                 readings=readings)
 
 
+def water_area(area):
+    if 0 < area < .1:
+        return "<0.1 pt²"
+    return f"{area:.1f} pt²" if area else "0 pt²"
+
+
 def focus(i, location, reading):
     x, y = location["point"]
     l, t, r, b = location["box"]
@@ -25,8 +31,7 @@ def focus(i, location, reading):
         note += f" · Center {abs(margin):.1f} pt closer to {nearer}" if margin else " · Center equidistant"
     if reading["stacked_with"]:
         note += " · Close to " + ", ".join(reading["stacked_with"])
-    if reading["water_backing_pt2"] > .05:
-        note += f" · Background over water {reading['water_backing_pt2']:.1f} pt²"
+    note += f" · Background over water {water_area(reading['water_backing_pt2'])}"
     return f"""<g data-stop="{i}" data-note="{escape(note)}">
 <rect x="{l-1.5}" y="{t-1.5}" width="{r-l+3}" height="{b-t+3}" rx="1.5"/>
 <circle cx="{x}" cy="{y}" r="7"/></g>"""
@@ -38,6 +43,7 @@ def panel(title, name, record, row, view, names, bounds):
     left, top = view["origin"]
     w, h = view["media"]
     x, y, width, height = bounds
+    water = sum(item["water_backing_pt2"] for item in view["readings"].values())
     marks = "".join(focus(i, view["stops"][key], view["readings"][key]) for i, key in enumerate(names))
     return f"""<figure><h4>{escape(name)}</h4>
 <a href="{src}"><svg role="img" aria-label="{escape(title)} · {escape(name)} · sheet {row['page']}"
@@ -48,6 +54,7 @@ viewBox="{left+x} {top+y} {width} {height}"><image href="{src}" width="{w}" heig
 Leaders {row['leaders']} · {row['leader_total_pt']:.1f} pt total · {row['leader_max_pt']:.1f} pt longest<br>
 Crossings beyond dots · {row['road_outside_dot']} road · {row['stream_outside_dot']} stream<br>
 Name overlaps · {row['road_hits']} road · {row['stream_hits']} stream<br>
+Label backgrounds over water · {escape(water_area(water))}<br>
 <a href="{path}/atlas.pdf">Print PDF</a> · <a href="{escape(record['evidence'])}/qa-report.json">Checks</a>
 </figcaption></figure>"""
 
@@ -98,7 +105,8 @@ section+section{margin-top:2.5rem}@media(max-width:680px){.pair{grid-template-co
 <p>Trace the trail first. Pick a name to highlight its label and dot on both maps. Pick it again to hide the
 marks. Select a map to open the full sheet. These drafts await human review.</p>
 <p>Compare the distance from the label center to its stop and the nearest competing dot.
-Overlaps count text boxes touching road or stream centerlines. Length includes the part beneath the stop.
+Name overlaps count text boxes touching road or stream centerlines. Water area measures how much of the
+mapped water the label backgrounds cover. Leader length includes the part beneath the stop.
 A close pair of names shares at least half the narrower line’s width with a vertical gap under 0.75 em.
 <a href="measurements.json">Measurements and file hashes</a></p>""" + "".join(sections) + """
 <script>

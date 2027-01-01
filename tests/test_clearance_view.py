@@ -25,6 +25,16 @@ class ClearanceView(TestCase):
         self.assertEqual(result.count('viewBox="30 65.0 342 150"'), 2)
         self.assertIn("Mill &amp; Pond", result)
 
+    def test_background_area_shows_small_overlaps_and_zero_separately(self):
+        previous = self.pair["Before"]["details"][0]["readings"]["Mill & Pond"]
+        previous["water_backing_pt2"] = .004
+        result = comparison("Test", self.pair)
+        self.assertIn("Background over water &lt;0.1 pt²", result)
+        self.assertIn("Label backgrounds over water · &lt;0.1 pt²", result)
+        self.assertIn("Background over water 0 pt²", result)
+        previous["water_backing_pt2"] = 41.18
+        self.assertIn("Label backgrounds over water · 41.2 pt²", comparison("Test", self.pair))
+
     def test_refuse_to_pair_a_changed_location(self):
         self.pair["After"]["details"][0]["stops"]["Mill & Pond"]["point"] = (48, 89)
         with self.assertRaisesRegex(ValueError, "Unmatched"):
