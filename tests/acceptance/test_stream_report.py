@@ -65,9 +65,16 @@ class StreamReport(unittest.TestCase):
         self.assertEqual(network.covered_streams(sheet, control, ["Page 1: A covers a stream"]), ["A"])
 
     def test_long_reports_keep_the_full_count(self):
-        text = network.stream_report([(1, f"Stop {i}") for i in range(15)], 20)
+        text = network.stream_report([(1, 20, [f"Stop {i}" for i in range(15)])])
         self.assertIn("15 of 20", text)
         self.assertTrue(text.endswith("and 3 more."))
+
+    def test_total_includes_sheets_without_streams(self):
+        text = network.stream_report([(1, 2, None), (2, 1, ["Weir"])])
+        self.assertEqual(text, "Streams: 1 of 3 stop names cover a stream: Weir (page 2).")
+        # A stream sheet without names still counts as looked at.
+        self.assertEqual(network.stream_report([(1, 2, None), (2, 0, [])]),
+                         "Streams: all 2 stop names clear of every stream.")
 
 
 if __name__ == "__main__":

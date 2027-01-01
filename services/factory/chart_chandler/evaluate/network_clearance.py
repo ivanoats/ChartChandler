@@ -294,8 +294,13 @@ def covered_streams(sheet, control, issues=None):
     return sorted(found)
 
 
-def stream_report(covered, names):
-    """One sentence for the reviewer. List names until the line gets long, and always give the count."""
+def stream_report(sheets):
+    """One sentence for the reviewer from (page, stop names, covered names or None without streams).
+
+    Count the stop names on every sheet. List covered names until the line gets long.
+    """
+    names = sum(count for _, count, _ in sheets)
+    covered = [(page, name) for page, _, found in sheets for name in found or ()]
     if not covered:
         return f"Streams: all {names} stop names clear of every stream."
     shown = [f"{name} (page {page})" for page, name in covered[:12]]

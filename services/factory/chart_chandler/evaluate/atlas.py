@@ -347,8 +347,7 @@ def check_marks(sheets, controls, palette, *, ambiguous=None):
     """Standalone checks reject ambiguous labels. The worker records them under LBL-01."""
     defects = []
     details = []
-    covered = []
-    names = 0
+    stream_sheets = []
     for sheet in sheets:
         n = sheet["page"]
         check = controls[n-1]
@@ -377,10 +376,10 @@ def check_marks(sheets, controls, palette, *, ambiguous=None):
             issues = None
         # Report this on every print map with streams. Only the combined
         # clearance option turns the same finding into a placement defect.
-        if "buttons" not in sheet and any(kind == "stream" for kind, _ in check["objects"].values()):
+        if "buttons" not in sheet:
             from .network_clearance import covered_streams
-            names += len(sheet["labels"])
-            covered.extend((n, name) for name in covered_streams(sheet, check, issues))
+            drawn = any(kind == "stream" for kind, _ in check["objects"].values())
+            stream_sheets.append((n, len(sheet["labels"]), covered_streams(sheet, check, issues) if drawn else None))
         # Compare each visible class against the clipped, projected control geometries.
         for kind in ("route", "road", "contour", "stream", "woodland", "water"):
             expected = [g.boundary if "Polygon" in g.geom_type else g
@@ -408,9 +407,9 @@ def check_marks(sheets, controls, palette, *, ambiguous=None):
                      f"{'hatched' if request['hatch'] else 'solid'} woodland, "
                      f"{request['family']} at reference 1:{request['scale']:,}, "
                      f"{request['page_count']} of {request['answers']['page_budget']} sheets.")
-    if names:
+    if any(found is not None for _, _, found in stream_sheets):
         from .network_clearance import stream_report
-        observed = observed.removesuffix(".") + ". " + stream_report(covered, names)
+        observed = observed.removesuffix(".") + ". " + stream_report(stream_sheets)
     if details:
         observed += " " + " ".join(details)
     return observed
