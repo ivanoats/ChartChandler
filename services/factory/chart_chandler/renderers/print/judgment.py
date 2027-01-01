@@ -81,7 +81,8 @@ def _ferry(page, rng, stops):
         side = -1 if i % 2 else 1
         phase = rng.random()*6
         coast = list(_shore(x, y, rng.randint(19, 24), rng.randint(18, 24), phase))
-        edge = min(coast, key=lambda point: side*(point[1]-y))[1]
+        shoreward = min if side > 0 else max
+        edge = shoreward(v for _, v in coast)
         for scale, fill, color in ((1.23, "E8F6F9", None), (1, "F6F0D9", _ink("6C938D")), (.65, "D8E1C5", None)):
             ring = [(x + (u-x)*scale, y + (v-y)*scale + y-edge) for u, v in coast]
             if scale > 1:

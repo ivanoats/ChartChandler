@@ -77,13 +77,13 @@ def _name(word, mask, dots):
 def _labels(page):
     dots = _anchors(page)
     words = page.extract_words(use_text_flow=True, return_chars=True, extra_attrs=["size", "non_stroking_color"])
-    names = [word for word in words if isclose(word["size"], 12) and FRAME.covers(_box(word))]
+    name_words = [word for word in words if isclose(word["size"], 12) and FRAME.covers(_box(word))]
     masks = [_box(r) for r in page.rects if r["fill"] and r["non_stroking_color"] == (1, 1, 1)
              and FRAME.covers(_box(r))]
-    require(len(names) == len(masks) == 6 and all(a.disjoint(b) for a, b in combinations(masks, 2)),
+    require(len(name_words) == len(masks) == 6 and all(a.disjoint(b) for a, b in combinations(masks, 2)),
             "Expected six separate name plates")
     labels = {}
-    for word in names:
+    for word in name_words:
         matches = [mask for mask in masks if mask.covers(_box(word))]
         require(len(matches) == 1, "Missing name background")
         labels[word["text"]] = _name(word, matches[0], dots)

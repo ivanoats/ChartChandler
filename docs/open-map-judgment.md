@@ -1,6 +1,6 @@
 # What would most hinder the visitor?
 
-[Phase 7.6](adr/062-open-map-judgment.md) asks a critic to choose the most consequential problem on one map. A first-time visitor wants to see which places the route serves and in what order. The critic can raise one concern, say the map is clear or abstain. It sees the same instructions on every map, with no coordinates, suggested defects or place-name choices.
+[Phase 7.6](adr/063-open-map-judgment.md) asks a critic to choose the most consequential problem on one map. A first-time visitor wants to see which places the route serves and in what order. The critic can raise one concern, say the map is clear or abstain. It sees the same instructions on every map, with no coordinates, suggested defects or place-name choices.
 
 ## Inspect the practice maps
 

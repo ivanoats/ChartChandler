@@ -1,4 +1,4 @@
-# ADR-062 · Let the critic choose what matters to a visitor
+# ADR-063 · Let the critic choose what matters to a visitor
 
 2027-01-01 · Proposed for [Phase 7.6](../implementation-plan.md#76-prove-that-each-agent-earns-its-place)
 
