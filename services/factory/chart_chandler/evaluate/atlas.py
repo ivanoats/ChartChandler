@@ -347,6 +347,7 @@ def check_marks(sheets, controls, palette, *, ambiguous=None):
     """Standalone checks reject ambiguous labels. The worker records them under LBL-01."""
     defects = []
     details = []
+    stream_sheets = []
     for sheet in sheets:
         n = sheet["page"]
         check = controls[n-1]
@@ -371,6 +372,14 @@ def check_marks(sheets, controls, palette, *, ambiguous=None):
             detail, issues = inspect(sheet, check, anchors)
             details.append(detail)
             defects.extend(issues)
+        else:
+            issues = None
+        # Report this on every print map with streams. Only the combined
+        # clearance option turns the same finding into a placement defect.
+        if "buttons" not in sheet:
+            from .network_clearance import covered_streams
+            drawn = any(kind == "stream" for kind, _ in check["objects"].values())
+            stream_sheets.append((n, len(sheet["labels"]), covered_streams(sheet, check, issues) if drawn else None))
         # Compare each visible class against the clipped, projected control geometries.
         for kind in ("route", "road", "contour", "stream", "woodland", "water"):
             expected = [g.boundary if "Polygon" in g.geom_type else g
@@ -398,6 +407,9 @@ def check_marks(sheets, controls, palette, *, ambiguous=None):
                      f"{'hatched' if request['hatch'] else 'solid'} woodland, "
                      f"{request['family']} at reference 1:{request['scale']:,}, "
                      f"{request['page_count']} of {request['answers']['page_budget']} sheets.")
+    if any(found is not None for _, _, found in stream_sheets):
+        from .network_clearance import stream_report
+        observed = observed.removesuffix(".") + ". " + stream_report(stream_sheets)
     if details:
         observed += " " + " ".join(details)
     return observed
@@ -441,7 +453,7 @@ def print_sheets(art, spec, count):
 
             sheet = dict(page=n, origin=(left, top), media=(page.mediabox.width, page.mediabox.height),
                          frame=(), labels=[], symbols=[], layers={}, bars=[], words=[], text=[])
-            sheet.update(hatches=[], hatched_key=False, leaders=[])
+            sheet.update(hatches=[], hatched_key=False, leaders=[], paper_rects=[])
             if answers.get("stream_clearance"):
                 sheet["backings"] = []
             symbols = answers.get("symbols")
@@ -501,6 +513,8 @@ def print_sheets(art, spec, count):
                     continue
                 if items[0][0] == "re" and d["stroke_opacity"] and r.width > 300:
                     sheet["frame"] = offset(r)
+                if items[0][0] == "re" and matches("paper", d["fill"]) and d["fill_opacity"]:
+                    sheet["paper_rects"].append(offset(r))
                 if "backings" in sheet and items[0][0] == "re" and matches("paper", d["fill"]):
                     if answers.get("road_clearance"):
                         require(abs(d["fill_opacity"]-.86) < .001 and not d["stroke_opacity"],
