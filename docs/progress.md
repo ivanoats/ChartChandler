@@ -436,3 +436,9 @@ The [new screen](route-competition.md) tests two layers, four leg positions and 
 The print agent checked 1,000 synthetic layouts and the independent evaluator verified 128 rendered development pairs. The two older practice sets reproduced with their existing pins. The new public practice maps were inspected at 144 dpi. [ADR-061](adr/061-route-competition.md) limits the result to recognition of local visual competition. Keep assignments, answers and findings private.
 
 Review added an explicit one-route check with missing and overprinted route regressions. Version 2 verifies printed gap and duration, the other network and changes outside the target leg. It rejects skewed combinations and reports hits by leg and spacing. The evaluator checked 4,096 development layouts and 160 rendered pairs. All 72 focused tests passed. Use the original source revision when replaying a saved version 1 assignment.
+
+## Open critique across route families · 2027-01-01
+
+The [open critique](open-map-judgment.md) gives a visitor task and asks for one priority on a rail, ferry or trail map. A separate coding step masks the packet identity and keeps the critic’s exact feature field. Report disagreements and concerns outside the planted categories alongside the matched results.
+
+The print agent checked 1,000 development layouts and the independent evaluator verified 240 rendered development pairs. All 20 new offline tests passed, including the assignment split, constant question, rendered changes, malformed observations, stale codes, scoring and replay. [ADR-062](adr/062-open-map-judgment.md) keeps the model assignment and findings private. The software cannot establish independent judgment from a pair of files alone.

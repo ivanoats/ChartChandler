@@ -48,7 +48,7 @@ Give two independent readers only the notes and these rules. Each returns a JSON
 - Use `contrast` if weak text contrast makes a name hard to read or makes it look less important or inactive.
 - Use `other` for any other priority, insufficient evidence or no single predominant diagnosis.
 
-Do not infer a name from prose or repair spelling. Freeze both code files before looking at outcomes. Tokens bind the full reply and packet. The software checks completeness and bindings. Independence and any clues in the free text need operator oversight.
+Record any contradiction between the observation and feature separately. Do not infer a name from prose or repair spelling. Freeze both code files before looking at outcomes. Tokens bind the full reply and packet. The software checks completeness and bindings. Independence and any clues in the free text need operator oversight.
 
 ```sh
 "$PY" scripts/judgment_codes.py runs/records.json --combine runs/first.json runs/second.json > runs/coding.json
@@ -59,6 +59,6 @@ print(json.dumps(json.load(sys.stdin)["answers"]))' < runs/coding.json > runs/an
 
 A hit requires the exact printed name in the feature field and agreement on the seeded diagnosis. Disagreements count as other and remain listed in the coding file. On controls either seeded diagnosis is a study false alarm. Other priorities count separately and merit inspection. Only a hit paired with a clear control counts as a correct pair.
 
-Require at least 75% recall per change (five of six), no study false alarms and no missing, invalid or abstained answers. Report matched pairs, other concerns and coding disagreements even if those criteria hold. Inspect the results per family. Two examples per condition, one shared route structure and a single reading per sheet cannot establish consistency or predict human wayfinding. Never treat the screen as map approval.
+Require at least 75% recall per change (five of six), no study false alarms and no missing, invalid or abstained answers. The criteria cover only the planted categories. A critic that raises an unrelated priority on every control can meet them with zero correct pairs. Always report matched pairs, other concerns and coding disagreements. Inspect the results per family. Two examples per condition, one shared route structure and a single reading per sheet cannot establish consistency or predict human wayfinding. Never treat the screen as map approval.
 
-Keep assignments, notes, codes and results private. Save the source revision, manifest pin and coding files for offline replay. The commands here never call a model.
+Keep assignments, notes, codes and results private. Save the source revision, manifest pin, records and both coding files for offline replay. The score alone omits the prose and disagreements. Repeat the combination step and verify that the entire coding file and answers match before trusting the score. The commands here never call a model.
