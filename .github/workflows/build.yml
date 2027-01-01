@@ -34,7 +34,7 @@ jobs:
       - name: Install locked dependencies
         run: |
           uv python install
-          uv sync --locked --project services/factory --group coverage
+          uv sync --locked --project services/factory --group coverage --no-build
           echo "$GITHUB_WORKSPACE/services/factory/.venv/bin" >> "$GITHUB_PATH"
           pnpm install --frozen-lockfile --ignore-scripts
           pnpm exec playwright install --only-shell chromium
@@ -46,6 +46,9 @@ jobs:
           coverage run scripts/run_tests.py --trials --strict
           coverage combine
           coverage xml
+          # Paths are relative to the repository, but coverage leaves that folder's name empty.
+          sed -i "s#<source></source>#<source>$GITHUB_WORKSPACE</source>#" coverage.xml
+          grep -qF "<source>$GITHUB_WORKSPACE</source>" coverage.xml
           coverage report --skip-covered --sort=cover | tail -n 60
       # Sign in after the tests, because the token lasts 30 minutes.
       - name: Cache SonarQube packages
