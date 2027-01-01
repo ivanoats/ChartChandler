@@ -16,7 +16,7 @@ import numpy as np
 from chart_chandler import cli
 from chart_chandler.contracts import ROOT, WORKSPACE
 from chart_chandler.outside.color import contrast
-from chart_chandler.outside.page import _behind, _review_keyboard, _worst, parse_color
+from chart_chandler.outside.page import _behind, _label_ground, _review_keyboard, _rivals, _worst, parse_color
 from chart_chandler.outside.report import output_folder, paper_size, review
 
 from acceptance.outside import PRINT_FAULTS, SIZE, WEB_FAULTS, picture, printed, website
@@ -131,6 +131,18 @@ class Boundary(unittest.TestCase):
         halo = dict(halo="rgba(255, 255, 255, 0.7)", haloWidth=2, opacity=1)
         self.assertAlmostEqual(_worst([102] * 3, 1, _behind(halo, np.zeros((4, 3)))), 2.72, places=1)
         self.assertIsNone(parse_color("color(display-p3 1 0 0)"))
+
+    def test_neighboring_map_labels_are_kept_apart(self):
+        ground = np.full((80, 200, 3), 255, np.uint8)
+        ground[:, 100:] = 0
+        shot = ground.copy()
+        shot[20:40, 20:60], shot[20:40, 120:180] = 0, 255  # black on white beside white on black
+        row = dict(box=[0, 0, 100, 40], search=[0, 0, 100, 40], color="#000", opacity=1, at="layer a")
+        self.assertEqual(_worst([0] * 3, 1, _label_ground(dict(row), shot, ground)), 21)
+        other = dict(row, at="layer b")
+        self.assertTrue(_rivals(row, [row, other]))
+        for apart in (dict(other, color="#fff"), dict(other, search=[100, 0, 200, 40])):
+            self.assertFalse(_rivals(row, [row, apart]))
 
     def test_keyboard_visit_that_ran_out(self):
         keys = dict(stops=["Link"] * 300, map=False, zoom=False, changed=False)

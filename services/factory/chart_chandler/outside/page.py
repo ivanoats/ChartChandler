@@ -63,7 +63,12 @@ def _label_ground(row, shot, ground):
     """Ground pixels that one map label covers, found by hiding every label. Tightens its box to the letters."""
     left, top, right, bottom = (max(0, int(round(v * SCALE))) for v in row["box"])
     under = ground[top:bottom, left:right]
-    changed = np.abs(shot[top:bottom, left:right].astype(int) - under).sum(2) > 24
+    seen = shot[top:bottom, left:right].astype(float)
+    changed = np.abs(seen - under).sum(2) > 24
+    if color := parse_color(row["color"]):
+        # A neighbor's letters in another color can share the box. Keep those that moved toward this label's ink.
+        ink = over(color[0], color[1] * row["opacity"], under)
+        changed &= ((seen - ink) ** 2).sum(2) < ((seen - under) ** 2).sum(2)
     if changed.sum() < 12:
         return under[:0].reshape(-1, 3)
     ys, xs = np.nonzero(changed)
@@ -78,6 +83,15 @@ def _behind(row, pixels):
         return pixels
     alpha = halo[1] * row["opacity"]
     return over(halo[0], alpha, pixels) if pixels.size or alpha < 1 else np.asarray([halo[0]], float)
+
+
+def _rivals(row, rows):
+    """Whether another layer's labels in nearly the same color share the area searched for this one."""
+    ink = parse_color(row["color"])
+    return any(other["at"] != row["at"] and (near := parse_color(other["color"]))
+               and np.linalg.norm(np.subtract(ink[0], near[0])) < 48
+               and all(a < b for a, b in zip((*row["search"][:2], *other["search"][:2]), (*other["search"][2:], *row["search"][2:])))
+               for other in rows if "search" in other)
 
 
 class _Merge:
@@ -108,7 +122,8 @@ def _review_text(report, folder, views):
         rows = [dict(row, place="page") for row in view["texts"] if not row["disabled"]]
         for row in (view["map"] or {}).get("labels", ()):
             if row["points"]:
-                rows.append(dict(row, place="map", at=f"layer {row['layer']}", box=_label_box(row)))
+                box = _label_box(row)
+                rows.append(dict(row, place="map", at=f"layer {row['layer']}", box=box, search=box))
             else:
                 unread["map labels whose position could not be read"] += 1
         for row in rows:
@@ -132,6 +147,9 @@ def _review_text(report, folder, views):
             ratio = _worst(ink, alpha, pixels)
             large = row["size"] >= LIMITS["large_text_px"] or row.get("weight", 400) >= 700 and row["size"] >= 18.5
             if ratio < (LIMITS["text_contrast_serious"] if large else LIMITS["text_contrast"]) - .005:
+                if not page and _rivals(row, rows):
+                    unread["map labels too close to others of the same color"] += 1
+                    continue
                 serious = ratio < LIMITS["text_contrast_serious"] and not large
                 row = dict(row, ground=hex_color(np.median(pixels, 0)), ink=hex_color(ink))
                 weak.add((row["at"], row["ink"], serious), -ratio, view, row)
