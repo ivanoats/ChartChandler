@@ -223,3 +223,7 @@ The owner confirmed the software user approves the proposed models and one combi
 ## Competition along the walk · 2027-01-01
 
 [ADR-061](adr/061-route-competition.md) proposes isolating sustained competition on one walking leg while keeping the legend and walking symbols fixed. Grade the competing layer and the crowded leg separately and together.
+
+## Open map critique · 2027-01-01
+
+[ADR-062](adr/062-open-map-judgment.md) proposes asking for the visitor’s biggest obstacle without suggesting defects or listing place names. Two readers classify the volunteered evidence before comparison with the private key.
