@@ -113,9 +113,11 @@ class HoldoutInk(TestCase):
         changed = raster(after, 0, 144)
         changed.putpixel((5, 5), (0, 0, 0))
         images = [raster(before, 0, 144), changed]
-        with patch("chart_chandler.evaluate.holdout_ink.raster", side_effect=images):
-            with self.assertRaisesRegex(ValueError, "outside moved label"):
-                verify(before, after, "stream")
+        with (
+            patch("chart_chandler.evaluate.holdout_ink.raster", side_effect=images),
+            self.assertRaisesRegex(ValueError, "outside moved label"),
+        ):
+            verify(before, after, "stream")
 
     def test_actual_synthetic_pairs_match_independent_measurements(self):
         for seed, kind in enumerate(("water", "stream", "road")):

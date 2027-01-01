@@ -96,9 +96,11 @@ class HoldoutPackets(TestCase):
 
     def test_failed_build_cannot_publish_a_partial_set(self):
         root = self.root.parent / "interrupted"
-        with patch.object(screen, "_automatic", side_effect=ValueError("interrupted")):
-            with self.assertRaisesRegex(ValueError, "interrupted"):
-                screen.build(root, practice=True)
+        with (
+            patch.object(screen, "_automatic", side_effect=ValueError("interrupted")),
+            self.assertRaisesRegex(ValueError, "interrupted"),
+        ):
+            screen.build(root, practice=True)
         self.assertFalse(root.exists())
 
     def test_reject_changed_membership_tools_or_rebuilt_content(self):
@@ -110,12 +112,16 @@ class HoldoutPackets(TestCase):
         with self.assertRaisesRegex(ValueError, "Set changed"):
             screen.reproduce(root, pin)
         moved.rename(folder)
-        with patch.object(screen, "_versions", return_value={}):
-            with self.assertRaisesRegex(ValueError, "Toolchain"):
-                screen.reproduce(root, pin)
-        with patch.object(screen, "TASK", "Drift"):
-            with self.assertRaisesRegex(ValueError, "Replay differs"):
-                screen.reproduce(root, pin)
+        with (
+            patch.object(screen, "_versions", return_value={}),
+            self.assertRaisesRegex(ValueError, "Toolchain"),
+        ):
+            screen.reproduce(root, pin)
+        with (
+            patch.object(screen, "TASK", "Drift"),
+            self.assertRaisesRegex(ValueError, "Replay differs"),
+        ):
+            screen.reproduce(root, pin)
 
     def test_cli_binds_both_json_and_exact_file(self):
         root = self.root.parent / "binding"
