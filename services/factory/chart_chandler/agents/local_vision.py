@@ -1,4 +1,5 @@
 """Local transport for the opt-in synthetic print trial. No model discovery or downloads."""
+from bisect import bisect_left, bisect_right
 from collections import Counter
 from copy import deepcopy
 from io import BytesIO
@@ -64,9 +65,15 @@ def _preview(png):
 
 def _stepped_names(rows):
     """Match two fitted, adjoining rows with the shorter line inset to the left or right."""
+    rows.sort(key=lambda row: row[0]["top"])
+    starts = [mask["top"] for mask, _ in rows]
     for top, first in rows:
         size = first["size"]
-        for lower, last in rows:
+        # Only rows touching this seam can complete the name. Keep the
+        # same registration tolerance as the independent PDF check.
+        lo = bisect_left(starts, top["bottom"] - .001)
+        hi = bisect_right(starts, top["bottom"] + .001)
+        for lower, last in rows[lo:hi]:
             left = top["width"] > lower["width"] + .05 and abs(top["x0"] - lower["x0"]) < .001
             right = lower["width"] > top["width"] + .05 and abs(top["x1"] - lower["x1"]) < .001
             if ((left or right) and first["fontname"] == last["fontname"] and size == last["size"]

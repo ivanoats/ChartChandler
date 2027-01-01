@@ -35,6 +35,9 @@ def focus(i, location, reading):
         rival = reading["center_nearest_other"]
         nearer = "own stop" if margin > 0 else rival
         note += f" · Center {abs(margin):.1f} pt closer to {nearer}" if margin else " · Center equidistant"
+    edge = reading.get("text_margin_pt")
+    if edge is not None and edge < 1:
+        note += f" · Check text edge ({edge:+.2f} pt margin)"
     if reading["stacked_with"]:
         note += " · Close to " + ", ".join(reading["stacked_with"])
     note += f" · Background over water {water_area(reading['water_backing_pt2'])}"
@@ -112,7 +115,8 @@ section+section{margin-top:2.5rem}@media(max-width:680px){.pair{grid-template-co
 marks. Select a map to open the full sheet. These drafts await human review.</p>
 <p>Compare the distance from the label center to its stop and the nearest competing dot.
 Name overlaps count text boxes touching road or stream centerlines. Water area measures how much of the
-mapped water the label backgrounds cover. Leader length includes the part beneath the stop.
+mapped water the label backgrounds cover. Check a text edge when its advantage over the nearest competing
+dot is under 1 pt. A negative margin means the other dot is nearer. Leader length includes the part beneath the stop.
 A close pair of names shares at least half the narrower line’s width with a vertical gap under 0.75 em.
 <a href="measurements.json">Measurements and file hashes</a></p>""" + "".join(sections) + """
 <script>

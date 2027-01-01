@@ -122,8 +122,17 @@ class _Measurements(PDFPageAggregator):
         while len(path) > 1 and path[-1][0] == path[-2][0] == "h":
             path = path[:-1]
         count = len(self.cur_item)
+        start_index = len(self.drawings)
         super().paint_path(state, stroke, fill, evenodd, path)
-        if sum(op[0] == "m" for op in path) > 1 or len(self.cur_item) == count:
+        if sum(op[0] == "m" for op in path) > 1:
+            # pdfminer already emitted the subpaths individually. Retain
+            # their shared origin so inspectors can reject compound fills
+            # where treating each ring as solid could erase a hole.
+            if fill:
+                for part in self.drawings[start_index:]:
+                    part["compound_fill"] = True
+            return
+        if len(self.cur_item) == count:
             return
         mark = self.cur_item._objs[-1]
         if not isinstance(mark, LTCurve):
@@ -149,6 +158,9 @@ class _Measurements(PDFPageAggregator):
                                       fill=_rgb(state.ncolor) if fill else None,
                                       stroke_opacity=state.stroke_alpha if stroke else 0,
                                       fill_opacity=state.fill_alpha if fill else 0))
+            if fill and any(op[0] == "h" for op in path[:-1]):
+                # A segment after closepath restarts at the subpath origin.
+                self.drawings[-1]["compound_fill"] = True
 
     def render_string(self, textstate, seq, ncs, graphicstate):
         self.show_index += 1

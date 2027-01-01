@@ -1,6 +1,6 @@
 """A6. Reconstruct each atlas sheet from pinned geography and inspect delivered marks."""
 from collections import Counter
-from itertools import combinations
+from itertools import combinations, pairwise
 import json
 import math
 from pathlib import Path
@@ -502,10 +502,16 @@ def print_sheets(art, spec, count):
                     sheet["symbols"].append(dict(box=offset(r)))
                 if answers.get("road_clearance") and road_version == "3" and matches("water", d["fill"]):
                     require(abs(d["fill_opacity"]-1) < .001, "Changed open water fill")
+                    # The atlas writes one linear ring per fill operator.
+                    # Never connect separate subpaths across a dry gap.
+                    require(not d.get("compound_fill"), "Compound open water fill")
                     if items[0][0] == "re":
+                        require(len(items) == 1, "Mixed open water fill")
                         sheet["layers"].setdefault("water", []).append(list(box(*offset(r)).exterior.coords))
                     else:
-                        require(all(item[0] == "l" for item in items), "Unsupported open water fill")
+                        require(all(item[0] == "l" for item in items)
+                                and all(a[2] == b[1] for a, b in pairwise(items)),
+                                "Unsupported or discontinuous open water fill")
                 if items[0][0] != "l":
                     continue
                 coords = [(p.x-left, p.y-top) for p in [items[0][1], *(item[2] for item in items)]]

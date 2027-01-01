@@ -261,9 +261,10 @@ class NetworkClearance(Clearance):
         first, last = (width for _, width in label.rows)
         if abs(first - last) <= .1:
             return full, full
-        possible = ~full & ~shapely.intersects(self.blocked, masks) & [abs(b - anchor_y) > half for b in ys]
-        idx = possible.nonzero()[0]
-        if len(idx):
+        possible = ~full & ~shapely.intersects(self.blocked, masks)
+        idx = [i for i in possible.nonzero()[0] if abs(ys[i] - anchor_y) > half]
+        free = full.copy()
+        if idx:
             # Keep the original extra point at top and bottom. Both rows
             # meet at the same seam as their printed backgrounds.
             left = [xs[i] for i in idx]
@@ -272,8 +273,8 @@ class NetworkClearance(Clearance):
                               [a + width + pad for a in left], seam)
             bottom = shapely.box([a - pad for a in left], seam, [a + last + pad for a in left],
                                  [b + half for b in seam])
-            possible[idx] = ~(shapely.intersects(self.compact, top) | shapely.intersects(self.compact, bottom))
-        return full, full | possible
+            free[idx] = ~(shapely.intersects(self.compact, top) | shapely.intersects(self.compact, bottom))
+        return full, free
 
     def _rank(self, stop, ranked):
         if not ranked:

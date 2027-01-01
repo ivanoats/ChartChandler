@@ -6,7 +6,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from reportlab.pdfgen.canvas import Canvas
-from shapely import LineString, Point, box
+from shapely import LineString, Point, Polygon, box
 
 from chart_chandler.contracts import digest, save
 from chart_chandler.evaluate import agent_screen, atlas, network_clearance as network, planned, print_stages
@@ -145,6 +145,27 @@ class NetworkClearance(TestCase):
         with self.assertRaisesRegex(ValueError, "background padding"):
             grouped([top, bottom], dict(b, box=(21, 30.325, 39, 42.325)))
         self.assertEqual(len(grouped([top, bottom], version="2")["labels"]), 2)
+
+    def test_adjacent_stepped_names_sharing_a_left_edge(self):
+        def group(gap, width):
+            fills, labels = [], []
+            for words, dy, w in [(("Beech", "Run"), 0, 30), (("Fresh", "Cut"), 26.65+gap, width)]:
+                fills.extend([(19.45, 16.675+dy, 20.55+w, 30+dy), (19.45, 30+dy, 10.55+w, 43.325+dy)])
+                for i, word in enumerate(words):
+                    y = dy + i*12.65
+                    labels.append(dict(name=word, size=11, font="LiberationSans-Bold", color=23,
+                                       box=(20, 17.675+y, 20+w-i*10, 29.675+y), baseline=27.475+y))
+            sheet = dict(labels=labels, backings=fills[::2]+fills[1::2])
+            network.group_lines(sheet, "3", 11, 23)
+            return sheet["labels"]
+
+        for gap, width in ((12, 16), (0, 30)):
+            first, second = group(gap, width)
+            self.assertEqual((first["name"], second["name"]), ("Beech Run", "Fresh Cut"))
+            self.assertAlmostEqual(second["steps"][0][1]-first["steps"][1][3], gap)
+        # The middle two fills could also be a top and a bottom.
+        with self.assertRaisesRegex(ValueError, "ambiguous stepped background"):
+            group(0, 16)
 
     def test_right_aligned_step_rejects_a_leader_ending_in_the_notch(self):
         a = dict(name="Fern", size=11, font="LiberationSans-Bold", color=23,
@@ -385,6 +406,71 @@ class NetworkClearance(TestCase):
             else:
                 with self.assertRaisesRegex(ValueError, "Changed open water fill"):
                     atlas.print_sheets(art, spec, 1)
+
+    def test_v3_rejects_compound_water_but_preserves_separately_painted_lakes(self):
+        task = agent_screen.protocol(True)[0]["maps"]["fork"]
+        spec, = drafts(propose(dict(task, road_clearance=True)), version="0.2")
+        art = Path(self.enterContext(TemporaryDirectory()))
+        save(art/"run.json", dict(versions=dict(road_clearance="3")))
+        for mode in ("separate", "compound", "after-close"):
+            for mixed in (False, True):
+                canvas = Canvas(str(art/"atlas.pdf"), pagesize=(450, 666))
+                canvas.setFillColor(spec["style"]["palette"]["water"])
+                path = canvas.beginPath()
+                if mixed:
+                    path.rect(100, 300, 15, 20)
+                else:
+                    path.moveTo(100, 300)
+                    path.lineTo(115, 310)
+                    path.lineTo(100, 320)
+                    path.close()
+                if mode == "separate":
+                    canvas.drawPath(path, stroke=0, fill=1)
+                    path = canvas.beginPath()
+                if mode != "after-close":
+                    path.moveTo(130, 300)
+                path.lineTo(145, 310)
+                path.lineTo(130, 320)
+                path.close()
+                canvas.drawPath(path, stroke=0, fill=1)
+                canvas.save()
+                with self.subTest(mode=mode, mixed=mixed):
+                    if mode != "separate":
+                        with self.assertRaisesRegex(ValueError, "Compound open water fill"):
+                            atlas.print_sheets(art, spec, 1)
+                    else:
+                        sheet, = atlas.print_sheets(art, spec, 1)
+                        self.assertEqual(len(sheet["layers"]["water"]), 2)
+
+    def test_sub_tolerance_pdf_shore_shift_counts_once_and_excludes_the_key(self):
+        task = agent_screen.protocol(True)[0]["maps"]["fork"]
+        spec, = drafts(propose(dict(task, road_clearance=True)), version="0.2")
+        art = Path(self.enterContext(TemporaryDirectory()))
+        canvas = Canvas(str(art/"atlas.pdf"), pagesize=(450, 666))
+        canvas.setFillColor(spec["style"]["palette"]["water"])
+        # Sheet origin (63, 92) from the upper left. The key starts 38 pt below the frame.
+        canvas.rect(100, 59, 13, 9, stroke=0, fill=1)
+        path = canvas.beginPath()
+        path.moveTo(114.96, 559)
+        path.lineTo(123, 554)
+        path.lineTo(114.96, 549)
+        path.close()
+        canvas.drawPath(path, stroke=0, fill=1)
+        canvas.save()
+        lake = Polygon([(52.04, 15), (60, 20), (52.04, 25)])
+        backing = (18, 13, 52, 27)
+        self.assertFalse(lake.intersects(box(*backing)))
+        control = dict(objects={"pond": ("water", lake)})
+        for version in ("1", "2", "3"):
+            save(art/"run.json", dict(versions=dict(road_clearance=version)))
+            sheet, = atlas.print_sheets(art, spec, 1)
+            ring, = sheet["layers"]["water"]
+            self.assertAlmostEqual(Polygon(ring).hausdorff_distance(lake), .08)
+            sheet.update(labels=[dict(name="Rise", size=11, box=(20, 14, 50, 26))], backings=[backing])
+            m = network.measure(sheet, control)
+            self.assertEqual((m["water_hits"], m["water_backings"]), (0, 1))
+            issues = network.inspect(sheet, control, {"Rise": (8, 20)})[1]
+            self.assertEqual(issues, ["Page 1: Rise covers open water"] if version == "3" else [])
 
     def test_public_sheets_improve_on_experimental_placement(self):
         measurements = []

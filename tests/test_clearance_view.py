@@ -25,6 +25,16 @@ class ClearanceView(TestCase):
         self.assertEqual(result.count('viewBox="30 65.0 342 150"'), 2)
         self.assertIn("Mill &amp; Pond", result)
 
+    def test_flag_small_or_negative_text_edge_advantages(self):
+        before, after = self.pair.values()
+        before["details"][0]["readings"]["Mill & Pond"]["text_margin_pt"] = -.12
+        after["details"][0]["readings"]["Mill & Pond"]["text_margin_pt"] = .22
+        result = comparison("Test", self.pair)
+        self.assertIn("Check text edge (-0.12 pt margin)", result)
+        self.assertIn("Check text edge (+0.22 pt margin)", result)
+        after["details"][0]["readings"]["Mill & Pond"]["text_margin_pt"] = 1
+        self.assertEqual(comparison("Test", self.pair).count("Check text edge"), 1)
+
     def test_highlight_follows_the_printed_step(self):
         view = self.pair["After"]["details"][0]
         view["stops"]["Mill & Pond"]["steps"] = ((10, 80, 45, 88), (10, 88, 30, 96))
