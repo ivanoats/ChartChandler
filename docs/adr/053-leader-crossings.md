@@ -1,4 +1,4 @@
-# ADR-052 · Reduce leader crossings on dry layouts
+# ADR-053 · Reduce leader crossings on dry layouts
 
 2026-12-31 · Proposed · Extends [ADR-051](051-shoreline-clearance.md)
 

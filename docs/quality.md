@@ -21,13 +21,15 @@ For [combined print clearance](adr/049-road-clearance.md), PRT-03 and GEO-02 ver
 
 For [version 3](adr/051-shoreline-clearance.md) and later, trace the shoreline past both words. LBL-01 checks the actual printed rows, their backgrounds and the full 2.25 pt leader casing against projected and printed water. A stream or shoreline may pass through the empty corner beside a short line. A touch on either printed rectangle still fails. Check whether a longer leader makes the next stop harder to identify.
 
-For [version 4](adr/052-leader-crossings.md), compare each name on each sheet with the version 3 baseline. Allow no increase in road or stream contacts per name, no lost positive association margins and no wet placements. Inspect both rows of a staggered name. Its upper line ends 0.15 em beyond the lower line. Review any displaced neighbors as well as the cleared crossings.
+For [version 4](adr/053-leader-crossings.md), compare each name on each sheet with the version 3 baseline. Allow no increase in road or stream contacts per name, no lost positive association margins and no wet placements. Inspect both rows of a staggered name. Its upper line ends 0.15 em beyond the lower line. Review any displaced neighbors as well as the cleared crossings.
 
 Run the full synthetic print comparison separately from the fast tests. It renders 16 requests at the first attempt and checks 146 names on 28 sheets. It compares each already ambiguous margin with its previous value to within 0.1 pt of additional loss. It also caps road and stream contacts separately, leader count and both total and maximum leader length at the [measured results](progress.md#leader-crossings-across-layouts--2026-12-31).
 
 ```sh
 PYTHONPATH=services/factory uv run --project services/factory --locked python -m unittest tests.acceptance.verify_network_matrix
 ```
+
+On every print atlas that draws streams, GEO-02 also says how many stop names cover a stream and lists them by page. This [report](adr/052-stream-report.md) does not need a clearance option and does not change a verdict. Read it before approving a map whose readers need the streams.
 
 ## Design rubric
 Use the [cartographic design guide](cartography.md) to translate each dimension into an observation about the rendered map.

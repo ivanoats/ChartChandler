@@ -31,7 +31,7 @@ For a standard synthetic print map, choose **Waterways** and **Print**. Under **
 
 In the JSON requirements, include `"water"` in `needs` and set both `stream_clearance` and `road_clearance` to `true`. Omit the latter to preserve the earlier stream-only placement. These choices require a new proposal and MapSpec. They do not enable any model.
 
-The combined search also keeps names and their leaders clear of open water. It can set two words on [two centered lines](adr/050-label-association.md) at the original size. Near a shoreline, a [stepped background](adr/051-shoreline-clearance.md) can leave space beside the shorter word. A [second search](adr/052-leader-crossings.md) can shift a neighboring name or stagger two words to clear more leader crossings.
+The combined search also keeps names and their leaders clear of open water. It can set two words on [two centered lines](adr/050-label-association.md) at the original size. Near a shoreline, a [stepped background](adr/051-shoreline-clearance.md) can leave space beside the shorter word. A [second search](adr/053-leader-crossings.md) can shift a neighboring name or stagger two words to clear more leader crossings.
 
 A dense sheet may lack room for every name. The independent evaluator checks the printed name backgrounds against both networks and checks each leader against its own stop. If the bounded placement retries cannot clear the conflicts, review the page budget or try a series at a larger scale. The worker keeps the specified type size and stop locations.
 

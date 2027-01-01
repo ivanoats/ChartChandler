@@ -358,7 +358,7 @@ Overviews account for 19 of 21 contacts. The largest increase occurs on the 14 p
 
 ## Leader crossings across layouts · 2026-12-31
 
-The [second placement search](adr/052-leader-crossings.md) removed five of 21 road and stream contacts on the same 16 synthetic print requests used for the shoreline comparison. The two editions used identical MapSpecs, data, scales and frames. Only three overview PDFs changed. The other 13 PDFs matched byte for byte.
+The [second placement search](adr/053-leader-crossings.md) removed five of 21 road and stream contacts on the same 16 synthetic print requests used for the shoreline comparison. The two editions used identical MapSpecs, data, scales and frames. Only three overview PDFs changed. The other 13 PDFs matched byte for byte.
 
 | Measure across 28 sheets | Version 3 | Version 4 |
 | --- | ---: | ---: |
