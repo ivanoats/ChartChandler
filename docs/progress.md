@@ -312,3 +312,20 @@ Offline tests exercise target confusion, missing labels, stale images, placement
 Local checks on Alder Fork and Basalt Brook found all 17 names clear of both networks across four sheets. Eight leaders totaled 395.5 print points. Two crossed a road and one crossed a stream. A second rendering in a fresh process reproduced all four PDFs and their rasters, including both stream-only controls. This checks repeatability on one machine. Reader judgments remain open.
 
 A separate check varied the four standard routes, overview or series layout and 11 pt color or 14 pt monochrome type with a three-page budget. Fifteen of sixteen requests passed the placement checks. The large Juniper Wash overview at 1:40,000 stayed blocked. In the worker, a two-sheet 1:30,000 series also exhausted both repairs. A three-sheet 1:20,000 series kept the 14 pt type and passed placement on its first attempt. The planner does not change an approved page budget or scale to fit a label.
+
+## 2026-12-31 · Which dot belongs to each name?
+
+The [combined print search](adr/050-label-association.md) tries two lines at the original type size. The [offline comparison](intake.md#compare-the-two-placement-options) can highlight one stop in both versions of a sheet. The standard command compares the stream-only and combined options. For the local before-and-after check, we also verified the previous combined PDFs from [PR #39](https://github.com/ivanoats/ChartChandler/pull/39) and compared the same MapSpecs, features, frames and scales.
+
+| Four synthetic sheets | Previous combined | Revised combined |
+| --- | ---: | ---: |
+| Names clear of road and stream strokes | 17 | 17 |
+| Leaders | 8 | 4 |
+| Total length in print points | 395.5 | 62.4 |
+| Longest in print points | 79.1 | 18.3 |
+| Road and stream contacts | 3 | 0 |
+| Pairs flagged as tightly stacked | 2 | 0 |
+
+West Shelf sits above its own dot without a leader. Fern Ford has a 17.7 pt leader on land. Scree Fan also avoids its previous crossing. All 17 label centers favor their own dots. Check Fern Steps at print size. Its text edge is closer to the neighboring dot, and the short leader distinguishes the two. The backgrounds of Fern Steps and Beech Run still overlap some open-water shading. No leader crosses that fill. Repeating the renders in a separate process reproduced the PDFs, rasters and measurements.
+
+All sixteen combinations of four routes, overview or series and 11 pt color or 14 pt monochrome passed placement. Six overviews still had at least one leader contact with a network. Juniper Wash also passed the one-, two- and three-sheet worker checks at 14 pt without a retry. Its overview reached the search budget with a complete layout. Human review remains open.

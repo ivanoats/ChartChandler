@@ -175,3 +175,7 @@ The owner confirmed the software user approves the proposed models and one combi
 ## Road and stream clearance · 2026-12-31
 
 [ADR-049](adr/049-road-clearance.md) proposes a separate print option for keeping stop names off both networks. It preserves the previous stream-only drafts and calls for measuring leader length and crossings on the printed sheets.
+
+## Printed label association · 2026-12-31
+
+[ADR-050](adr/050-label-association.md) proposes keeping a two-word stop name together on a shared background when a single line needs a long or confusing leader. The combined renderer records version 2. The evaluator reads both versions and compares each printed name with its own and neighboring dots.

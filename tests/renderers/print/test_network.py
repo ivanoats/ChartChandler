@@ -43,6 +43,45 @@ class NetworkPlacement(TestCase):
                 for a, b in combinations(first.labels.values(), 2):
                     self.assertFalse(a.conflicts(b))
 
+    def test_wrapping_keeps_the_words_and_size_and_shares_the_position_budget(self):
+        font = typeface("Strong")
+        stop = dict(id="marker", name="Quartz Creek", point=(80, 80))
+        policy = NetworkClearance([stop], (160, 160), LineString(), LineString(), LineString(), Polygon(), font=font)
+        for size in (11, 14):
+            label = Label(80, 90, font.text_length(stop["name"], fontsize=size), size=size)
+            pool = policy._pool(stop, label, "preferred")
+            self.assertLessEqual(len({item.bounds for _, item in pool}), 48)
+            self.assertLessEqual(len(pool), 48 * 3)
+            self.assertFalse(pool[0][1].rows)
+            wrapped = next(item for _, item in pool if item.rows)
+            self.assertEqual(" ".join(word for word, _ in wrapped.rows), stop["name"])
+            self.assertEqual(wrapped.size, size)
+            self.assertEqual(wrapped.width, max(font.text_length(w, fontsize=size) for w in stop["name"].split()))
+            a, b, c, d = wrapped.bounds
+            self.assertAlmostEqual(c - a, wrapped.width + .1 * size)
+            self.assertAlmostEqual(d - b, size * (16 / 11 + 1.15))
+            # A targeted retry can return to one line with the original width.
+            pool = policy._pool(stop, wrapped, "alternates", targeted=True)
+            self.assertEqual(next(item.width for _, item in pool if not item.rows), label.width)
+
+    def test_each_row_and_center_must_favour_the_correct_dot(self):
+        first = dict(id="a", point=(40, 45))
+        second = dict(id="b", point=(40, 79))
+        stops = [first, second]
+        label = Label(30, 58, 20, rows=(("A", 20), ("B", 10)))
+        # The top line favours A, but the second line is closer to B.
+        self.assertTrue(label.attached(first, stops))
+        self.assertFalse(network._distinct(label, first, stops))
+        self.assertTrue(network._distinct(Label(30, 58, 20), first, stops))
+
+    def test_neighbouring_names_do_not_look_like_one_wrapped_name(self):
+        top, near, clear = (Label(10, y, 40) for y in (10, 28, 36))
+        self.assertFalse(top.conflicts(near))
+        self.assertTrue(network._crowded(top, near))
+        self.assertFalse(network._crowded(top, clear))
+        best, _ = _best({"a": [(1, top)], "b": [(1, near), (2, clear)]})
+        self.assertEqual(best, {"a": top, "b": clear})
+
     def test_crossing_or_following_a_feature_costs_more_than_a_clear_leader(self):
         stop = dict(id="marker", point=(60, 60))
         road = LineString([(60, 80), (120, 80)])
@@ -50,6 +89,10 @@ class NetworkPlacement(TestCase):
         policy = NetworkClearance([stop], (160, 160), LineString([(40, 40), (60, 60)]), road, stream, Polygon())
         labels = [Label(x, y, 20, ((60, 60), (x, y))) for x, y in [(60, 20), (60, 100), (20, 60), (60, 10)]]
         clear, crossing, parallel, distant = [cost for cost, _ in policy._leaders(stop, labels)]
+        pond = NetworkClearance(
+            [stop], (160, 160), LineString(), LineString(), LineString(), box(50, 25, 70, 40)
+        )
+        self.assertLess(clear, pond._leaders(stop, [labels[0]])[0][0])
         self.assertLess(clear, distant)
         self.assertLess(distant, crossing)
         self.assertLess(distant, parallel)
@@ -79,6 +122,13 @@ class NetworkPlacement(TestCase):
             ):
                 self.assertEqual(policy.layout(preferred, "preferred"), expected)
                 self.assertEqual(policy.fallbacks, notes)
+
+    def test_pair_budget_stops_before_using_a_partial_pool(self):
+        a, b, c = (Label(x, 10, 20) for x in (10, 60, 110))
+        choices = {"a": [(2, a), (5, b)], "b": [(1, a), (18, c)]}
+        for limit, expected, limited in ((1, None, True), (2, {"a": a, "b": c}, True), (4, {"a": b, "b": a}, False)):
+            with self.subTest(limit=limit), patch.object(network, "PAIR_LIMIT", limit):
+                self.assertEqual(_best(choices), (expected, limited))
 
     def test_no_clear_road_position_records_fallback_and_does_not_hide_name(self):
         stop = dict(id="marker", point=(80, 80))
