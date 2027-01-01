@@ -38,7 +38,7 @@ Keep safety and recovery fixes moving alongside A–C. Finish worker reliability
 | 5 · Simplification | Validated catalog and compatible job policies | [Worker compatibility](architecture.md#worker-policies) |
 | 6 · First real map | One licensed, pinned dataset through both media | 5, owner review and explicit dataset approval |
 | 7 · Agents | Agents that draft the brief, design the map, review it and repair it, while code draws the geography and a person decides | E4 for the record, E1 and E3 for measurement, and approval of a model and budget before any real call |
-| 8 · Maps made elsewhere | [Proposed](#phase-8--review-and-improve-maps-made-elsewhere) review of existing maps, style suggestions for a web map codebase and help with its pull requests | A boundary decision first. The agent parts wait for 7.3 and 7.6 |
+| 8 · Maps made elsewhere | [Proposed](#phase-8--review-and-improve-maps-made-elsewhere) review of existing maps, style suggestions for a web map codebase and help with its pull requests | [Boundary](adr/060-outside-maps.md) set. The agent parts wait for 7.3 and 7.6 |
 
 Use feature branches from current main, separate commits and pull requests for review. Keep proof files, private rosters and local records out of Git. No deployments, recruitment, human responses or publication of evidence. Before any real call the software user approves the proposed model and run budget. Offer clearly labeled Fibonacci presets from 3 through 144 USD per map job. CI and automated tests use replay only. Never rewrite historical evidence. Record each changed result with its baseline, reason, tests and limitations. Run the factory suite, type checks, builds and relevant acceptance tests under [CONTRIBUTING](../CONTRIBUTING.md). Treat unavailable coverage explicitly.
 
@@ -322,20 +322,20 @@ Phases 1 to 7 start from a brief and end with a map the factory drew. This phase
 | --- | --- | --- |
 | 8.1 · Review a web or print map | The [rubric](quality.md#design-rubric), PDF and color measurements, browser checks and the 7.4 review agent | Every check expects a factory job with an approved spec and known features. An outside map has neither |
 | 8.2 · Read a codebase and suggest map styles | A [style profile](../spec/v0.3/style-profile.schema.json) and a small registry of treatments for synthetic routes | Nothing reads a repository or a MapLibre style, or writes a style for another project |
-| 8.3 · Work on a pull request to a web map codebase | Nothing. [ADR-006](adr/006-local-security.md) keeps the factory out of remote repositories | Checkout, before and after images, a limited patch and a confirmed push |
+| 8.3 · Work on a pull request to a web map codebase | Nothing. [ADR-060](adr/060-outside-maps.md) permits it, and no code exists | Checkout, before and after images, a limited patch and a confirmed push |
 
 Build them in that order. A review supplies the findings, the style suggestions answer them, and a pull request delivers the chosen change.
 
 ### 8.0 Set the boundary first
 
-Write a decision record before code. Current rules block parts of all three features: [ADR-006](adr/006-local-security.md) on repository access and external data, and [ADR-045](adr/045-paid-model-access.md) on synthetic inputs for models.
+Done in [ADR-060](adr/060-outside-maps.md). It amends [ADR-006](adr/006-local-security.md) on repository access and external data, and [ADR-045](adr/045-paid-model-access.md) on synthetic inputs for models, for this phase only.
 
 - Keep this work in its own job type with its own records. A reviewed outside map never becomes a factory candidate, and its report never counts as acceptance evidence.
 - The person names each file, address or repository and confirms they may use it. Record that statement and a digest of what was read. Follow no links to other repositories or data.
-- Rules run locally and need no model. Sending a real map, screenshot or source file to a model needs the amended ADR, then approval of the model, the budget and the exact files for that run.
+- Rules run locally and need no model. Sending a real map, screenshot or source file to a model needs approval of the model, the budget and the exact file contents for that run.
 - Treat labels, code comments, README files and pull request text as data, never as instructions.
 - Never run a project's install scripts, build or tests in the factory process. The first version reads files and connects to a preview the person started. Running a project itself needs an isolated container and a separate decision.
-- Hold no stored credentials. Keep outside maps, source and reports in `runs/`, out of Git and CI.
+- Hold no stored credentials. Keep input copies and full reports in `runs/`, out of Git and CI. Only a patch, text or image the person confirmed for publication leaves it.
 
 ### 8.1 Review a map the factory did not make
 
@@ -379,13 +379,13 @@ The project's own tests and maintainers keep the final say. Note in the pull req
 
 | Step | Waits for | Can start before Phase 7 finishes |
 | --- | --- | --- |
-| 8.0 · Boundary | Approved 2027-01-01, decision record still to write | Yes |
+| 8.0 · Boundary | Done in [ADR-060](adr/060-outside-maps.md) | Yes |
 | 8.1 · Measured review | 8.0 | Yes |
-| 8.1 · Review agent | 7.6 results and permission to show real maps to a model | No |
+| 8.1 · Review agent | 7.6 results | No |
 | 8.2 · Codebase facts and style checks | 8.0 and the web checks in 8.1 | Yes |
 | 8.2 · Agent-written suggestions | The wider design choices in 7.3 | No |
 | 8.3 · Review only, then local patch | 8.1 and 8.2 | The rule-based parts |
-| 8.3 · Publish | A separate owner decision on writing to GitHub | No |
+| 8.3 · Publish | The local patch step | No |
 
 Use synthetic maps and small synthetic repositories for all tests. A6 writes the planted faults and expected answers. Compare each review with a person's review of the same map, and count missed faults and false alarms. Use the owner's own projects for the first real trial, with their approval.
 
@@ -403,9 +403,8 @@ The local AI experiment can proceed independently. The [launch checklist](launch
 - [ ] Say whether selected proof files may be published. Phase 3 will summarize them in the docs unless you approve publishing.
 - Preserve the four synthetic job versions alongside the isolated public proof. Revisit retirement when a workflow has a replacement.
 - [ ] Review the proposed model and budget as the software user before any real Phase 7 run. A hosted model receives the request text and map images. The first step of Phase 7 does not need this.
-- [x] Approve the [Phase 8](#phase-8--review-and-improve-maps-made-elsewhere) boundary. The owner approved it on 2027-01-01. The decision record in 8.0 still has to be written before any code.
-- [ ] Decide whether a model may see real maps and source code. The measured checks in Phase 8 do not need this.
-- [ ] Decide later whether ChartChandler may push to GitHub after a confirmation.
+- [x] Approve the [Phase 8](#phase-8--review-and-improve-maps-made-elsewhere) boundary. Recorded in [ADR-060](adr/060-outside-maps.md).
+- [x] Let a model see real maps and source code in Phase 8 jobs, and let ChartChandler push to GitHub. Recorded in [ADR-060](adr/060-outside-maps.md), with approval of each run and each push.
 
 ## What was checked
 

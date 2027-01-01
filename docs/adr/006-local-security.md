@@ -5,5 +5,7 @@ Date 2026-12-27 | Accepted
 
 2026-12-31 amendment. [ADR-045](045-paid-model-access.md) permits model access under the software user’s explicit approval of the model and budget for each run. The local default remains in force.
 
+2027-01-01 amendment. [ADR-060](060-outside-maps.md) lets a Phase 8 job read a map or repository the software user names, and push to GitHub after they confirm the exact change. Other jobs keep the limits below.
+
 Decision: bind to loopback, no hosted accounts, external data access or paid models by default; no GitHub repository creation/modification. Explicit consent for external access, license, spend, deployment and publication. SQLite and local files, no PostGIS until concurrency/scale needs it. Model-proposed tool calls pass allowlisted parameters; no general shell. MCP optional protocol, not a security boundary [R17].
 Consequences: local user trust is not multi-user auth; future remote service needs auth, tenant isolation, resource limits and threat model. S7 verifies blocked paths, cross-origin writes, cost caps, cancellation and data rights. Current draft-only code has no renderer/model/network input.

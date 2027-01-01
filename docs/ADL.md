@@ -215,3 +215,7 @@ The owner confirmed the software user approves the proposed models and one combi
 ## Stop association and route hierarchy · 2027-01-01
 
 [ADR-059](adr/059-visual-critic-screen.md) proposes testing a two-stop tie and a weaker walking route on a separate set of matched maps. Check visible changes in the PDF and image, withhold coordinates from the critic and score each task separately.
+
+## Maps made elsewhere · 2027-01-01
+
+[ADR-060](adr/060-outside-maps.md) sets the Phase 8 boundary. The owner allows a model to see real maps and source code, and allows pushes to GitHub, in Phase 8 jobs only. The software user approves each model run with its file list and confirms each exact push. Ordinary jobs and Phase 7 agents keep synthetic inputs.
