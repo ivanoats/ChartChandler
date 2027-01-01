@@ -35,6 +35,8 @@ const map = new GLMap({
     sources: {
       stops: {type: "geojson", attribution: credit, data: {type: "FeatureCollection", features: [
         point("Ferry landing", 10, 10), point("Gull Point", 10.02, 10.01), point("Mill Cove", 9.98, 9.992)]}},
+      district: {type: "geojson", data: {type: "Feature", properties: {name: "Old Town"}, geometry: {type: "Polygon",
+        coordinates: [[[9.985, 10.002], [10.005, 10.002], [10.005, 10.018], [9.985, 10.018], [9.985, 10.002]]]}}},
       walks: {type: "geojson", data: {type: "FeatureCollection", features: [
         line("shore", [[9.97, 9.985], [10, 10], [10.03, 10.02]]), line("ridge", [[9.97, 10.015], [10.03, 9.985]])]}},
     },
@@ -49,6 +51,9 @@ const map = new GLMap({
           "text-size": has("text-size") ? 8 : ["interpolate", ["linear"], ["zoom"], 8, 13, 16, 17]},
         paint: has("text-contrast") ? {"text-color": dark ? "#3d5060" : "#c3c9bd"}
           : {"text-color": dark ? "#f4f7f9" : "#16222c", "text-halo-width": 1.5, "text-halo-color": dark ? "#1b2b38" : "#ffffff"}},
+      {id: "district-name", type: "symbol", source: "district",
+        layout: {"text-field": ["get", "name"], "text-font": ["sans-serif"], "text-size": 14, "text-allow-overlap": true},
+        paint: {"text-color": has("district") ? (dark ? "#3d5060" : "#c3c9bd") : dark ? "#f4f7f9" : "#16222c"}},
     ],
   },
 });

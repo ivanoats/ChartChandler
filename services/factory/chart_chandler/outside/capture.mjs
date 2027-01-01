@@ -146,11 +146,14 @@ function readLayers() {
       if (labels.has(key) || labels.size >= 800) continue;
       const g = f.geometry;
       const points = g.type === "Point" ? [g.coordinates] : g.type === "LineString" ? g.coordinates
-        : g.type === "MultiLineString" || g.type === "MultiPoint" ? g.coordinates.flat(g.type === "MultiPoint" ? 0 : 1) : [];
+        : g.type === "MultiPoint" ? g.coordinates : g.type === "MultiLineString" ? g.coordinates.flat()
+          : g.type === "Polygon" ? g.coordinates[0] : g.type === "MultiPolygon" ? g.coordinates.flatMap(rings => rings[0]) : [];
+      // Only the extent matters. The label's own pixels are found inside it.
+      const [xs, ys] = [0, 1].map(axis => points.map(c => project(c)[axis]));
       labels.set(key, {
-        layer: id, text: text.slice(0, 80), size: layout["text-size"] ?? 16, color: color(paint["text-color"] ?? "#000"),
-        opacity: paint["text-opacity"] ?? 1, halo: color(paint["text-halo-color"]), haloWidth: paint["text-halo-width"] ?? 0,
-        line: g.type.includes("Line"), points: points.slice(0, 200).map(project),
+        layer: id, text: text.slice(0, 80), size: (layout["text-size"] ?? 16) * v.scale, color: color(paint["text-color"] ?? "#000"),
+        opacity: paint["text-opacity"] ?? 1, halo: color(paint["text-halo-color"]), haloWidth: (paint["text-halo-width"] ?? 0) * v.scale,
+        line: g.type.includes("Line"), points: points.length ? [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]] : [],
       });
     } else if (["line", "circle", "fill"].includes(f.layer.type)) {
       const value = color(paint[f.layer.type + "-color"] ?? "#000");

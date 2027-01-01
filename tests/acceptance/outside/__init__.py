@@ -27,6 +27,7 @@ WEB_FAULTS = {
     "page-contrast": ("text-contrast", "serious"), "attribution": ("attribution", "serious"),
     "keyboard": ("keyboard", "serious"), "errors": ("errors", "serious"), "color-vision": ("color-vision", "moderate"),
     "scaled": ("text-size", "serious"), "names": ("names", "moderate"),
+    "district": ("text-contrast", "serious"),
 }
 SIZE = "8x10in"
 
@@ -88,7 +89,7 @@ def website():
         def do_GET(self):
             path = urlsplit(self.path).path
             seen.append(("GET", path))
-            target = {"/": page, "/plain": page.with_name("plain.html")}.get(path)
+            target = {"/": page, "/wide": page, "/plain": page.with_name("plain.html")}.get(path)
             if path.startswith("/lib/"):
                 target = library / Path(path).name
             if not target or not target.is_file():
@@ -97,7 +98,10 @@ def website():
             self.send_response(200)
             self.send_header("Content-Type", kind)
             self.end_headers()
-            self.wfile.write(target.read_bytes())
+            body = target.read_bytes()
+            if path == "/wide":  # without this line a phone shrinks the whole page to fit
+                body = body.replace(b'<meta name="viewport" content="width=device-width,initial-scale=1">', b"")
+            self.wfile.write(body)
 
         def do_POST(self):
             seen.append(("POST", self.path))

@@ -100,6 +100,8 @@ def _review_text(report, folder, views):
         for row in (view["map"] or {}).get("labels", ()):
             if row["points"]:
                 rows.append(dict(row, place="map", at=f"layer {row['layer']}", box=_label_box(row)))
+            else:
+                unread["map labels whose position could not be read"] += 1
         for row in rows:
             page = row["place"] == "page"
             pixels = _crop(ground, row["box"]) if page else _label_ground(row, shot, ground)

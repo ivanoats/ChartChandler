@@ -25,7 +25,7 @@ def found(record):
 
 
 def reasons(record):
-    return {f["check"]: f["evidence"] for f in record["findings"]}
+    return {f["problem"]: f["evidence"] for f in record["findings"]}
 
 
 class Folder(unittest.TestCase):
@@ -132,12 +132,12 @@ class Boundary(unittest.TestCase):
                      "Set CHART_BROWSER_TESTS=1 with Chromium installed")
 class WebReview(Folder):
     def test_planted_faults_clean_copy_and_plain_page(self):
-        groups = (("text-size", "page-contrast", "attribution", "color-vision", "send"), ("text-contrast", "keyboard", "errors", "scaled", "names"))
+        groups = (("text-size", "page-contrast", "attribution", "color-vision", "district", "send"), ("text-contrast", "keyboard", "errors", "scaled", "names"))
         with website() as (address, requests), ThreadPoolExecutor(2) as pool:
             def run(query):
-                return review(address + query, self.folder / (query.strip("?").replace(",", "-") or "clean"),
+                return review(address + query, self.folder / (query.replace("?", "-").replace(",", "-") or "clean"),
                               permission="Synthetic")
-            first, second, clean, plain = pool.map(run, [*("?fault=" + ",".join(g) for g in groups), "", "plain"])
+            first, second, clean, plain = pool.map(run, ["?fault=" + ",".join(groups[0]), "wide?fault=" + ",".join(groups[1]), "", "plain"])
             with self.assertRaisesRegex(ValueError, "404"):
                 run("missing")
         self.assertEqual(clean["findings"], [])
@@ -145,9 +145,10 @@ class WebReview(Folder):
         self.assertTrue(clean["facts"]["dark_mode"])
         for group, record in zip(groups, (first, second)):
             self.assertEqual(found(record), {WEB_FAULTS[f] for f in group if f != "send"})
-        evidence = reasons(second)
-        self.assertIn("Smallest is 8.0 px", evidence["text-size"])
-        self.assertEqual(evidence["names"], "select, input")
+        self.assertIn("Smallest is 8.0 px", reasons(second)["Page text is below 12 px on a desktop screen"])
+        self.assertIn("select, input", reasons(second).values())
+        self.assertIn("Map text is below 11 px on a phone screen", reasons(second))  # a 14 px label shrinks with the page
+        self.assertIn("Text in layer district-name is hard to read against its background", reasons(first))
         for record in (first, second, clean, plain):
             self.assertIn("coordinates are right", record["unchecked"][0])
         self.assertNotIn("POST", [method for method, _ in requests])
