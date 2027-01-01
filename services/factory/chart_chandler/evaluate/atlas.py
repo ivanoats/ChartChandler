@@ -1,6 +1,6 @@
 """A6. Reconstruct each atlas sheet from pinned geography and inspect delivered marks."""
 from collections import Counter
-from itertools import combinations
+from itertools import combinations, pairwise
 import json
 import math
 from pathlib import Path
@@ -419,7 +419,7 @@ def print_sheets(art, spec, count):
         answers = request["answers"]
     if answers.get("road_clearance"):
         road_version = read(art, "run.json").get("versions", {}).get("road_clearance")
-        require(road_version in ("1", "2"), "Missing or different road clearance version")
+        require(road_version in ("1", "2", "3"), "Missing or different road clearance version")
     edition, composition = answers.get("edition"), answers.get("composition")
     width, height = dimensions(spec)
     position = placement(composition, width, height)
@@ -489,6 +489,14 @@ def print_sheets(art, spec, count):
                         sheet["hatched_key"] = True
                     else:
                         sheet["hatches"].append([(p.x-left, p.y-top) for p in items[0][1:]])
+                water_fill = answers.get("road_clearance") and road_version == "3" and matches("water", d["fill"])
+                if water_fill:
+                    # The key is entirely outside. A clipped lake must not
+                    # disappear from QA by extending across the neatline.
+                    if r.y1 < top or r.y0 > bottom or r.x1 < left or r.x0 > left+width:
+                        continue
+                    require(r in pdf.Rect(left-.01, top-.01, left+width+.01, bottom+.01),
+                            "Open water fill crosses map frame")
                 if r.y0 < top-.01 or r.y1 > bottom+.01:
                     continue
                 if items[0][0] == "re" and d["stroke_opacity"] and r.width > 300:
@@ -500,6 +508,18 @@ def print_sheets(art, spec, count):
                     sheet["backings"].append(offset(r))
                 if pipelines.stop_candidate(d) and d["fill_opacity"] and matches("ink", d["fill"]):
                     sheet["symbols"].append(dict(box=offset(r)))
+                if water_fill:
+                    require(abs(d["fill_opacity"]-1) < .001, "Changed open water fill")
+                    # The atlas writes one linear ring per fill operator.
+                    # Never connect separate subpaths across a dry gap.
+                    require(not d.get("compound_fill"), "Compound open water fill")
+                    if items[0][0] == "re":
+                        require(len(items) == 1, "Mixed open water fill")
+                        sheet["layers"].setdefault("water", []).append(list(box(*offset(r)).exterior.coords))
+                    else:
+                        require(all(item[0] == "l" for item in items)
+                                and all(a[2] == b[1] for a, b in pairwise(items)),
+                                "Unsupported or discontinuous open water fill")
                 if items[0][0] != "l":
                     continue
                 coords = [(p.x-left, p.y-top) for p in [items[0][1], *(item[2] for item in items)]]

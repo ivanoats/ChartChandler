@@ -23,10 +23,10 @@ def _crowded(a, b):
 
 def _distinct(label, stop, stops):
     """Each row should clearly favour its own stop even when read on its own."""
-    cx = label.x + label.width / 2
     margin = label.size / 2
     rows = label.rows or (("", label.width),)
     for i, (_, width) in enumerate(rows):
+        cx = label.row_x(width) + width / 2
         cy = label.y + (2 * i - 1) * label.spread
         x, y = stop["point"]
         own = hypot(max(0, abs(cx - x) - width / 2), max(0, abs(cy - y) - margin))
@@ -39,6 +39,18 @@ def _distinct(label, stop, stops):
             if edge < own + margin or hypot(cx - a, cy - b) < center + margin:
                 return False
     return True
+
+
+def _edge_advantage(label, anchor, others):
+    """Estimate the full name's text envelope, including both rows."""
+    cx, cy = label.x + label.width / 2, label.y
+    # Liberation Sans Bold spans about 1.12 em in the extracted PDF.
+    half = label.spread + label.size * .56
+
+    def distance(a, b):
+        return hypot(max(0, abs(cx - a) - label.width / 2), max(0, abs(cy - b) - half))
+
+    return min(distance(*point) for point in others) - distance(*anchor)
 
 
 def _best(choices):
@@ -117,10 +129,14 @@ class NetworkClearance(Clearance):
         # Wrapped names keep the same road margin and allow a tighter
         # stream gap of .70 pt beyond the .55 pt half-stroke.
         self.network = shapely.union_all([roads, streams])
-        self.protected = shapely.union_all([self.blocked, self.network.buffer(1.6)])
-        self.compact = shapely.union_all([self.blocked, roads.buffer(1.6), streams.buffer(1.25)])
+        # Keep a dry gap even after coordinate rounding. Leaders have a
+        # 2.25 pt casing, including the caps at both ends.
+        shore = water.buffer(.15)
+        self.protected = shapely.union_all([self.blocked, shore, self.network.buffer(1.6)])
+        self.compact = shapely.union_all([self.blocked, shore, roads.buffer(1.6), streams.buffer(1.25)])
+        self.leader_shore = water.buffer(1.125 + .2)
         self.corridor = self.network.buffer(3)
-        for layer in (self.protected, self.compact, self.network, self.corridor):
+        for layer in (self.protected, self.compact, self.network, self.corridor, self.leader_shore):
             shapely.prepare(layer)
 
     def _pool(self, stop, original, mode, *, targeted=False):
@@ -133,8 +149,8 @@ class NetworkClearance(Clearance):
             width = self.font.text_length(stop["name"], fontsize=original.size)
             rows = tuple((word, self.font.text_length(word, fontsize=original.size)) for word in words)
             forms = [
-                replace(original, width=width, rows=()),
-                replace(original, width=max(w for _, w in rows), rows=rows),
+                replace(original, width=width, rows=(), stepped=False),
+                replace(original, width=max(w for _, w in rows), rows=rows, stepped=False),
             ]
         ranked = []
         for form in forms:
@@ -155,7 +171,8 @@ class NetworkClearance(Clearance):
                 half = label.half_height
                 for sign in (-1, 1):
                     if abs(v - label.y) >= half - 1.01:
-                        nx, ny = max(label.x, min(label.x + label.width, u + sign * 20)), v
+                        row = label.backings[0 if y < label.y else -1]
+                        nx, ny = max(row[0] + label.pad, min(row[2] - label.pad, u + sign * 20)), v
                     else:
                         nx, ny = u, label.y + sign * (half - 1)
                     if hypot(nx - u, ny - v) >= 1 and hypot(nx - x, ny - y) <= 90:
@@ -200,11 +217,7 @@ class NetworkClearance(Clearance):
             slots.insert(0, (original.x, original.y))
         if not slots:
             return []
-        xs, ys = zip(*slots, strict=True)
-        masks = shapely.box(
-            [a - pad for a in xs], [b - half for b in ys], [a + width + pad for a in xs], [b + half for b in ys]
-        )
-        free = ~shapely.intersects(self.compact if original.rows else self.protected, masks)
+        full, free = self._fit(slots, original, y)
         ranked = []
         proposed = []
         for i in free.nonzero()[0]:
@@ -213,31 +226,59 @@ class NetworkClearance(Clearance):
                 continue
             u = max(tx, min(x, tx + width))
             v = max(ty - half + 1, min(y, ty + half - 1))
+            stepped = not full[i]
+            if stepped:
+                # Clamp to the actual near row, never to its missing corner.
+                if y < ty:
+                    u = max(tx + width - original.rows[0][1], u)
+                else:
+                    u = min(tx + original.rows[1][1], u)
             length = hypot(u - x, v - y)
             if length <= 16 and not (targeted and mode == "leaders"):
-                direct = Label(tx, ty, width, size=size, rows=original.rows)
+                direct = Label(tx, ty, width, size=size, rows=original.rows, stepped=stepped)
                 if direct.attached(stop, self.stops) and _distinct(direct, stop, self.stops):
                     ranked.append((length, direct))
                     continue
             if mode != "alternates" and 8 <= length <= 90:
-                proposed.append(Label(tx, ty, width, ((x, y), (u, v)), size, original.rows))
+                proposed.append(Label(tx, ty, width, ((x, y), (u, v)), size, original.rows, stepped))
         if proposed:
             ranked.extend(self._leaders(stop, proposed))
         return self._rank(stop, ranked)
 
+    def _fit(self, slots, label, anchor_y):
+        """Try a full rectangle first, then trim the shorter row's outer corner."""
+        width, half, pad = label.width, label.half_height, label.pad
+        xs, ys = zip(*slots, strict=True)
+        masks = shapely.box(
+            [a - pad for a in xs], [b - half for b in ys], [a + width + pad for a in xs], [b + half for b in ys]
+        )
+        full = ~shapely.intersects(self.compact if label.rows else self.protected, masks)
+        if not label.rows:
+            return full, full
+
+        # A stepped backing needs a measurable difference between widths,
+        # and an anchor above or below it for a clear leading edge.
+        first, last = (width for _, width in label.rows)
+        if abs(first - last) <= .1:
+            return full, full
+        possible = ~full & ~shapely.intersects(self.blocked, masks)
+        idx = [i for i in possible.nonzero()[0] if abs(ys[i] - anchor_y) > half]
+        free = full.copy()
+        if idx:
+            # Keep the original extra point at top and bottom. Both rows
+            # meet at the same seam as their printed backgrounds.
+            left = [xs[i] for i in idx]
+            seam = [ys[i] for i in idx]
+            top = shapely.box([a + width - first - pad for a in left], [b - half for b in seam],
+                              [a + width + pad for a in left], seam)
+            bottom = shapely.box([a - pad for a in left], seam, [a + last + pad for a in left],
+                                 [b + half for b in seam])
+            free[idx] = ~(shapely.intersects(self.compact, top) | shapely.intersects(self.compact, bottom))
+        return full, free
+
     def _rank(self, stop, ranked):
         if not ranked:
             return []
-        # Discourage backings over open water. The road and stream buffers
-        # were excluded above, regardless of the score.
-        boxes = shapely.box(*zip(*(label.bounds for _, label in ranked), strict=True))
-        covered = shapely.intersects(boxes, self.water)
-        for i, area in zip(
-            covered.nonzero()[0], shapely.area(shapely.intersection(boxes[covered], self.water)), strict=True
-        ):
-            score, label = ranked[i]
-            ranked[i] = score + area / 4, label
-
         # Prefer an unbroken name. Even with a leader, a label centred
         # closer to the wrong stop is harder to trace at reduced size.
         x, y = stop["point"]
@@ -248,7 +289,12 @@ class NetworkClearance(Clearance):
             if others and label.leader:
                 cx, cy = label.x + label.width / 2, label.y
                 nearest = min(hypot(cx - a, cy - b) for a, b in others)
-                score += 6 * max(0, label.size / 2 + hypot(cx - x, cy - y) - nearest)
+                margin = nearest - hypot(cx - x, cy - y)
+                score += 6 * max(0, label.size / 2 - margin)
+                # Prefer a slight advantage at the nearest edge as well.
+                # Cap the cost at the price of one word break.
+                gap = _edge_advantage(label, (x, y), others)
+                score += 10 * min(2, max(0, .25 - gap))
             ranked[i] = score, label
         return ranked
 
@@ -264,7 +310,7 @@ class NetworkClearance(Clearance):
         coords = shapely.get_coordinates(lines).reshape(-1, 2, 2)
         coords[:, 0] += (coords[:, 1] - coords[:, 0]) * (4 / lengths[:, None])
         visible = shapely.linestrings(coords)
-        good = ~shapely.intersects(blocked, visible)
+        good = ~shapely.intersects(blocked, visible) & ~shapely.intersects(self.leader_shore, lines)
         indices = good.nonzero()[0]
         if not len(indices):
             return []
@@ -274,8 +320,7 @@ class NetworkClearance(Clearance):
         live = visible[indices]
         crossings = shapely.get_num_coordinates(shapely.intersection(lines[indices], self.network))
         parallel = shapely.length(shapely.intersection(live, self.corridor))
-        water = shapely.length(shapely.intersection(live, self.water))
-        score = 18 + length + (length - 45).clip(min=0) ** 2 / 40 + crossings * 90 + parallel * 1.5 + water * 14
+        score = 18 + length + (length - 45).clip(min=0) ** 2 / 40 + crossings * 175 + parallel * 1.5
         return [(cost, proposed[i]) for i, cost in zip(indices, score, strict=True)]
 
     def layout(self, preferred, mode):

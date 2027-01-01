@@ -2,13 +2,14 @@
 from itertools import combinations, pairwise
 import math
 
-from shapely import LineString, Point, box, get_parts, union_all
+from shapely import LineString, Point, Polygon, box, get_parts, union_all
 
 from .atlas import registered_stops, require
 
 
 # Include the full painted road casing, not just its 1.5 pt interior.
 HALF_WIDTH = {"road": 1.15, "stream": .55}
+LEADER_RADIUS = 2.25 / 2
 
 
 def _parallel(leader, network):
@@ -26,6 +27,35 @@ def _parallel(leader, network):
     return strips
 
 
+def _join_steps(sheet, height):
+    """Require two contiguous half-height fills sharing the edge opposite the notch."""
+    halves = [r for r in sheet["backings"] if abs(r[3]-r[1]-height/2) < .05]
+    if not halves:
+        return
+    require(len(set(halves)) == len(halves), "Duplicate stepped background")
+    steps = {}
+    for top in halves:
+        matches = [r for r in halves if abs(r[1]-top[3]) < .001
+                   and ((abs(r[0]-top[0]) < .001 and r[2] < top[2]-.05)
+                        or (abs(r[2]-top[2]) < .001 and r[0] < top[0]-.05))]
+        if not matches:
+            continue
+        require(len(matches) == 1, "Ambiguous stepped background")
+        bottom, = matches
+        extent = (min(top[0], bottom[0]), top[1], max(top[2], bottom[2]), bottom[3])
+        require(extent not in steps and extent not in sheet["backings"], "Duplicate stepped background extent")
+        steps[extent] = (top, bottom)
+    used = [r for pair in steps.values() for r in pair]
+    require(len(set(used)) == len(used) == len(halves), "Missing or ambiguous stepped background")
+    sheet["steps"] = steps
+    sheet["backings"] = [r for r in sheet["backings"] if r not in halves] + list(steps)
+
+
+def _backing(sheet, rect):
+    pair = sheet.get("steps", {}).get(rect)
+    return union_all([box(*r) for r in pair]) if pair else box(*rect)
+
+
 def group_lines(sheet, version, size, ink):
     """Reconstruct a word break only inside one double-height printed background.
 
@@ -34,19 +64,23 @@ def group_lines(sheet, version, size, ink):
     """
     step, pad = 1.15 * size, .05 * size
     height = 16 * size / 11 - 2 + step
+    if version == "3":
+        _join_steps(sheet, height)
     labels = sheet["labels"]
     merged = {}
     used = set()
     for x, y, u, v in sheet["backings"]:
         if abs(v - y - height) >= .05:
             continue
-        require(version == "2", "Unexpected two-line name in earlier placement")
+        require(version in ("2", "3"), "Unexpected two-line name in earlier placement")
         baseline = (v+y) / 2 + 3.8 * size / 11
         indexes = []
-        for target in (baseline-step/2, baseline+step/2):
+        pair = sheet.get("steps", {}).get((x, y, u, v))
+        for j, target in enumerate((baseline-step/2, baseline+step/2)):
+            left, _, right, _ = pair[j] if pair else (x, y, u, v)
             candidates = [i for i, row in enumerate(labels)
                           if abs(row["baseline"]-target) < .05
-                          and abs((row["box"][0]+row["box"][2]-x-u)/2) < .05]
+                          and abs((row["box"][0]+row["box"][2]-left-right)/2) < .05]
             require(len(candidates) == 1 and candidates[0] not in used,
                     "Missing or ambiguous centered line in label background")
             i = candidates[0]
@@ -59,13 +93,19 @@ def group_lines(sheet, version, size, ink):
         name = first["name"] + " " + last["name"]
         require(len(name.split()) == 2, "Expected two words in wrapped stop name")
         a, b = first["box"], last["box"]
-        require(abs(last["baseline"]-first["baseline"]-step) < .05 and abs((a[0]+a[2]-b[0]-b[2])/2) < .05,
-                "Changed stop line spacing or alignment")
+        require(abs(last["baseline"]-first["baseline"]-step) < .05, "Changed stop line spacing")
+        if pair:
+            require(all(abs(bounds[0]-r[0]-pad) < .05 and abs(r[2]-bounds[2]-pad) < .05
+                        for r, bounds in zip(pair, (a, b), strict=True)), "Changed stepped background padding")
+        else:
+            require(abs((a[0]+a[2]-b[0]-b[2])/2) < .05, "Changed stop line alignment")
         require(a[3] < b[1] and abs(min(a[0], b[0])-x-pad) < .05 and abs(u-max(a[2], b[2])-pad) < .05,
                 "Overlapping lines or wrong label background width")
         merged[indexes[0]] = dict(name=name, size=first["size"], color=first["color"], lines=2,
                                   rows=(first, last),
                                   box=(min(a[0], b[0]), a[1], max(a[2], b[2]), b[3]))
+        if pair:
+            merged[indexes[0]]["steps"] = pair
     sheet["labels"] = [merged.get(i, row) for i, row in enumerate(labels) if i not in used or i in merged]
 
 
@@ -116,6 +156,32 @@ def _association_issues(sheet, anchors, linked):
             yield f"Page {page}: {a['name']} / {b['name']} stacked too closely"
 
 
+def _water(sheet, control):
+    """Union the projected fills and actual PDF polygons, including their shores.
+
+    A clipped source may contain an isolated vertex or line with no fill.
+    V3 requires valid printed rings. Earlier proofs only registered the
+    shorelines, so omit malformed rings from their optional area metrics.
+    """
+    fills = [part for kind, geometry in control["objects"].values() if kind == "water"
+             for part in get_parts(geometry) if part.area > 0]
+    strict = sheet.get("road_clearance") == "3"
+    for coords in sheet.get("layers", {}).get("water", []):
+        if len(coords) < 4 or coords[0] != coords[-1]:
+            require(not strict, "Unclosed open water fill")
+            continue
+        polygon = Polygon(coords)
+        if not polygon.is_valid or polygon.area <= 0:
+            require(not strict, "Invalid open water fill")
+            continue
+        fills.append(polygon)
+    return union_all(fills)
+
+
+def _text(label):
+    return union_all([box(*row["box"]) for row in label.get("rows", (label,))])
+
+
 def associations(sheet, control):
     """Association diagnostics keyed by printed name. A leader can resolve a negative margin.
 
@@ -126,7 +192,7 @@ def associations(sheet, control):
     masks = _backgrounds(sheet)
     links = _links(sheet, masks, anchors)
     layers = {k: union_all([g for role, g in control["objects"].values() if role == k]) for k in HALF_WIDTH}
-    water = union_all([g for role, g in control["objects"].values() if role == "water"])
+    water = _water(sheet, control)
     labels = {label["name"]: label for label in sheet["labels"]}
 
     def margin(shape, name):
@@ -139,10 +205,17 @@ def associations(sheet, control):
     for key, (name, _) in control["stops"].items():
         label = labels[name]
         rect = box(*label["box"])
+        # Retain the historical envelope diagnostics. The visible rows can
+        # leave a notch that points towards a different, competing marker.
+        text = _text(label)
+        text_rival, text_margin = margin(text, name)
+        centers = [margin(box(*r["box"]).centroid, name)[1] for r in label.get("rows", (label,))]
         other, distance = margin(rect, name)
         rival, center = margin(rect.centroid, name)
         line = links.get(name)
         row = dict(stop_id=key, leader_pt=line.length if line is not None else 0.,
+                   water_text_pt2=text.intersection(water).area,
+                   text_nearest_other=text_rival, text_margin_pt=text_margin, row_center_margins_pt=centers,
                    water_backing_pt2=masks[name].intersection(water).area,
                    water_pt=line.intersection(water).length if line is not None else 0.,
                    lines=label.get("lines", 1), nearest_other=other, margin_pt=distance,
@@ -166,15 +239,23 @@ def measure(sheet, control):
     for leader in leaders:
         require(len(leader.coords) == 2 and leader.length > 0, "Unmeasurable leader")
     lengths = [line.length for line in leaders]
-    labels = [box(*label["box"]) for label in sheet["labels"]]
+    # Keep the envelope for association checks, but never count linework
+    # visible through an unpainted corner as text on a road or stream.
+    labels = [_text(label) for label in sheet["labels"]]
     result = dict(page=sheet["page"], labels=len(labels), leaders=len(leaders),
                   leader_total_pt=sum(lengths, 0.), leader_max_pt=max(lengths, default=0.))
+    water = _water(sheet, control)
+    backings = [_backing(sheet, r) for r in sheet.get("backings", [])]
+    result["water_hits"] = sum(rect.intersects(water) for rect in labels)
+    if "backings" in sheet:
+        result["water_backings"] = sum(mask.intersects(water) for mask in backings)
+    result["water_leaders"] = sum(line.distance(water) <= LEADER_RADIUS for line in leaders)
     close = [[] for _ in leaders]
     for kind, radius in HALF_WIDTH.items():
         network = union_all([line for role, line in control["objects"].values() if role == kind])
         result[kind+"_hits"] = sum(rect.intersects(network) for rect in labels)
         if "backings" in sheet:
-            result[kind+"_backings"] = sum(box(*r).distance(network) <= radius for r in sheet["backings"])
+            result[kind+"_backings"] = sum(mask.distance(network) <= radius for mask in backings)
         count = affected = visible = 0
         for leader, strips in zip(leaders, close, strict=True):
             total, outside = _crossings(leader, network)
@@ -204,7 +285,7 @@ def _backgrounds(sheet):
                    and abs(r[3]-r[1]-height) < .05]
         require(len(matches) == 1, f"Missing or ambiguous label background for {label['name']}")
         remaining.remove(matches[0])
-        masks[label["name"]] = box(*matches[0])
+        masks[label["name"]] = _backing(sheet, matches[0])
     require(not remaining, "Unexpected label background")
     return masks
 
@@ -239,8 +320,17 @@ def inspect(sheet, control, anchors):
             issues.append(f"Page {page}: {name} needs a leader")
     if any(a.intersects(b) for a, b in combinations(linked.values(), 2)):
         issues.append(f"Page {page}: leaders cross")
-    if sheet.get("road_clearance") == "2":
+    if sheet.get("road_clearance") in ("2", "3"):
         issues.extend(_association_issues(sheet, anchors, linked))
+    if sheet.get("road_clearance") == "3":
+        water = _water(sheet, control)
+        for label in sheet["labels"]:
+            name = label["name"]
+            if masks[name].intersects(water) or _text(label).intersects(water):
+                issues.append(f"Page {page}: {name} covers open water")
+            # Include the 2.25 pt leader casing, even where obscured by the stop dot.
+            if name in linked and linked[name].distance(water) <= LEADER_RADIUS:
+                issues.append(f"Page {page}: {name} leader touches open water")
     m = measure(sheet, control)
     unit = "leader" if m["leaders"] == 1 else "leaders"
     return (f"Page {page} has {m['leaders']} {unit}, {m['leader_total_pt']:.1f} pt total, "

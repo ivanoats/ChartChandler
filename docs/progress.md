@@ -329,3 +329,29 @@ The [combined print search](adr/050-label-association.md) tries two lines at the
 West Shelf sits above its own dot without a leader. Fern Ford has a 17.7 pt leader on land. Scree Fan also avoids its previous crossing. All 17 label centers favor their own dots. Check Fern Steps at print size. Its text edge is closer to the neighboring dot, and the short leader distinguishes the two. The backgrounds of Fern Steps and Beech Run still overlap some open-water shading. No leader crosses that fill. Repeating the renders in a separate process reproduced the PDFs, rasters and measurements.
 
 All sixteen combinations of four routes, overview or series and 11 pt color or 14 pt monochrome passed placement. Six overviews still had at least one leader contact with a network. Juniper Wash also passed the one-, two- and three-sheet worker checks at 14 pt without a retry. Its overview reached the search budget with a complete layout. Human review remains open.
+
+## Open water and stop names · 2026-12-31
+
+The [combined renderer](adr/051-shoreline-clearance.md) keeps the water visible beside Beech Run on Alder Fork and below Fern Steps on Basalt Brook. The comparison used the same source features, frames, sizes, scales and MapSpecs as [PR #40](https://github.com/ivanoats/ChartChandler/pull/40). The stream-only controls reproduced their previous files. The revised PDFs and page images also repeated byte for byte with a different hash seed.
+
+| Four study sheets | Previous | Revised |
+| --- | ---: | ---: |
+| Beech Run background over open water (pt²) | 41.2 | 0 |
+| Fern Steps background over open water (pt²) | 89.5 | 0 |
+| Names whose center favors their own stop | 17/17 | 17/17 |
+| Names whose nearest text edge favors their own stop | 16/17 | 17/17 |
+| Leader contacts with roads or streams | 0 | 0 |
+| Total length of four leaders (pt) | 62.4 | 105.2 |
+
+Beech Run keeps its position without a leader. Fern Steps moves above its dot, with an 8.2 pt leader and a 6.0 pt center advantage. The neighboring Scree Fan leader grows from 14.0 to 60.9 pt. Its center favors the right dot by 7.5 pt but its nearest text edge favors it by just 0.22 pt. Trace that line at print size. The evaluator found no tight stacks and no water contact with any row, background or leader casing. The maps still await human review.
+
+Across 16 other requests (four routes, overview and series, 11 pt color and 14 pt monochrome), all 28 sheets passed placement without a retry. Water under a background fell from 21 of 146 names to zero. No revised leader casing touches water. The number of leader contacts with road or stream centerlines rose from 8 to 21, across 10 requests instead of 6. More label centers favored another dot (18 versus 11), each with a leader. Fewer full text boxes had a nearer competing dot at their edge (17 versus 21). These tradeoffs warrant review before wider use. Juniper Wash also passed one-, two- and three-sheet worker checks at 14 pt without a retry.
+
+| Route | Previous contacts | Revised contacts | Revised contacts on overviews |
+| --- | ---: | ---: | ---: |
+| Alder Fork | 1 | 8 | 7 |
+| Basalt Brook | 2 | 4 | 4 |
+| Copper Vale | 1 | 4 | 3 |
+| Juniper Wash | 4 | 5 | 5 |
+
+Overviews account for 19 of 21 contacts. The largest increase occurs on the 14 pt Alder Fork overview, from one to six. Each series with a crossing uses 14 pt type. Consider a larger scale when a reader needs to distinguish the leader from the stream.

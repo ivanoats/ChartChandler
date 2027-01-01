@@ -179,3 +179,7 @@ The owner confirmed the software user approves the proposed models and one combi
 ## Printed label association · 2026-12-31
 
 [ADR-050](adr/050-label-association.md) proposes keeping a two-word stop name together on a shared background when a single line needs a long or confusing leader. The combined renderer records version 2. The evaluator reads both versions and compares each printed name with its own and neighboring dots.
+
+## Shoreline clearance · 2026-12-31
+
+[ADR-051](adr/051-shoreline-clearance.md) proposes keeping names, their backgrounds and leader casings off open water in version 3 of the combined print renderer. Two adjoining backgrounds let a shoreline remain visible beside a shorter word. Earlier evidence keeps its original checks.

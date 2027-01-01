@@ -1,4 +1,5 @@
 """Local transport for the opt-in synthetic print trial. No model discovery or downloads."""
+from bisect import bisect_left, bisect_right
 from collections import Counter
 from copy import deepcopy
 from io import BytesIO
@@ -62,8 +63,29 @@ def _preview(png):
         return output.getvalue()
 
 
-def _backed_names(page, words):
+def _stepped_names(rows):
+    """Match two fitted, adjoining rows with the shorter line inset to the left or right."""
+    rows.sort(key=lambda row: row[0]["top"])
+    starts = [mask["top"] for mask, _ in rows]
+    for top, first in rows:
+        size = first["size"]
+        # Only rows touching this seam can complete the name. Keep the
+        # same registration tolerance as the independent PDF check.
+        lo = bisect_left(starts, top["bottom"] - .001)
+        hi = bisect_right(starts, top["bottom"] + .001)
+        for lower, last in rows[lo:hi]:
+            left = top["width"] > lower["width"] + .05 and abs(top["x0"] - lower["x0"]) < .001
+            right = lower["width"] > top["width"] + .05 and abs(top["x1"] - lower["x1"]) < .001
+            if ((left or right) and first["fontname"] == last["fontname"] and size == last["size"]
+                    and abs(top["bottom"] - lower["top"]) < .001
+                    and abs(last["top"] - first["top"] - 1.15*size) <= .05):
+                yield dict(text=first["text"] + " " + last["text"], top=first["top"], bottom=last["bottom"],
+                           x0=min(first["x0"], last["x0"]), x1=max(first["x1"], last["x1"]))
+
+
+def _backed_names(page, words, *, stepped):
     """Read complete stop names from their shared print background, never by adjacency alone."""
+    rows = []
     for mask in page.rects:
         if not mask["fill"] or mask["stroke"]:
             continue
@@ -74,6 +96,11 @@ def _backed_names(page, words):
         lines.sort(key=lambda word: word["top"])
         first, last = lines[0], lines[-1]
         size = first["size"]
+        if (stepped and len(lines) == 1 and abs(mask["height"] - (8*size/11 + .575*size - 1)) <= .05
+                and abs(first["x0"] - mask["x0"] - .05*size) <= .05
+                and abs(mask["x1"] - first["x1"] - .05*size) <= .05):
+            rows.append((mask, first))
+            continue
         advance = (len(lines)-1) * 1.15 * size
         pad = .05 * size if len(lines) == 2 else 2
         if (abs(mask["height"] - (16*size/11 - 2 + advance)) > .05
@@ -84,9 +111,10 @@ def _backed_names(page, words):
             continue
         yield dict(text=" ".join(line["text"] for line in lines), top=first["top"], bottom=last["bottom"],
                    x0=min(line["x0"] for line in lines), x1=max(line["x1"] for line in lines))
+    yield from _stepped_names(rows)
 
 
-def _positions(pdf, sheet, printed, *, backed=False):
+def _positions(pdf, sheet, printed, *, clearance=None):
     """Read the actual type positions. No evaluator measurements or design scores."""
     import pdfplumber
 
@@ -97,7 +125,9 @@ def _positions(pdf, sheet, printed, *, backed=False):
         page = document.pages[sheet - 1]
         words = page.extract_words(keep_blank_chars=True, use_text_flow=True, x_tolerance=.25,
                                    y_tolerance=.25, extra_attrs=["fontname", "size"])
-        for word in (_backed_names(page, words) if backed else words):
+        if clearance in ("2", "3"):
+            words = _backed_names(page, words, stepped=clearance == "3")
+        for word in words:
             name = word["text"]
             if name not in printed:
                 continue
@@ -258,8 +288,9 @@ class LocalVision:
         raw = pdf.read_bytes()
         if digest_bytes(raw) != hashes["atlas.pdf"]:
             raise ValueError("Grounding PDF changed")
-        backed = manifest.get("versions", {}).get("road_clearance") == "2"
-        positions = _positions(raw, sheet, set(self.names.values()), backed=backed)
+        clearance = manifest.get("versions", {}).get("road_clearance")
+        backed = clearance in ("2", "3")
+        positions = _positions(raw, sheet, set(self.names.values()), clearance=clearance)
         self.sheet = (sheet, hashes[f"page-{sheet:02}.png"], hashes["atlas.pdf"], backed, positions)
 
     def answer(self, request, png, deadline):
