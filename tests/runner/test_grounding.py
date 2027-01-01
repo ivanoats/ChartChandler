@@ -136,7 +136,7 @@ class Grounding(TestCase):
         self.assertEqual(answer["feature"], "stop-2")
         self.runtime.assert_called_once()
 
-    def test_stepped_name_requires_two_registered_rows_and_version_three(self):
+    def test_stepped_name_requires_two_registered_rows_and_matching_version(self):
         def names(*, offset=0, gap=0, pad_error=0, version="3", right=False):
             canvas = Canvas(str(self.pdf), pagesize=(400, 200))
             canvas.setFont("Helvetica-Bold", 11)
@@ -159,6 +159,15 @@ class Grounding(TestCase):
         self.assertEqual(set(names()), {"Meadow Run"})
         self.assertEqual(set(names(right=True)), {"Red Spring"})
         self.assertEqual(names(right=True, offset=.1), {})
+        # For the staggered form the bottom right edge is inset by .15 em.
+        stagger = dict(right=True, offset=-.15*11)
+        self.assertEqual(names(**stagger), {})
+        self.assertEqual(set(names(**stagger, version="4")), {"Red Spring"})
+        self.assertEqual(names(right=True, offset=-1.7, version="4"), {})
+        self.assertEqual(names(right=True, offset=1.65, version="4"), {})
+        self.assertEqual(names(offset=-1.65, version="4"), {})
+        self.assertEqual(names(version="4"), names())
+        self.assertEqual(names(right=True, version="4"), names(right=True))
         self.assertEqual(names(version="2"), {})
         self.assertEqual(names(offset=.5), {})
         self.assertEqual(names(gap=.15), {})
