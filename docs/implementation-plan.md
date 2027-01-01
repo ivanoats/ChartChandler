@@ -176,13 +176,13 @@ Code keeps drawing the geography. An agent chooses how the map looks and what to
 
 The [replay workflow](visual-jobs.md) implements a bounded first pass under [ADR-046](adr/046-visual-repair.md). The user approves the proposed models and a combined USD cap per map job. Only a $0 replay can run. Intake and design use local rules, critique and repair use saved answers. The [public screening protocol](../fixtures/oracles/agent-trials.md) defines controls before any live trial. Free-form design, repairs beyond labels and leaders, measured model benefit and human comparisons remain open.
 
-### Phase 7 checkpoint · 2026-12-31
+### Phase 7 checkpoint · 2027-01-01
 
 Current work is **7.6**, measuring the review agent in 7.4 after the bounded placement work in 7.5. The [leader comparison](progress.md#shorter-leaders-on-juniper-wash--2026-12-31) improves the rules that a repair can use. An agent still has to beat this stronger baseline.
 
 | Step | Working on synthetic maps | Still open |
 | --- | --- | --- |
-| 7.1 · Boundaries | Versioned visual jobs, saved answers, recovery, user-approved model and budget, independent veto | Live dispatch in normal jobs and enforcing paid limits |
+| 7.1 · Boundaries | Versioned visual jobs, saved answers, recovery, user-approved model and budget, [shared reservation simulation](visual-jobs.md#rehearse-concurrent-reservations), independent veto | Live dispatch in normal jobs and enforcing paid limits |
 | 7.2 · Brief | Quoted requirements, questions, Studio confirmation and manual-entry parity on the [rehearsal](progress.md#phase-7--synthetic-print-rehearsal--2026-12-31) | Broader language, places and independent test cases |
 | 7.3 · Design | Task-specific choices among registered print treatments | A wider set of design choices with approved ranges |
 | 7.4 · Review | Replay of localized findings, a separate approved local capture path and stream interference reporting | Reliable detection on withheld faults and clean sheets |

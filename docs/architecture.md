@@ -99,6 +99,21 @@ Approving, running, cancelling and reviewing a job are CLI commands. There is no
 - The evaluator and its expected values are maintained separately from the renderers. See the [ownership rules](../AGENTS.md).
 - The guarantees assume one machine, trusted local files and cooperating processes. A shared or hosted version would need authentication, isolation and a new decision record.
 
+## What would change on a server
+
+The local [subscription experiment](ai-cartographer.md#repeat-copper-vale-with-codex-and-claude-code) runs as a person on their computer. The installed CLI handles sign-in. A recorded reply can be scored again. Repeating a model request can yield a different answer and consume more usage.
+
+A hosted product would need a service identity and provider credentials held outside the map jobs. Do not copy a personal session onto a worker. [Anthropic’s authentication guidance](https://platform.claude.com/docs/en/agent-sdk/overview) requires prior approval to offer Claude account logins or usage limits through a third-party product.
+
+Before enabling a server, review these requirements with the owner.
+
+1. Authenticate operators. Bind model revisions, permitted inputs, pricing limits and the approved budget to each job. Isolate every customer’s artifacts and credentials.
+2. Route tasks through a durable queue. Use one authoritative transactional store for all workers sharing a spending limit. A reservation must cover the worst case before dispatch, including provider overhead. Reject requests without a bounded price.
+3. Persist the request identity and reservation before sending. Never hold the database write lock during inference. If the provider outcome is unknown, keep the reservation and reconcile it before retrying. Apply concurrency and rate limits separately.
+4. Replay saved replies for independent scoring. Reconcile provider charges against reservations and block further dispatch on unexplained discrepancies. A CLI estimate cannot settle a bill. Keep final map approval separate.
+
+[ADR-058](adr/058-shared-budget-rehearsal.md) tests just the accounting and restart behavior on one computer. No service is enabled.
+
 ## Synthetic atlas reading rehearsal
 
 [ADR-025](adr/025-pilot-harness.md) adds three local pilot commands before the normal CLI opens its registry. The planner receives requirements only. A6 keeps question keys separate. Each rehearsal records a frozen plan, executes approved synthetic test jobs in a new registry, checks final evidence and exports read-only decks. Verification reads a separate manifest pin and reconstructs the evidence and decks in a temporary copy.
