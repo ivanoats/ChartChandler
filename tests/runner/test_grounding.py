@@ -94,7 +94,7 @@ class Grounding(TestCase):
             vision._decode(self.request, wire, dict(ISSUE, finding="minor:stop:Dry Gulch"), names=NAMES)
 
     def test_multi_line_stop_is_one_target_only_with_one_matching_background(self):
-        def names(*, offset=0, copies=1, backing=True, pad_error=0):
+        def names(*, offset=0, copies=1, backing=True, pad_error=0, version="3"):
             canvas = Canvas(str(self.pdf), pagesize=(400, 200))
             size = 11
             canvas.setFont("Helvetica-Bold", size)
@@ -108,12 +108,14 @@ class Grounding(TestCase):
             canvas.save()
             run = json.loads((self.root / "run.json").read_bytes())
             run["sha256"]["atlas.pdf"] = digest_bytes(self.pdf.read_bytes())
-            run["versions"] = {"road_clearance": "2"}
+            run["versions"] = {"road_clearance": version}
             (self.root / "run.json").write_bytes(canonical(run))
             self.adapter.set_sheet(1, self.pdf)
             return self.adapter.sheet[-1]
 
         targets = names()
+        self.assertEqual(names(version="2"), targets)
+        self.assertEqual(names(version="2", pad_error=.25), {})
         self.assertEqual(set(targets), {"East Bend"})
         self.assertEqual(targets["East Bend"][0], 25)
         self.assertAlmostEqual(targets["East Bend"][1], 50, delta=1)
@@ -133,6 +135,32 @@ class Grounding(TestCase):
         _, answer = self.adapter.answer(request, self.png, 123)
         self.assertEqual(answer["feature"], "stop-2")
         self.runtime.assert_called_once()
+
+    def test_stepped_name_requires_two_registered_rows_and_version_three(self):
+        def names(*, offset=0, gap=0, pad_error=0, version="3"):
+            canvas = Canvas(str(self.pdf), pagesize=(400, 200))
+            canvas.setFont("Helvetica-Bold", 11)
+            height = 7 + 11*.575
+            for i, text in enumerate(("Meadow", "Run")):
+                x = 100 + offset*i
+                width = canvas.stringWidth(text, "Helvetica-Bold", 11)
+                canvas.rect(x-.55, 100-i*(height+gap), width+1.1+i*pad_error, height, stroke=0, fill=1)
+                canvas.drawString(x, 100-3.8+(.5-i)*11*1.15, text)
+            canvas.save()
+            run = json.loads((self.root / "run.json").read_bytes())
+            run["sha256"]["atlas.pdf"] = digest_bytes(self.pdf.read_bytes())
+            run["versions"] = {"road_clearance": version}
+            (self.root / "run.json").write_bytes(canonical(run))
+            self.adapter.set_sheet(1, self.pdf)
+            return self.adapter.sheet[-1]
+
+        self.adapter.names = {"stop-1": "Meadow Run", "stop-2": "Meadow", "stop-3": "Run"}
+        self.assertEqual(set(names()), {"Meadow Run"})
+        self.assertEqual(names(version="2"), {})
+        self.assertEqual(names(offset=.5), {})
+        self.assertEqual(names(gap=.15), {})
+        self.assertEqual(names(pad_error=.25), {})
+        self.runtime.assert_not_called()
 
     def test_duplicate_catalog_names_are_unselectable(self):
         names = NAMES | {"stop-2": "Fox Spring"}
