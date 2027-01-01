@@ -2,16 +2,19 @@
 
 from dataclasses import replace
 from functools import cache, lru_cache
-from math import ceil, hypot
+from math import ceil, dist, hypot
 
 import shapely
-from shapely.geometry import Point
+from shapely.geometry import LineString, Point
 
 from .clearance import Clearance
 
 VISIT_LIMIT = 5000
 PAIR_LIMIT = 2_500_000
 POSITION_LIMIT = 48
+TIGHTEN_SLOT_LIMIT = 4096
+TIGHTEN_RADIUS = 14
+MARGIN_EPSILON = .05  # print points, to allow for PDF coordinate rounding
 
 
 def _crowded(a, b):
@@ -53,10 +56,41 @@ def _edge_advantage(label, anchor, others):
     return min(distance(*point) for point in others) - distance(*anchor)
 
 
-def _best(choices):
-    """Bounded branch and bound. Keep the best complete layout found."""
+def _margins(label, anchor, others):
+    """Estimate center and text-edge association for a whole name and each row."""
+    if not others:
+        return ()
+
+    def margin(distance):
+        return min(map(distance, others)) - distance(anchor)
+
+    def edge(point, rect):
+        x, y, width, extra = rect
+        return hypot(max(0, abs(point[0] - x) - width / 2), max(0, abs(point[1] - y) - .56 * label.size - extra))
+
+    envelope = (label.x + label.width / 2, label.y, label.width, label.spread)
+    rows = []
+    for i, (_, width) in enumerate(label.rows or (("", label.width),)):
+        x = label.row_x(width) + width / 2
+        y = label.y + (2 * i - 1) * label.spread
+        rows.append((x, y, width, 0))
+    return (
+        margin(lambda point: dist(point, envelope[:2])),
+        margin(lambda point: edge(point, envelope)),
+        margin(lambda point: min(edge(point, row) for row in rows)),
+        margin(lambda point: dist(point, rows[0][:2])),
+        margin(lambda point: dist(point, rows[-1][:2])),
+    )
+
+
+def _best(choices, *, checked_pairs=0):
+    """Bounded branch and bound. Keep the best complete layout found.
+
+    Pools must be sorted by ascending cost. Both the lower bound and the
+    early break rely on this, including when a refinement has negative cost.
+    """
     remaining = VISIT_LIMIT
-    pairs = PAIR_LIMIT
+    pairs = PAIR_LIMIT - checked_pairs
     limited = False
     best, total, chosen = None, float("inf"), {}
 
@@ -128,6 +162,7 @@ class NetworkClearance(Clearance):
         # Protect the complete backing, even outside the visible glyphs.
         # Wrapped names keep the same road margin and allow a tighter
         # stream gap of .70 pt beyond the .55 pt half-stroke.
+        self.streams = streams
         self.network = shapely.union_all([roads, streams])
         # Keep a dry gap even after coordinate rounding. Leaders have a
         # 2.25 pt casing, including the caps at both ends.
@@ -139,7 +174,7 @@ class NetworkClearance(Clearance):
         for layer in (self.protected, self.compact, self.network, self.corridor, self.leader_shore):
             shapely.prepare(layer)
 
-    def _pool(self, stop, original, mode, *, targeted=False):
+    def _forms(self, stop, original, *, refine=False):
         """Consider one and two lines within a shared budget for the stop."""
         words = stop.get("name", "").split(" ")
         forms = [original]
@@ -152,8 +187,15 @@ class NetworkClearance(Clearance):
                 replace(original, width=width, rows=(), stepped=False),
                 replace(original, width=max(w for _, w in rows), rows=rows, stepped=False),
             ]
+            # One additional form for refinement only. The lower word
+            # stays at x, the shorter upper word ends .15 em farther right.
+            if refine and rows[1][1] - rows[0][1] > .1:
+                forms.append(replace(forms[-1], width=rows[1][1] + .15 * original.size, stepped=True))
+        return forms
+
+    def _pool(self, stop, original, mode, *, targeted=False):
         ranked = []
-        for form in forms:
+        for form in self._forms(stop, original):
             ranked.extend(self._positions(stop, form, mode, targeted=targeted))
 
         # Keep up to 48 distinct positions across both forms, then try
@@ -192,7 +234,8 @@ class NetworkClearance(Clearance):
         pad = original.pad
         # Scan more finely on a retry. Test footprints in bulk before
         # considering any leader geometry. All distances are in print points.
-        reach, step = {"preferred": (90, 3), "alternates": (14, 1), "leaders": (90, 2)}[mode]
+        reach, step = {"preferred": (90, 3), "alternates": (14, 1), "leaders": (90, 2), "refine": (40, 1),
+                       "tighten": (min(int(size), TIGHTEN_RADIUS), 1)}[mode]
 
         # Align the text origin to print points. A finer grid close to
         # the anchor also finds tight gaps that fit a two-line name.
@@ -209,11 +252,23 @@ class NetworkClearance(Clearance):
                 )
             ]
 
-        slots = grid(reach, step)
+        if mode == "tighten":
+            # Keep the same line breaks. At most 29 x 29 locations, each
+            # with the nearest attachment and up to three alternatives.
+            slots = [(original.x + dx, original.y + dy)
+                     for dx in range(-reach, reach + 1) for dy in range(-reach, reach + 1)
+                     if 2 + pad <= original.x + dx <= w - width - 2 - pad
+                     and 2 + half <= original.y + dy <= h - half - 2]
+        elif mode == "refine" and original.staggered:
+            # Probe between the original scan lines. Include the extra
+            # half point in the frame test before checking the masks.
+            slots = [(tx, ty + .5) for tx, ty in grid(60, 1) if ty + half + .5 <= h - 2]
+        else:
+            slots = grid(reach, step)
         if step > 1:
             slots.extend(grid(24 if original.rows else 15, 1))
         a, b, c, d = original.bounds
-        if not targeted and min(a, b, w - c, h - d) >= 2:
+        if mode not in ("refine", "tighten") and not targeted and min(a, b, w - c, h - d) >= 2:
             slots.insert(0, (original.x, original.y))
         if not slots:
             return []
@@ -240,7 +295,15 @@ class NetworkClearance(Clearance):
                     ranked.append((length, direct))
                     continue
             if mode != "alternates" and 8 <= length <= 90:
-                proposed.append(Label(tx, ty, width, ((x, y), (u, v)), size, original.rows, stepped))
+                candidate = Label(tx, ty, width, ((x, y), (u, v)), size, original.rows, stepped)
+                proposed.append(candidate)
+                if mode == "tighten" and abs(y - ty) >= half:
+                    # A diagonal into the near corner may graze another name.
+                    a, _, b, _ = candidate.backings[0 if y < ty else -1]
+                    for fraction in (.25, .5, .75):
+                        tip = (a + pad + fraction * (b - a - 2 * pad), v)
+                        if dist((x, y), tip) <= 90:
+                            proposed.append(replace(candidate, leader=((x, y), tip)))
         if proposed:
             ranked.extend(self._leaders(stop, proposed))
         return self._rank(stop, ranked)
@@ -261,6 +324,9 @@ class NetworkClearance(Clearance):
         first, last = (width for _, width in label.rows)
         if abs(first - last) <= .1:
             return full, full
+        if label.staggered:
+            # Its wider envelope must never be used as a solid background.
+            full[:] = False
         possible = ~full & ~shapely.intersects(self.blocked, masks)
         idx = [i for i in possible.nonzero()[0] if abs(ys[i] - anchor_y) > half]
         free = full.copy()
@@ -286,6 +352,8 @@ class NetworkClearance(Clearance):
         for i, (score, label) in enumerate(ranked):
             if label.rows:
                 score += 20
+                if label.staggered:
+                    score += 3
             if others and label.leader:
                 cx, cy = label.x + label.width / 2, label.y
                 nearest = min(hypot(cx - a, cy - b) for a, b in others)
@@ -323,12 +391,127 @@ class NetworkClearance(Clearance):
         score = 18 + length + (length - 45).clip(min=0) ** 2 / 40 + crossings * 175 + parallel * 1.5
         return [(cost, proposed[i]) for i, cost in zip(indices, score, strict=True)]
 
+    def _contacts(self, label):
+        if not label.leader:
+            return 0, 0
+        line = LineString(label.leader)
+        return tuple(
+            int(shapely.get_num_geometries(line.intersection(layer))) if layer.intersects(line) else 0
+            for layer in (self.roads, self.streams)
+        )
+
+    def _refine(self, best, choices):
+        """Try fewer contacts by moving a crossed name and at most one blocker per option."""
+        before = {key: self._contacts(label) for key, label in best.items()}
+        if not any(sum(pair) for pair in before.values()):
+            return best, False
+        pools = {key: [(0, label)] for key, label in best.items()}
+        # A separate bounded pass. Keep the complete first layout as a
+        # zero-cost option for every name, including every fixed neighbor.
+        checked_pairs = 0
+        mobile = set()
+        for stop in self.stops:
+            key = stop["id"]
+            if not sum(before[key]):
+                continue
+            ranked = choices[key].copy()
+            for form in self._forms(stop, best[key], refine=True):
+                ranked.extend(self._positions(stop, form, "refine"))
+            ranked.sort(key=lambda pair: pair[0])
+            for score, candidate in self._safe(stop, best[key], before[key], ranked, improve=True):
+                checked_pairs += len(best) - 1
+                if checked_pairs > PAIR_LIMIT:
+                    return best, True
+                blocked = [other for other, current in best.items()
+                           if key != other and (candidate.conflicts(current) or _crowded(candidate, current))]
+                if len(blocked) <= 1:
+                    pools[key].append((score, candidate))
+                    mobile.update(blocked)
+        if all(len(pool) == 1 for pool in pools.values()):
+            return best, False
+        for stop in self.stops:
+            key = stop["id"]
+            if key in mobile:
+                pools[key].extend(self._safe(stop, best[key], before[key], choices[key], improve=False))
+            pools[key].sort(key=lambda pair: pair[0])
+        revised, limited = _best(pools, checked_pairs=checked_pairs)
+        if revised and sum(sum(self._contacts(l)) for l in revised.values()) < sum(sum(v) for v in before.values()):
+            truncated = self._tighten(best, revised)
+            return revised, limited or truncated
+        return best, limited
+
+    def _tighten(self, before, revised):
+        """Recover length when moving a neighbor made its leader longer."""
+        def length(label):
+            return dist(*label.leader) if label.leader else 0.
+
+        remaining = TIGHTEN_SLOT_LIMIT
+        for stop in self.stops:
+            key = stop["id"]
+            moved = revised[key]
+            if length(moved) <= length(before[key]):
+                continue
+            # Reserve the whole square before building any candidates.
+            # Each grid slot can emit at most four leader attachments.
+            remaining -= (2 * min(int(moved.size), TIGHTEN_RADIUS) + 1) ** 2
+            if remaining < 0:
+                return True
+            hits = self._contacts(moved)
+            others = [s["point"] for s in self.stops if s is not stop]
+            limits = [min(MARGIN_EPSILON, m) for m in _margins(moved, stop["point"], others)]
+            ranked = self._positions(stop, moved, "tighten")
+            for _, option in sorted(ranked, key=lambda pair: length(pair[1])):
+                if length(option) >= length(moved):
+                    break
+                if any(a > b for a, b in zip(self._contacts(option), hits, strict=True)):
+                    continue
+                margins = _margins(option, stop["point"], others)
+                if any(a < b for a, b in zip(margins, limits, strict=True)):
+                    continue
+                if all(k == key or not (option.conflicts(label) or _crowded(option, label))
+                       for k, label in revised.items()):
+                    revised[key] = option
+                    break
+        return False
+
+    def _safe(self, stop, base, hits, options, *, improve):
+        anchor = stop["point"]
+        others = [s["point"] for s in self.stops if s is not stop]
+        margins = _margins(base, anchor, others)
+        accepted = []
+        for score, label in options:
+            if label == base:
+                continue
+            now = self._contacts(label)
+            if any(n > old for n, old in zip(now, hits, strict=True)) or (improve and now == hits):
+                continue
+            trial = _margins(label, anchor, others)
+            # Allow for rounding at zero. Never trade away a positive
+            # association, or lose another em on an already ambiguous name.
+            if any(value < (MARGIN_EPSILON if old > -MARGIN_EPSILON else old - label.size)
+                   for value, old in zip(trial, margins, strict=True)):
+                continue
+            # Removing one contact outweighs moving every name. The
+            # fractional costs together cannot outweigh one extra move.
+            scale = len(self.stops) + 1
+            cost = (sum(now) - sum(hits)) * scale + 1 + min(1, score / 1000) / scale
+            if improve:
+                if any(label.rows == old.rows and hypot(label.x - old.x, label.y - old.y) < 3 for old in accepted):
+                    continue
+                accepted.append(label)
+            yield cost, label
+            if len(accepted) == POSITION_LIMIT:
+                break
+
     def layout(self, preferred, mode):
         choices = {s["id"]: self._pool(s, preferred[s["id"]], mode) for s in self.stops}
         best, limited = _best(choices)
         if best is None:
             self.fallbacks.append(f"{mode}:{'limited' if limited else 'no-fit'}:retained")
             return preferred
+        if mode == "preferred":
+            best, exhausted = self._refine(best, choices)
+            limited |= exhausted
         if limited:
             self.fallbacks.append(f"{mode}:limited:best")
         return {key: best[key] for key in preferred}

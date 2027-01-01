@@ -69,6 +69,10 @@ class Label:
     rows: tuple[tuple[str, float], ...] = ()
     stepped: bool = False
 
+    def __post_init__(self):
+        if self.stepped and (len(self.rows) != 2 or abs(self.rows[0][1] - self.rows[1][1]) <= .1):
+            raise ValueError("Stepped names require two rows of distinct widths")
+
     @property
     def spread(self):
         return self.size * 1.15 / 2 if self.rows else 0
@@ -90,9 +94,15 @@ class Label:
         half = self.half_height
         return self.x - self.pad, self.y - half, self.x + self.width + self.pad, self.y + half
 
+    @property
+    def staggered(self):
+        return self.stepped and self.width > max(width for _, width in self.rows)
+
     def row_x(self, width):
-        """Center a pair, or align the shorter row to the longer row's outer edge."""
+        """Center a pair, or align each row to its own backing."""
         if self.stepped:
+            if self.staggered and width == self.rows[1][1]:
+                return self.x
             return self.x if self.rows[0][1] == self.width else self.x + self.width - width
         return self.x + (self.width - width) / 2
 
@@ -878,7 +888,7 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
     if clearance:
         tools["stream_clearance"] = "1"
         if roads:
-            tools["road_clearance"] = "3"
+            tools["road_clearance"] = "4"
         fallbacks = [f"{i}:{note}" for i, plate in enumerate(plates, 1) for note in plate.clearance.fallbacks]
         if fallbacks:
             tools["stream_clearance_fallback"] = ",".join(fallbacks)

@@ -4,6 +4,7 @@ from io import BytesIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -136,7 +137,22 @@ class Grounding(TestCase):
         self.assertEqual(answer["feature"], "stop-2")
         self.runtime.assert_called_once()
 
-    def test_stepped_name_requires_two_registered_rows_and_version_three(self):
+    def test_centered_rows_accept_pdf_roundoff_only(self):
+        # Two 11 pt lines in the Copper Vale PDF acquire slightly different
+        # heights after PDF coordinates are converted to page coordinates.
+        mask = dict(fill=True, stroke=False, x0=0, x1=21.1, width=21.1, top=0, bottom=26.65, height=26.65)
+        page = SimpleNamespace(rects=[mask])
+        top = dict(text="Gull", fontname="Bold", size=11, x0=2.55, x1=18.55, top=2, bottom=13)
+        bottom = dict(top, text="Point", x0=.55, x1=20.55, top=14.65, bottom=25.65)
+
+        def read(size):
+            words = [top, dict(bottom, size=size)]
+            return [row["text"] for row in vision._backed_names(page, words, clearance="4")]
+
+        self.assertEqual(read(10.999999999999972), ["Gull Point"])
+        self.assertEqual(read(10.999), [])
+
+    def test_stepped_name_requires_two_registered_rows_and_matching_version(self):
         def names(*, offset=0, gap=0, pad_error=0, version="3", right=False):
             canvas = Canvas(str(self.pdf), pagesize=(400, 200))
             canvas.setFont("Helvetica-Bold", 11)
@@ -159,6 +175,15 @@ class Grounding(TestCase):
         self.assertEqual(set(names()), {"Meadow Run"})
         self.assertEqual(set(names(right=True)), {"Red Spring"})
         self.assertEqual(names(right=True, offset=.1), {})
+        # For the staggered form the bottom right edge is inset by .15 em.
+        stagger = dict(right=True, offset=-.15*11)
+        self.assertEqual(names(**stagger), {})
+        self.assertEqual(set(names(**stagger, version="4")), {"Red Spring"})
+        self.assertEqual(names(right=True, offset=-1.7, version="4"), {})
+        self.assertEqual(names(right=True, offset=1.65, version="4"), {})
+        self.assertEqual(names(offset=-1.65, version="4"), {})
+        self.assertEqual(names(version="4"), names())
+        self.assertEqual(names(right=True, version="4"), names(right=True))
         self.assertEqual(names(version="2"), {})
         self.assertEqual(names(offset=.5), {})
         self.assertEqual(names(gap=.15), {})

@@ -25,6 +25,16 @@ class ClearanceView(TestCase):
         self.assertEqual(result.count('viewBox="30 65.0 342 150"'), 2)
         self.assertIn("Mill &amp; Pond", result)
 
+    def test_contact_counts_and_points_follow_the_selected_name(self):
+        before = self.pair["Before"]["details"][0]["readings"]["Mill & Pond"]
+        before["contacts"] = [dict(kind="road", point=(50, 79)), dict(kind="stream", point=(49, 78))]
+        before.update(leader_pt=6, stream_outside_dot=1)
+        result = comparison("Test", self.pair)
+        self.assertIn('class="counts">2 → 0', result)
+        self.assertIn('class="contact" cx="49" cy="78"', result)
+        self.assertEqual(result.count('class="contact"'), 2)
+        self.assertIn("Crossings beyond dots · 0 road · 1 stream", result)
+
     def test_flag_small_or_negative_text_edge_advantages(self):
         before, after = self.pair.values()
         before["details"][0]["readings"]["Mill & Pond"]["text_margin_pt"] = -.12

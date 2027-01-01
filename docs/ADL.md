@@ -187,3 +187,7 @@ The owner confirmed the software user approves the proposed models and one combi
 ## Stream report on every print map · 2026-12-31
 
 [ADR-052](adr/052-stream-report.md) proposes that the evaluator always name the stops whose labels cover a stream on a print atlas. The report never blocks a map or moves a label. The clearance options still decide that.
+
+## Leader crossings across layouts · 2026-12-31
+
+[ADR-053](adr/053-leader-crossings.md) proposes a second bounded search for combined print layouts. It can move a nearby name to clear a road or stream crossing while retaining dry backgrounds, dry leader casings and existing positive association margins. The independent comparison checks each stop on each sheet.

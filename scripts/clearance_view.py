@@ -26,10 +26,14 @@ def focus(i, location, reading):
         (a, top, c, seam), (e, _, g, bottom) = location["steps"]
         outline = (f'<path stroke-linejoin="round" d="M{a} {top} H{c} V{seam} H{g} V{bottom} '
                    f'H{e} V{seam} H{a} Z"/>')
+    contacts = []
+    for contact in reading.get("contacts", []):
+        cx, cy = contact["point"]
+        contacts.append(f'<circle class="contact" cx="{cx}" cy="{cy}" r="3.5"/>')
     line = reading["leader_pt"]
     link = f"{line:.1f} pt leader" if line else "Direct label"
     roads, streams = reading["road_outside_dot"], reading["stream_outside_dot"]
-    note = f"{link} · Road crossings {roads} · Stream crossings {streams}"
+    note = f"{link} · Crossings beyond dots · {roads} road · {streams} stream"
     margin = reading["center_margin_pt"]
     if margin is not None:
         rival = reading["center_nearest_other"]
@@ -43,7 +47,7 @@ def focus(i, location, reading):
     note += f" · Background over water {water_area(reading['water_backing_pt2'])}"
     return f"""<g data-stop="{i}" data-note="{escape(note)}">
 {outline}
-<circle cx="{x}" cy="{y}" r="7"/></g>"""
+<circle cx="{x}" cy="{y}" r="7"/>{"".join(contacts)}</g>"""
 
 
 def panel(title, name, record, row, view, names, bounds):
@@ -84,7 +88,12 @@ def comparison(title, pair):
         top = max(y, min(h-height, (max(ys)+min(ys)-height)/2))
         parts.append(f'<section><h3>Sheet {page+1}</h3><div class="buttons">')
         for i, key in enumerate(names):
-            parts.append(f'<button type="button" aria-pressed="false" data-id="{i}">{escape(key)}</button>')
+            counts = [len(view["readings"][key].get("contacts", [])) for view in views]
+            badge = ""
+            if any(counts):
+                before, after = counts
+                badge = f' <span class="counts">{before} → {after}</span>'
+            parts.append(f'<button type="button" aria-pressed="false" data-id="{i}">{escape(key)}{badge}</button>')
         parts.append('</div><div class="pair">')
         for (name, record), row, view in zip(pair.items(), rows, views, strict=True):
             parts.append(panel(title, name, record, row, view, names, (x, top, w, height)))
@@ -106,13 +115,17 @@ article{border-top:1px solid #92aca1;margin:2rem 0;padding-top:1rem}a{color:#075
 .buttons{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1rem}
 button{font:inherit;padding:.4rem .7rem;color:inherit;border:1px solid #809890;background:transparent;
 border-radius:.3rem;cursor:pointer}button:hover{background:#e2ece4}button[aria-pressed=true]{background:#143d37;color:white}
+.counts{font-size:.85em;font-weight:650;font-variant-numeric:tabular-nums}
+.contact{stroke-width:1;stroke:#a61e69;stroke-dasharray:2 1;filter:drop-shadow(0 0 1px white)}
 figure{margin:0;min-width:0}svg{width:100%;display:block}figcaption{margin-top:.6rem;font-size:.93rem}
 [data-stop]:not(.visible),.note:empty{display:none}.note{color:#8b1857;font-weight:600;margin:.5rem 0}
 section+section{margin-top:2.5rem}@media(max-width:680px){.pair{grid-template-columns:1fr}}
 </style><header>ChartChandler · Synthetic print study</header>
 <h1>Which stop goes with each name?</h1>
 <p>Trace the trail first. Pick a name to highlight its label and dot on both maps. Pick it again to hide the
-marks. Select a map to open the full sheet. These drafts await human review.</p>
+marks. Numbers beside a name compare leader contacts with roads and streams in the two maps.
+Small dashed rings locate those contacts, including ones under a stop dot.
+Select a map to open the full sheet. These drafts await human review.</p>
 <p>Compare the distance from the label center to its stop and the nearest competing dot.
 Name overlaps count text boxes touching road or stream centerlines. Water area counts the union of projected and
 printed water under each background. Check a text edge when its advantage over the nearest competing

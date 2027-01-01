@@ -4,6 +4,7 @@ from collections import Counter
 from copy import deepcopy
 from io import BytesIO
 import json
+from math import isclose
 import os
 from pathlib import Path
 import re
@@ -14,6 +15,10 @@ from PIL import Image
 from ..contracts import canonical, digest, digest_bytes, ContractValidator
 from ..runner import _sync_dir, _write
 from .models import Ollama
+
+
+STEPPED_VERSIONS = ("3", "4")
+BACKED_VERSIONS = ("2", *STEPPED_VERSIONS)
 
 
 def _manifest_blob(root, layer):
@@ -63,7 +68,7 @@ def _preview(png):
         return output.getvalue()
 
 
-def _stepped_names(rows):
+def _stepped_names(rows, *, stagger):
     """Match two fitted, adjoining rows with the shorter line inset to the left or right."""
     rows.sort(key=lambda row: row[0]["top"])
     starts = [mask["top"] for mask, _ in rows]
@@ -75,15 +80,17 @@ def _stepped_names(rows):
         hi = bisect_right(starts, top["bottom"] + .001)
         for lower, last in rows[lo:hi]:
             left = top["width"] > lower["width"] + .05 and abs(top["x0"] - lower["x0"]) < .001
-            right = lower["width"] > top["width"] + .05 and abs(top["x1"] - lower["x1"]) < .001
-            if ((left or right) and first["fontname"] == last["fontname"] and size == last["size"]
+            shift = top["x1"] - lower["x1"]
+            right = (lower["width"] > top["width"] + .05
+                     and (abs(shift) < .001 or (stagger and abs(shift - .15*size) < .001)))
+            if ((left or right) and first["fontname"] == last["fontname"] and isclose(size, last["size"])
                     and abs(top["bottom"] - lower["top"]) < .001
                     and abs(last["top"] - first["top"] - 1.15*size) <= .05):
                 yield dict(text=first["text"] + " " + last["text"], top=first["top"], bottom=last["bottom"],
                            x0=min(first["x0"], last["x0"]), x1=max(first["x1"], last["x1"]))
 
 
-def _backed_names(page, words, *, stepped):
+def _backed_names(page, words, *, clearance):
     """Read complete stop names from their shared print background, never by adjacency alone."""
     rows = []
     for mask in page.rects:
@@ -96,7 +103,8 @@ def _backed_names(page, words, *, stepped):
         lines.sort(key=lambda word: word["top"])
         first, last = lines[0], lines[-1]
         size = first["size"]
-        if (stepped and len(lines) == 1 and abs(mask["height"] - (8*size/11 + .575*size - 1)) <= .05
+        if (clearance in STEPPED_VERSIONS and len(lines) == 1
+                and abs(mask["height"] - (8*size/11 + .575*size - 1)) <= .05
                 and abs(first["x0"] - mask["x0"] - .05*size) <= .05
                 and abs(mask["x1"] - first["x1"] - .05*size) <= .05):
             rows.append((mask, first))
@@ -106,12 +114,12 @@ def _backed_names(page, words, *, stepped):
         if (abs(mask["height"] - (16*size/11 - 2 + advance)) > .05
                 or abs(last["top"] - first["top"] - advance) > .05
                 or abs(max(line["x1"]-line["x0"] for line in lines) + 2*pad - mask["width"]) > .05
-                or any(line["fontname"] != first["fontname"] or line["size"] != size
+                or any(line["fontname"] != first["fontname"] or not isclose(line["size"], size)
                        or abs(line["x0"]+line["x1"]-mask["x0"]-mask["x1"]) > .1 for line in lines)):
             continue
         yield dict(text=" ".join(line["text"] for line in lines), top=first["top"], bottom=last["bottom"],
                    x0=min(line["x0"] for line in lines), x1=max(line["x1"] for line in lines))
-    yield from _stepped_names(rows)
+    yield from _stepped_names(rows, stagger=clearance == "4")
 
 
 def _positions(pdf, sheet, printed, *, clearance=None):
@@ -125,8 +133,8 @@ def _positions(pdf, sheet, printed, *, clearance=None):
         page = document.pages[sheet - 1]
         words = page.extract_words(keep_blank_chars=True, use_text_flow=True, x_tolerance=.25,
                                    y_tolerance=.25, extra_attrs=["fontname", "size"])
-        if clearance in ("2", "3"):
-            words = _backed_names(page, words, stepped=clearance == "3")
+        if clearance in BACKED_VERSIONS:
+            words = _backed_names(page, words, clearance=clearance)
         for word in words:
             name = word["text"]
             if name not in printed:
@@ -289,7 +297,7 @@ class LocalVision:
         if digest_bytes(raw) != hashes["atlas.pdf"]:
             raise ValueError("Grounding PDF changed")
         clearance = manifest.get("versions", {}).get("road_clearance")
-        backed = clearance in ("2", "3")
+        backed = clearance in BACKED_VERSIONS
         positions = _positions(raw, sheet, set(self.names.values()), clearance=clearance)
         self.sheet = (sheet, hashes[f"page-{sheet:02}.png"], hashes["atlas.pdf"], backed, positions)
 
