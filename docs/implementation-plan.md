@@ -187,9 +187,9 @@ Current work is **7.6**, measuring the review agent in 7.4 after the bounded pla
 | 7.3 · Design | Task-specific choices among registered print treatments | A wider set of design choices with approved ranges |
 | 7.4 · Review | Replay of localized findings, a separate approved local capture path and stream interference reporting | Reliable detection on withheld faults and clean sheets |
 | 7.5 · Repair | Bounded label and leader moves with redraw, independent recheck and recovery | Approved changes to type, line weight, color and framing |
-| 7.6 · Evidence | Paired synthetic screens, per-stop comparisons and a [withheld critic set](critic-holdout.md) with a vector baseline | Model performance on withheld cases, blind preference and human time per map |
+| 7.6 · Evidence | Paired synthetic screens, per-stop comparisons and a [withheld critic set](critic-holdout.md) with a vector baseline and [local recorder](critic-holdout.md#capture-a-local-critic) | Model performance on withheld cases, blind preference and human time per map |
 
-The [screen](critic-holdout.md) pairs 12 unseen maps containing known defects with clean controls. Measure missed defects, wrong targets and false alarms before attempting repair. A separate repair comparison must check new faults and retained improvements. Any new live capture needs its own model and budget approval.
+The [screen](critic-holdout.md) pairs 12 unseen maps containing known defects with clean controls. Measure missed defects, wrong targets and false alarms before attempting repair. A separate repair comparison must check new faults and retained improvements. Each model needs its own approved proposal and USD cap. Keep the same assignment and prompts across models, with one isolated turn per map. Compare results only after both lists finish.
 
 ```mermaid
 flowchart TD
