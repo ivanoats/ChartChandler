@@ -408,3 +408,9 @@ Review of [PR #50](https://github.com/ivanoats/ChartChandler/pull/50) added inde
 A follow-up test distinguishes an absent reply from malformed or truncated model text. The recorder preserves the latter as invalid. The decoder also checks contradictions in quoted names and possessives.
 
 A reserved call with no recoverable reply counts as missing. It cannot earn credit or be repeated. A local model readiness check precedes reservation. Practice results cannot qualify a model. The test harness has no map approval or repair authority. Keep all assignment-specific proposals, responses and scores local.
+
+## Matched critic comparison · 2027-01-01
+
+The [offline comparison](critic-holdout.md#compare-completed-trials) reads a single pinned assignment and replays the supplied journals. Each method gets credit for a pair only if it identifies the fault and clears the matching control. [ADR-057](adr/057-matched-critic-comparison.md) records the limits.
+
+Four independent acceptance tests passed with temporary practice sheets and imitation clients. They checked known differences in accuracy, an unanswered call, a malformed reply, an abstention, zero elapsed time and a run without any timing samples. Changing a saved report had no effect. Changing baseline or response evidence blocked the comparison. Neither output included individual case labels, packet IDs or observations. Keep actual assignments and reports private.

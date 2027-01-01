@@ -68,6 +68,22 @@ services/factory/.venv/bin/python scripts/critic_capture.py report runs/trial ru
 
 Compare the report with the original set’s `private/baseline.json` only after completing the planned trials. Per-packet times are seconds spent waiting on the transport for a returned answer. Missing replies have no elapsed measurement. Keep the trial, proposal, reports and original answers private. These records can detect changes but cannot authenticate consent or the provider.
 
+## Compare completed trials
+
+Wait for every scheduled capture to finish. Use the original set pin and one folder and proposal digest per model. A single trial compares that model with the automatic PDF checks. Add more `--trial` arguments to compare the models with each other too.
+
+```sh
+services/factory/.venv/bin/python scripts/critic_comparison.py runs/withheld --pin "$PIN" \
+  --trial runs/trial-a "$PROPOSAL_A" --trial runs/trial-b "$PROPOSAL_B" \
+  --markdown > runs/comparison.md
+```
+
+Omit `--markdown` for JSON with counts by feature class, the full model revisions, answer digests and recorded seconds. Keep both formats local. The command replays the assignment, automatic checks and raw journals offline. A changed set, swapped proposal, repeated runtime revision or pending sheet stops the comparison. A consumed attempt with no answer remains a miss.
+
+Read the matched counts alongside the false alarms. When the PDF checks are on the left, **right only** counts successes added by the critic and **left only** counts successes it would lose. The pair rows require both a correct stop and class on the faulty map and a clear judgment on its clean twin. The same missed pair can have different causes for the two methods.
+
+The mean includes timed replies, including invalid text. It excludes missing timings. Each approved repeat needs its own proposal and separate comparison. Keep revisions of a prompt away from maps already used to develop it. See [ADR-057](adr/057-matched-critic-comparison.md).
+
 ## Verify and score
 
 ```sh

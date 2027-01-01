@@ -203,3 +203,7 @@ The owner confirmed the software user approves the proposed models and one combi
 ## Local critic capture · 2026-12-31
 
 [ADR-056](adr/056-blind-critic-capture.md) proposes an opt-in local recorder for the paired label tests. A separate user decision binds each model and budget. The recorder checks one synthetic image per fresh conversation, consumes each reserved attempt once and delays scoring until both lists finish.
+
+## Matched critic comparison · 2027-01-01
+
+[ADR-057](adr/057-matched-critic-comparison.md) proposes offline comparison of distinct model revisions and the PDF checks on the same assignment. Count correct faults, controls and whole pairs separately. Keep all evidence and conclusions local.
