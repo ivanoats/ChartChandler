@@ -2,6 +2,7 @@
 from collections import Counter
 from html import escape
 from io import BytesIO
+import sys
 
 from PIL import Image
 
@@ -107,7 +108,7 @@ def _gallery(root, key):
 COMPETITION = packets.Screen(
     "critic-competition-2", competition.render_pair, competition_ink, competition_score, question, _gallery,
     protocol_dependencies=(holdout_score, visual_score, competition_ink, holdout_ink, visual_ink,
-                           competition, challenge, visual_challenge, pdf_support),
+                           competition, challenge, visual_challenge, pdf_support, packets, sys.modules[__name__]),
     plan=plan, verify_set=verify_set,
 )
 

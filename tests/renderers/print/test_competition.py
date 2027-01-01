@@ -31,7 +31,10 @@ class CompetitionTests(TestCase):
         self.assertEqual(len(images), 24)
 
     def test_deterministic_and_refuses_reused_destination_or_unknown_layer(self):
-        self.assertEqual(print_guides(19, "stream"), print_guides(19, "stream"))
+        original = print_guides(19, "stream")
+        # Interleave a different landscape to catch leaked state across jobs.
+        self.assertNotEqual(original["clean"], print_guides(20, "stream")["clean"])
+        self.assertEqual(print_guides(19, "stream"), original)
         with TemporaryDirectory() as directory:
             folder = Path(directory)
             with self.assertRaises(ValueError):

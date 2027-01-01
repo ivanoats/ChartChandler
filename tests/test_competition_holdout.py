@@ -71,8 +71,13 @@ class CompetitionPackets(TestCase):
             self.assertEqual((root / "index.html").read_text().count("<section>"), 2)
             with self.assertRaisesRegex(ValueError, "protocol"):
                 packets.reproduce(root, pin, screen=VISUAL)
-            with patch.object(PROTOCOL.inspector, "__file__", __file__), self.assertRaisesRegex(ValueError, "Scorer"):
-                packets.reproduce(root, pin, screen=PROTOCOL)
+            for module in (PROTOCOL.inspector, screen, packets):
+                with (
+                    self.subTest(module=module.__name__),
+                    patch.object(module, "__file__", __file__),
+                    self.assertRaisesRegex(ValueError, "Scorer"),
+                ):
+                    packets.reproduce(root, pin, screen=PROTOCOL)
             dest = root.parent / "one-side"
             packets.export(root, pin, "A", dest, screen=PROTOCOL)
             self.assertCountEqual([p.name for p in dest.glob("*/*")], ["map.png", "question.json"] * 2)
