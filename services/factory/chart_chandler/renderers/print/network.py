@@ -84,6 +84,33 @@ def _margins(label, anchor, others):
     )
 
 
+def _length(label):
+    return dist(*label.leader) if label.leader else 0.
+
+
+def _clear_of(label, fixed):
+    return not any(label.conflicts(other) or _crowded(label, other) for other in fixed)
+
+
+def _can_step_beside(upper, lower):
+    """Only a short first word on a nearby direct name can free the corner."""
+    if lower.leader or not lower.rows or lower.stepped or lower.size != upper.size:
+        return False
+    return (lower.rows[1][1] - lower.rows[0][1] > .1
+            and upper.x < lower.x < upper.bounds[2] and 0 < lower.y - upper.y <= 4 * upper.size)
+
+
+def _compact_limits(original, moved, anchor, others):
+    """Keep the stronger of two ambiguous margins and protect either positive sign."""
+    prior = _margins(original, anchor, others)
+    current = _margins(moved, anchor, others)
+    return [min(MARGIN_EPSILON, max(a, b)) for a, b in zip(prior, current, strict=True)]
+
+
+def _preserves_margins(trial, limits):
+    return all(value >= bound for value, bound in zip(trial, limits, strict=True))
+
+
 def _best(choices, *, checked_pairs=0):
     """Bounded branch and bound. Keep the best complete layout found.
 
@@ -444,14 +471,11 @@ class NetworkClearance(Clearance):
 
     def _tighten(self, before, revised):
         """Recover length when moving a neighbor made its leader longer."""
-        def length(label):
-            return dist(*label.leader) if label.leader else 0.
-
         remaining = TIGHTEN_SLOT_LIMIT
         for stop in self.stops:
             key = stop["id"]
             moved = revised[key]
-            if length(moved) <= length(before[key]):
+            if _length(moved) <= _length(before[key]):
                 continue
             # Reserve the whole square before building any candidates.
             # Each grid slot can emit at most four leader attachments.
@@ -461,17 +485,15 @@ class NetworkClearance(Clearance):
             hits = self._contacts(moved)
             others = [s["point"] for s in self.stops if s is not stop]
             limits = [min(MARGIN_EPSILON, m) for m in _margins(moved, stop["point"], others)]
+            fixed = [label for k, label in revised.items() if k != key]
             ranked = self._positions(stop, moved, "tighten")
-            for _, option in sorted(ranked, key=lambda pair: length(pair[1])):
-                if length(option) >= length(moved):
+            for _, option in sorted(ranked, key=lambda pair: _length(pair[1])):
+                if _length(option) >= _length(moved):
                     break
                 if any(a > b for a, b in zip(self._contacts(option), hits, strict=True)):
                     continue
                 margins = _margins(option, stop["point"], others)
-                if any(a < b for a, b in zip(margins, limits, strict=True)):
-                    continue
-                if all(k == key or not (option.conflicts(label) or _crowded(option, label))
-                       for k, label in revised.items()):
+                if _preserves_margins(margins, limits) and _clear_of(option, fixed):
                     revised[key] = option
                     break
         return False
@@ -479,41 +501,54 @@ class NetworkClearance(Clearance):
     def _compact(self, before, revised):
         """Try bringing a displaced leader down beside a direct two-line name."""
         remaining = COMPACT_PAIR_LIMIT
-        for stop in self.stops:
+        # Try the largest length increases first on dense sheets.
+        def increase(stop):
+            key = stop["id"]
+            return _length(revised[key]) - _length(before[key])
+
+        for stop in sorted(self.stops, key=increase, reverse=True):
             key = stop["id"]
             upper = revised[key]
-            if not upper.stepped or not upper.leader or upper.staggered:
+            if not upper.stepped or upper.staggered:
                 continue
-            if before[key].leader and dist(*upper.leader) <= dist(*before[key].leader):
+            if increase(stop) <= 0:
                 continue
             if stop["point"][1] <= upper.bounds[3] or any(self._contacts(upper)):
                 continue
+            others = [s["point"] for s in self.stops if s is not stop]
+            limits = _compact_limits(before[key], upper, stop["point"], others)
             for neighbor in self.stops:
                 other = neighbor["id"]
                 lower = revised[other]
-                if lower.leader or not lower.rows or lower.stepped or lower.size != upper.size:
-                    continue
-                if lower.rows[1][1] - lower.rows[0][1] <= .1:
-                    continue
-                if not (upper.x < lower.x < upper.bounds[2]
-                        and 0 < lower.y - upper.y <= 4 * upper.size):
+                if not _can_step_beside(upper, lower):
                     continue
                 if not remaining:
                     return True
                 remaining -= 1
                 fixed = [l for k, l in revised.items() if k not in (key, other)]
-                pair = self._compact_pair(stop, upper, neighbor, lower, fixed)
+                pair = self._compact_pair(stop, upper, neighbor, lower, fixed, limits)
                 if pair:
                     revised[key], revised[other] = pair
                     break
         return False
+
+    def _direct_fit(self, direct, neighbor, others):
+        left, top, right, bottom = direct.bounds
+        w, height = self.frame
+        if min(left, top, w - right, height - bottom) < 2:
+            return False
+        if not direct.attached(neighbor, self.stops) or not _distinct(direct, neighbor, self.stops):
+            return False
+        if min(_margins(direct, neighbor["point"], others)) < MARGIN_EPSILON:
+            return False
+        dot = self.markers[neighbor["id"]]
+        return any(dot.distance(shapely.box(*r)) <= 16 for r in direct.backings)
 
     def _corners(self, upper, neighbor, lower, fixed):
         """Find free space beside direct names within two points of their original positions."""
         others = [s["point"] for s in self.stops if s is not neighbor]
         wide = replace(lower, width=lower.width + min(6., lower.size / 2), stepped=True)
         h = upper.half_height
-        w, height = self.frame
         slots = [(lower.x + i / 4, lower.y + j / 4)
                  for i in range(-8, 9) for j in range(-8, 9)]
         _, free = self._fit(slots, wide, neighbor["point"][1])
@@ -521,15 +556,9 @@ class NetworkClearance(Clearance):
         for index in free.nonzero()[0]:
             x, y = slots[index]
             direct = replace(wide, x=x, y=y)
-            if (x - direct.pad < 2 or x + direct.width + direct.pad > w - 2 or y - h < 2 or y + h > height - 2
-                    or not direct.attached(neighbor, self.stops) or not _distinct(direct, neighbor, self.stops)):
-                continue
-            if min(_margins(direct, neighbor["point"], others)) < MARGIN_EPSILON:
-                continue
-            if any(direct.conflicts(l) or _crowded(direct, l) for l in fixed):
-                continue
-            marks = [shapely.box(*r) for r in direct.backings]
-            if min(r.distance(self.markers[neighbor["id"]]) for r in marks) > 16:
+            # A direct name has no leader to cross either network. _fit
+            # checks the two actual backgrounds against both strokes.
+            if not self._direct_fit(direct, neighbor, others) or not _clear_of(direct, fixed):
                 continue
             # Snap vertically to quarter points at the corner. Keep 4 pt
             # horizontally and 1 pt vertically between actual backgrounds.
@@ -541,17 +570,12 @@ class NetworkClearance(Clearance):
                     windows.setdefault(slot, []).append(direct)
         return windows
 
-    def _compact_pair(self, stop, upper, neighbor, lower, fixed):
-        """Only take a full em of savings or more, without adding a contact."""
-        windows = self._corners(upper, neighbor, lower, fixed)
-        if not windows:
-            return None
-
+    def _short_leaders(self, stop, upper, windows, limits):
+        """Try four tips per location, requiring at least one em of savings."""
         h = upper.half_height
         slots = list(windows)
         _, free = self._fit(slots, upper, stop["point"][1])
         others = [s["point"] for s in self.stops if s is not stop]
-        limits = [min(MARGIN_EPSILON, m) for m in _margins(upper, stop["point"], others)]
         proposed = []
         for index in free.nonzero()[0]:
             x, y = slots[index]
@@ -565,16 +589,21 @@ class NetworkClearance(Clearance):
                 if not self.compact.intersects(shapely.box(*centered.backings[0])):
                     label = centered
             trial = _margins(label, stop["point"], others)
-            if any(a < b for a, b in zip(trial, limits, strict=True)):
+            if not _preserves_margins(trial, limits):
                 continue
             for fraction in (0., .25, .5, .6):
                 tip = (x + fraction * label.rows[1][1], y + h - 1)
                 if 8 <= dist(stop["point"], tip) <= dist(*upper.leader) - upper.size:
                     proposed.append(replace(label, leader=(stop["point"], tip)))
-        if not proposed:
+        return self._leaders(stop, proposed) if proposed else []
+
+    def _compact_pair(self, stop, upper, neighbor, lower, fixed, limits):
+        windows = self._corners(upper, neighbor, lower, fixed)
+        if not windows:
             return None
-        for _, label in sorted(self._leaders(stop, proposed), key=lambda pair: pair[0]):
-            if any(self._contacts(label)) or any(label.conflicts(l) or _crowded(label, l) for l in fixed):
+        ranked = self._short_leaders(stop, upper, windows, limits)
+        for _, label in sorted(ranked, key=lambda pair: pair[0]):
+            if any(self._contacts(label)) or not _clear_of(label, fixed):
                 continue
             for direct in windows[label.x, label.y]:
                 if not (label.conflicts(direct) or _crowded(label, direct)):
@@ -584,7 +613,10 @@ class NetworkClearance(Clearance):
     def _safe(self, stop, base, hits, options, *, improve):
         anchor = stop["point"]
         others = [s["point"] for s in self.stops if s is not stop]
+        # Keep a rounding allowance on clear names. Limit further loss
+        # on an already ambiguous name to one em.
         margins = _margins(base, anchor, others)
+        limits = [MARGIN_EPSILON if m > -MARGIN_EPSILON else m - base.size for m in margins]
         accepted = []
         for score, label in options:
             if label == base:
@@ -593,10 +625,7 @@ class NetworkClearance(Clearance):
             if any(n > old for n, old in zip(now, hits, strict=True)) or (improve and now == hits):
                 continue
             trial = _margins(label, anchor, others)
-            # Allow for rounding at zero. Never trade away a positive
-            # association, or lose another em on an already ambiguous name.
-            if any(value < (MARGIN_EPSILON if old > -MARGIN_EPSILON else old - label.size)
-                   for value, old in zip(trial, margins, strict=True)):
+            if not _preserves_margins(trial, limits):
                 continue
             # Removing one contact outweighs moving every name. The
             # fractional costs together cannot outweigh one extra move.

@@ -68,6 +68,25 @@ def _preview(png):
         return output.getvalue()
 
 
+def _aligned_steps(top, lower, size, clearance):
+    """Match the horizontal registration allowed by the recorded print version."""
+    if top["width"] > lower["width"] + .05:
+        return abs(top["x0"] - lower["x0"]) < .001
+    if lower["width"] <= top["width"] + .05:
+        return False
+    if clearance == "5" and top["x0"] >= lower["x1"]:
+        return False
+    shift = top["x1"] - lower["x1"]
+    if abs(shift) < .001:
+        return True
+    if clearance in ("4", "5") and abs(shift - .15*size) < .001:
+        return True
+    if clearance != "5":
+        return False
+    centered = abs((top["x0"] + top["x1"] - lower["x0"] - lower["x1"]) / 2) < .001
+    return centered or abs(shift - min(6., .5*size)) < .001
+
+
 def _stepped_names(rows, *, clearance):
     """Match two fitted, adjoining rows with the shorter line inset to the left or right."""
     rows.sort(key=lambda row: row[0]["top"])
@@ -79,17 +98,8 @@ def _stepped_names(rows, *, clearance):
         lo = bisect_left(starts, top["bottom"] - .001)
         hi = bisect_right(starts, top["bottom"] + .001)
         for lower, last in rows[lo:hi]:
-            left = top["width"] > lower["width"] + .05 and abs(top["x0"] - lower["x0"]) < .001
-            shift = top["x1"] - lower["x1"]
-            shifts = [0.]
-            if clearance in ("4", "5"):
-                shifts.append(.15*size)
-            if clearance == "5":
-                shifts.append(min(6., .5*size))
-            centered = clearance == "5" and abs(top["x0"] - lower["x0"] + shift) < .002
-            right = (lower["width"] > top["width"] + .05 and top["x0"] < lower["x1"]
-                     and (centered or any(abs(shift - dx) < .001 for dx in shifts)))
-            if ((left or right) and first["fontname"] == last["fontname"] and isclose(size, last["size"])
+            if (_aligned_steps(top, lower, size, clearance)
+                    and first["fontname"] == last["fontname"] and isclose(size, last["size"])
                     and abs(top["bottom"] - lower["top"]) < .001
                     and abs(last["top"] - first["top"] - 1.15*size) <= .05):
                 yield dict(text=first["text"] + " " + last["text"], top=first["top"], bottom=last["bottom"],

@@ -208,7 +208,8 @@ class NetworkClearance(TestCase):
 
         for size in (11, 14):
             sheet = grouped(size)
-            label, = sheet["labels"]
+            self.assertEqual(len(sheet["labels"]), 1)
+            label = sheet["labels"][0]
             self.assertEqual(label["box"][::2], (20, 50+size*.15))
             top, bottom = label["steps"]
             self.assertEqual(sheet["backings"], [(bottom[0], top[1], top[2], bottom[3])])
@@ -260,8 +261,9 @@ class NetworkClearance(TestCase):
 
     def test_only_verified_empty_corners_can_interleave(self):
         sheet = self.corner_pair()
-        a, b = sheet["labels"]
-        self.assertTrue(box(*a["box"]).intersects(box(*b["box"])))
+        labels = sheet["labels"]
+        self.assertEqual(len(labels), 2)
+        self.assertTrue(box(*labels[0]["box"]).intersects(box(*labels[1]["box"])))
         atlas.label_check([sheet])
         sheet["labels"].reverse()
         atlas.label_check([sheet])
@@ -283,8 +285,9 @@ class NetworkClearance(TestCase):
     def test_painted_corners_need_clearance_even_when_the_text_envelopes_miss(self):
         for rise, expected in ((1., []), (.99, ["Page 1: Oak Meadow / Dry Gulch overlap"])):
             sheet = self.corner_pair(gap=20.1, rise=rise)
-            a, b = sheet["labels"]
-            self.assertFalse(box(*a["box"]).intersects(box(*b["box"])))
+            labels = sheet["labels"]
+            self.assertEqual(len(labels), 2)
+            self.assertFalse(box(*labels[0]["box"]).intersects(box(*labels[1]["box"])))
             anchors = {"Oak Meadow": (47, 40), "Dry Gulch": (92, 58)}
             self.assertEqual(network.inspect(sheet, dict(objects={}), anchors)[1], expected)
 
@@ -617,8 +620,11 @@ class NetworkClearance(TestCase):
         control = dict(stops={"rise": ("Rise", (8, 20))}, objects={"pond": ("water", lake)})
         for version in ("1", "2", "3", "4", "5"):
             save(art/"run.json", dict(versions=dict(road_clearance=version)))
-            sheet, = atlas.print_sheets(art, spec, 1)
-            ring, = sheet["layers"]["water"]
+            sheets = atlas.print_sheets(art, spec, 1)
+            self.assertEqual(len(sheets), 1)
+            sheet = sheets[0]
+            self.assertEqual(len(sheet["layers"]["water"]), 1)
+            ring = sheet["layers"]["water"][0]
             self.assertAlmostEqual(Polygon(ring).hausdorff_distance(lake), .08)
             sheet.update(labels=[dict(name="Rise", size=11, box=(20, 14, 50, 26))], backings=[backing],
                          symbols=[dict(box=(4, 16, 12, 24))])

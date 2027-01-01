@@ -33,33 +33,38 @@ def _wide_offset(size):
     return min(6., .5*size)
 
 
+def _aligned_step(top, bottom, overhangs, *, centered):
+    if abs(bottom[1]-top[3]) >= .001:
+        return False
+    if abs(bottom[0]-top[0]) < .001:
+        return bottom[2] < top[2]-.05
+    if abs(bottom[2]-top[2]) < .001:
+        return bottom[0] < top[0]-.05
+    if top[2]-top[0] >= bottom[2]-bottom[0]-.05:
+        return False
+    if centered and abs((top[0]+top[2]-bottom[0]-bottom[2])/2) < .001:
+        return True
+    return top[0] < bottom[2] and any(abs(top[2]-bottom[2]-shift) < .001 for shift in overhangs)
+
+
+def _step_extent(top, bottom):
+    return min(top[0], bottom[0]), top[1], max(top[2], bottom[2]), bottom[3]
+
+
 def _join_steps(sheet, height, overhangs, *, centered):
     """Require adjoining half-height fills with a versioned shorter top line."""
-    def aligned(top, bottom):
-        if abs(bottom[1]-top[3]) >= .001:
-            return False
-        if abs(bottom[0]-top[0]) < .001:
-            return bottom[2] < top[2]-.05
-        if abs(bottom[2]-top[2]) < .001:
-            return bottom[0] < top[0]-.05
-        if top[2]-top[0] >= bottom[2]-bottom[0]-.05:
-            return False
-        if centered and abs((top[0]+top[2]-bottom[0]-bottom[2])/2) < .001:
-            return True
-        return top[0] < bottom[2] and any(abs(top[2]-bottom[2]-shift) < .001 for shift in overhangs)
-
     halves = [r for r in sheet["backings"] if abs(r[3]-r[1]-height/2) < .05]
     if not halves:
         return
     require(len(set(halves)) == len(halves), "Duplicate stepped background")
     steps = {}
     for top in halves:
-        matches = [r for r in halves if aligned(top, r)]
+        matches = [r for r in halves if _aligned_step(top, r, overhangs, centered=centered)]
         if not matches:
             continue
         require(len(matches) == 1, "Ambiguous stepped background")
-        bottom, = matches
-        extent = (min(top[0], bottom[0]), top[1], max(top[2], bottom[2]), bottom[3])
+        bottom = matches[0]
+        extent = _step_extent(top, bottom)
         require(extent not in steps and extent not in sheet["backings"], "Duplicate stepped background extent")
         steps[extent] = (top, bottom)
     used = [r for pair in steps.values() for r in pair]
@@ -129,23 +134,24 @@ def group_lines(sheet, version, size, ink):
     sheet["labels"] = [merged.get(i, row) for i, row in enumerate(labels) if i not in used or i in merged]
 
 
+def _fitted_rows(sheet, label):
+    """Check both printed words against their original pair of painted rectangles."""
+    pair, rows = label.get("steps", ()), label.get("rows", ())
+    if len(pair) != 2 or len(rows) != 2 or label.get("lines") != 2:
+        return False
+    extent = _step_extent(*pair)
+    if extent not in sheet.get("backings", ()) or sheet.get("steps", {}).get(extent) != pair:
+        return False
+    # A glyph protruding past the seam invalidates the gap.
+    return all(box(*rect).covers(box(*row["box"])) for rect, row in zip(pair, rows, strict=True))
+
+
 def interleaved(sheet, a, b):
     """Allow overlapping envelopes only in the empty corners of two fitted names."""
     if sheet.get("road_clearance") != "5" or _stacked(a, b):
         return False
-    for label in (a, b):
-        pair, rows = label.get("steps", ()), label.get("rows", ())
-        if len(pair) != 2 or len(rows) != 2 or label.get("lines") != 2:
-            return False
-        top, bottom = pair
-        extent = (min(top[0], bottom[0]), top[1], max(top[2], bottom[2]), bottom[3])
-        if extent not in sheet.get("backings", ()) or sheet.get("steps", {}).get(extent) != pair:
-            return False
-        # Require the printed bounds of both words inside their own verified
-        # rectangles. A glyph protruding past the seam invalidates the gap.
-        if not all(box(*rect).covers(box(*row["box"])) for rect, row in zip(pair, rows, strict=True)):
-            return False
-
+    if not (_fitted_rows(sheet, a) and _fitted_rows(sheet, b)):
+        return False
     upper, lower = sorted((a, b), key=lambda label: label["steps"][0][1])
     top, bottom = lower["steps"]
     if bottom[0] <= upper["steps"][1][0] or abs(top[2]-bottom[2]-_wide_offset(lower["size"])) >= .001:

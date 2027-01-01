@@ -135,6 +135,7 @@ class Refinement(TestCase):
         self.assertTrue(box(*upper.bounds).intersects(box(*lower.bounds)))
         self.assertFalse(upper.conflicts(lower))
         self.assertFalse(lower.conflicts(upper))
+        self.assertTrue(replace(lower, width=lower.width + 1e-10).wide_step)
         self.assertAlmostEqual(upper.backings[0][0] - upper.backings[1][0], 7)
         for changed in (replace(lower, x=53), replace(lower, y=58), replace(lower, stepped=False),
                         replace(lower, width=37 + .15 * 14), replace(lower, leader=((30, 25), (76, 45)))):
@@ -143,6 +144,20 @@ class Refinement(TestCase):
                 self.assertTrue(changed.conflicts(upper))
         with self.assertRaisesRegex(ValueError, "Centered steps"):
             replace(lower, centered_step=True)
+
+    def test_compact_guard_protects_the_stronger_association_in_either_layout(self):
+        anchor = (40, 50)
+        others = [(110, 50)]
+        clear = Label(30, 15, 26)
+        ambiguous = Label(75, 15, 26)
+        worse = Label(85, 15, 26)
+        for before, moved in ((clear, ambiguous), (ambiguous, clear)):
+            limits = network._compact_limits(before, moved, anchor, others)
+            self.assertFalse(network._preserves_margins(network._margins(ambiguous, anchor, others), limits))
+        for before, moved in ((ambiguous, worse), (worse, ambiguous)):
+            limits = network._compact_limits(before, moved, anchor, others)
+            self.assertTrue(network._preserves_margins(network._margins(ambiguous, anchor, others), limits))
+            self.assertFalse(network._preserves_margins(network._margins(worse, anchor, others), limits))
 
     def test_compact_search_only_moves_lengthened_names_and_respects_pair_budget(self):
         upper = Label(30, 15, 28, ((40, 50), (40, 28)), rows=(("Ash", 20), ("Well", 28)), stepped=True)

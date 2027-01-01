@@ -200,6 +200,16 @@ class Grounding(TestCase):
         self.assertEqual(names(pad_error=.25), {})
         self.runtime.assert_not_called()
 
+    def test_empty_corner_registration_is_scoped_to_version_five(self):
+        lower = dict(x0=0., x1=24., width=24.)
+        # The v4 reader checked right edges only, including narrow rows.
+        tiny = dict(x0=24.65, x1=25.65, width=1.)
+        self.assertTrue(vision._aligned_steps(tiny, lower, 11, "4"))
+        self.assertFalse(vision._aligned_steps(tiny, lower, 11, "5"))
+        for drift, expected in ((.0009, True), (.0011, False)):
+            top = dict(x0=4+drift, x1=20+drift, width=16.)
+            self.assertEqual(vision._aligned_steps(top, lower, 11, "5"), expected)
+
     def test_duplicate_catalog_names_are_unselectable(self):
         names = NAMES | {"stop-2": "Fox Spring"}
         wire = vision._wire(self.request, names, positions={"Fox Spring": [25, 24]})

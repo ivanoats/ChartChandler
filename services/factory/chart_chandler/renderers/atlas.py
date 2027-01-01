@@ -2,7 +2,7 @@
 from base64 import b64encode
 from dataclasses import dataclass
 from html import escape
-from math import ceil, hypot
+from math import ceil, hypot, isclose
 import json
 from pathlib import Path
 
@@ -103,7 +103,7 @@ class Label:
 
     @property
     def wide_step(self):
-        return self.staggered and self.width == self.rows[1][1] + min(6., self.size / 2)
+        return self.staggered and isclose(self.width, self.rows[1][1] + min(6., self.size / 2))
 
     def row_x(self, width):
         """Center a pair, or align each row to its own backing."""

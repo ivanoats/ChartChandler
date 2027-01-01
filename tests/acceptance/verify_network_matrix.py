@@ -96,7 +96,9 @@ def render(root, source, layout, size):
     return spec, paths["render"], paths["source"]
 
 
-class NetworkComparison(TestCase):
+class NetworkComparison:
+    """Shared assertions for the targeted CI case and the full matrix."""
+
     def check_name(self, key, row):
         roads, streams, prior = V4.get(key, (0, 0, {}))
         self.assertLessEqual(row["road_crossings"], roads, key)
@@ -136,7 +138,7 @@ class NetworkComparison(TestCase):
         return m, before, rows
 
 
-class NetworkMatrix(NetworkComparison):
+class NetworkMatrix(NetworkComparison, TestCase):
     def test_first_attempts_across_network_layouts(self):
         sources = ("copper-vale", "juniper-wash", "alder-fork", "basalt-brook")
         seen = set()

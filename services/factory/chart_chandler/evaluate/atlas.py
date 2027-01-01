@@ -264,6 +264,8 @@ def controls(spec, art, source):
 
 def label_check(sheets, frame=FRAME, *, ambiguous=(), report_all=False):
     """Only confirmed placement defects qualify for automatic repair."""
+    from .network_clearance import interleaved
+
     count = corners = 0
     problems = []
     for sheet in sheets:
@@ -282,11 +284,9 @@ def label_check(sheets, frame=FRAME, *, ambiguous=(), report_all=False):
             count += 1
         for (a, rect), (b, other) in combinations(boxes, 2):
             if rect.intersects(other):
-                if sheet.get("road_clearance") == "5":
-                    from .network_clearance import interleaved
-                    if interleaved(sheet, a, b):
-                        corners += 1
-                        continue
+                if sheet.get("road_clearance") == "5" and interleaved(sheet, a, b):
+                    corners += 1
+                    continue
                 problems.append(f"Page {page}: {a['name']} / {b['name']} overlap")
     # Legacy reports show only the first failing group. For network requests
     # a collision must not hide a road or stream obstruction in the same proof.
