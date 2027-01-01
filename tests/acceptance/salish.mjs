@@ -28,7 +28,7 @@ function measure(map) {
   };
   const size = n => {
     const m = n.getScreenCTM();
-    return parseFloat(getComputedStyle(n).fontSize)*Math.hypot(m.c,m.d)*scale;
+    return Number.parseFloat(getComputedStyle(n).fontSize)*Math.hypot(m.c,m.d)*scale;
   };
   const points = n => Array.from(n.points,p=>project(n,p.x,p.y));
   const bar = all(".scale-bar")[0];
@@ -66,7 +66,7 @@ async function inspect(page,width) {
   assert.equal(await terms.count(),3);
   for (const el of await terms.all()) {
     assert(await el.evaluate(n=>n.checkVisibility({opacityProperty:true,visibilityProperty:true})
-      && parseFloat(getComputedStyle(n).fontSize)>=10),"Hidden or illegible credit or limitation");
+      && Number.parseFloat(getComputedStyle(n).fontSize)>=10),"Hidden or illegible credit or limitation");
     credits.push({text:await el.innerText(),image:(await el.screenshot()).toString("base64")});
   }
   const view = ()=>map.evaluate(n=>{

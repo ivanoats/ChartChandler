@@ -28,6 +28,9 @@ lint = [
     "pip-audit>=2.9",
     "ruff==0.17.8",
 ]
+coverage = [
+    "coverage>=7.10,<8",
+]
 gis-check = [
     "geopandas>=1.2.1",
     "pyogrio>=0.13.0",

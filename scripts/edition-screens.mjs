@@ -18,7 +18,7 @@ try{
         await labels.first().waitFor();
         const boxes=await labels.evaluateAll(nodes=>nodes.map(el=>{
           const {x,y,width,height}=el.getBoundingClientRect();
-          return {name:el.textContent,x,y,width,height,size:parseFloat(getComputedStyle(el).fontSize)};
+          return {name:el.textContent,x,y,width,height,size:Number.parseFloat(getComputedStyle(el).fontSize)};
         }));
         console.log(width,boxes.map(b=>[b.name,b.size]));
         assert.equal(boxes.length,4);

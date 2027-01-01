@@ -1,0 +1,70 @@
+name: SonarQube
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types: [opened, synchronize, reopened]
+jobs:
+  build:
+    name: Build and analyze
+    # GitHub gives fork pull requests no OIDC token, so the sign-in step would always fail there.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      COVERAGE_CORE: sysmon
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0  # Shallow clones should be disabled for a better relevancy of analysis
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: false
+      - name: Install locked dependencies
+        run: |
+          uv python install
+          uv sync --locked --project services/factory --group coverage --no-build
+          echo "$GITHUB_WORKSPACE/services/factory/.venv/bin" >> "$GITHUB_PATH"
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm exec playwright install --only-shell chromium
+      - name: Build the web apps that the tests open
+        run: python scripts/check_portability.py build
+      - name: Run the Python tests and measure coverage
+        run: |
+          mkdir -p runs/coverage
+          coverage run scripts/run_tests.py --trials --strict
+          coverage combine
+          coverage xml
+          # Paths are relative to the repository, but coverage leaves that folder's name empty.
+          sed -i "s#<source></source>#<source>$GITHUB_WORKSPACE</source>#" coverage.xml
+          grep -qF "<source>$GITHUB_WORKSPACE</source>" coverage.xml
+          coverage report --skip-covered --sort=cover | tail -n 60
+      # Sign in after the tests, because the token lasts 30 minutes.
+      - name: Cache SonarQube packages
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.sonar/cache
+          key: ${{ runner.os }}-sonar
+          restore-keys: ${{ runner.os }}-sonar
+      - uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
+        id: auth
+        with:
+          sonar-region: us
+      - name: SonarQube Scan
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        with:
+          args: >
+            -Dsonar.organization=ivanoats
+            -Dsonar.projectKey=ivanoats_ChartChandler
+            -Dsonar.region=US

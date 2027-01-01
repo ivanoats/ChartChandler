@@ -22,7 +22,7 @@ test("the poles and antimeridian are within WGS84 bounds", () => {
 });
 
 test("invalid points have no usable map position and show a neutral label", () => {
-  for (const value of [NaN, Infinity, -Infinity, "1", "", null, undefined, true, {}]) {
+  for (const value of [Number.NaN, Infinity, -Infinity, "1", "", null, undefined, true, {}]) {
     for (const pair of [[value, 0], [0, value]]) {
       assert.equal(stopPosition(pair), null);
       assert.equal(formatCoordinates(...pair), "Coordinates unavailable");

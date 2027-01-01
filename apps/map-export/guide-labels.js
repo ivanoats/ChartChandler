@@ -78,7 +78,7 @@ function labelMap(){
     measurement.font=face;
     const t=angle*Math.PI/180;
     const width=measurement.measureText(name).width/2+3;
-    const height=parseFloat(face.match(/[\d.]+(?=px)/)[0])*.65+2;
+    const height=Number.parseFloat(face.match(/[\d.]+(?=px)/)[0])*.65+2;
     const dx=Math.abs(width*Math.cos(t))+Math.abs(height*Math.sin(t));
     const dy=Math.abs(width*Math.sin(t))+Math.abs(height*Math.cos(t));
     const u=gap+dx,v=gap+dy;

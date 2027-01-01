@@ -35,7 +35,7 @@ try {
     if(v==="full"){
       const width=(await plate.boundingBox()).width;
       const unit=await page.locator("#measure").innerText();
-      const scale=parseFloat(unit)*(unit.includes("km")?1000:1);
+      const scale=Number.parseFloat(unit)*(unit.includes("km")?1000:1);
       assert(Math.abs((await page.locator("#ruler").boundingBox()).width/width*(plan.frames.full[2]-plan.frames.full[0])-scale)<1);
     }
   }
