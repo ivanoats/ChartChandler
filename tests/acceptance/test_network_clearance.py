@@ -21,10 +21,11 @@ class NetworkClearance(TestCase):
         versions = {"stream_clearance": "1", "road_clearance": "1"}
         print_stages.check_versions(both, versions)
         print_stages.check_versions(both, dict(versions, road_clearance="2"))
+        print_stages.check_versions(both, dict(versions, road_clearance="3"))
         print_stages.check_versions(stream, {"stream_clearance": "1"})
         for answers, tools in [
             (stream, versions), ({"road_clearance": True}, versions),
-            (both, {"stream_clearance": "1"}), (both, dict(versions, road_clearance="3")),
+            (both, {"stream_clearance": "1"}), (both, dict(versions, road_clearance="4")),
             (both, dict(versions, road_clearance=2)),
             (dict(both, road_clearance=False), versions)
         ]:
@@ -91,6 +92,79 @@ class NetworkClearance(TestCase):
             with self.assertRaisesRegex(ValueError, "background"):
                 network.inspect(dict(sheet, backings=masks), control, anchors)
 
+    def test_water_interior_backing_shore_and_leader_contacts_are_v3_defects(self):
+        sheet = dict(page=1, labels=[dict(name="Rise", size=11, box=(20, 14, 50, 26))],
+                     backings=[(18, 13, 52, 27)], layers={}, leaders=[[(0, 20), (18, 20)]])
+        anchors = {"Rise": (0, 20)}
+        for fill, counts in [
+            (box(-1, 0, 60, 40), (1, 1, 1)),   # Entirely inside, without crossing the shore.
+            (box(51, 15, 54, 19), (0, 1, 0)),  # Only the background covers the lake.
+            (box(52, 15, 54, 19), (0, 1, 0)),  # Tangent, zero overlap area.
+            (box(1, 21, 2, 22), (0, 0, 1)),    # Only the casing touches, beneath the dot.
+            (box(4, 21.13, 6, 23), (0, 0, 0)),
+        ]:
+            for projected in (True, False):
+                control = dict(objects={"lake": ("water", fill)} if projected else {})
+                layers = {} if projected else {"water": [list(fill.exterior.coords)]}
+                with self.subTest(source=projected, lake=fill.bounds):
+                    for version in ("1", "2", "3"):
+                        s = dict(sheet, layers=layers, road_clearance=version)
+                        m = network.measure(s, control)
+                        self.assertEqual((m["water_hits"], m["water_backings"], m["water_leaders"]), counts)
+                        issues = network.inspect(s, control, anchors)[1]
+                        self.assertEqual(len(issues), (counts[1]+counts[2]) if version == "3" else 0)
+                        self.assertTrue(all("Rise" in i and "open water" in i for i in issues))
+        for bad in [[(0, 0), (7, 6), (4, 2)], [(0, 0), (7, 6), (0, 6), (7, 0), (0, 0)]]:
+            with self.assertRaisesRegex(ValueError, "open water fill"):
+                network.inspect(dict(sheet, road_clearance="3", layers={"water": [bad]}), dict(objects={}), anchors)
+
+    def test_stepped_backing_requires_adjacent_fills_and_measured_aligned_rows(self):
+        a = dict(name="Beech", size=11, font="LiberationSans-Bold", color=23,
+                 box=(20, 17.675, 50, 29.675), baseline=27.475)
+        b = dict(a, name="Run", box=(20, 30.325, 40, 42.325), baseline=40.125)
+        top, bottom = (19.45, 16.675, 50.55, 30), (19.45, 30, 40.55, 43.325)
+
+        def grouped(rects, last=b, version="3"):
+            sheet = dict(page=1, labels=[last, a], backings=rects, leaders=[], layers={}, road_clearance=version)
+            network.group_lines(sheet, version, 11, 23)
+            return sheet
+
+        s = grouped([bottom, top])
+        self.assertEqual(s["labels"][0]["steps"], (top, bottom))
+        anchors = {"Beech Run": (12, 24)}
+        for lake, counts in [(box(41, 32, 60, 36), (0, 0)), (box(40.5, 32, 60, 36), (0, 1)),
+                             (box(34, 25, 36, 37), (1, 1))]:
+            control = dict(objects={"lake": ("water", lake)})
+            m = network.measure(s, control)
+            self.assertEqual((m["water_hits"], m["water_backings"]), counts)
+            self.assertEqual(len(network.inspect(s, control, anchors)[1]), counts[1])
+        for bad in ([top], [bottom, bottom, top], [top, top, bottom], [top, bottom, (*top[:3], bottom[3])],
+                    [top, (19.45, 30.1, 40.55, 43.425)]):
+            with self.assertRaisesRegex(ValueError, "stepped background"):
+                grouped(bad)
+        with self.assertRaisesRegex(ValueError, "background padding"):
+            grouped([top, bottom], dict(b, box=(21, 30.325, 39, 42.325)))
+        self.assertEqual(len(grouped([top, bottom], version="2")["labels"]), 2)
+
+    def test_right_aligned_step_rejects_a_leader_ending_in_the_notch(self):
+        a = dict(name="Fern", size=11, font="LiberationSans-Bold", color=23,
+                 box=(30, 17.675, 50, 29.675), baseline=27.475)
+        b = dict(a, name="Steps", box=(20, 30.325, 50, 42.325), baseline=40.125)
+        sheet = dict(page=1, labels=[a, b], backings=[(29.45, 16.675, 50.55, 30), (19.45, 30, 50.55, 43.325)],
+                     leaders=[[(23, 60), (23, 43.325)]], layers={}, road_clearance="3")
+        network.group_lines(sheet, "3", 11, 23)
+        control = dict(objects={"lake": ("water", box(19, 18, 28, 29)),
+                                "road": ("road", LineString([(22, 20), (22, 26)])),
+                                "creek": ("stream", LineString([(23, 24), (26, 24)]))})
+        m = network.measure(sheet, control)
+        for key in ("road_hits", "road_backings", "stream_hits", "stream_backings"):
+            self.assertEqual(m[key], 0, key)
+        anchors = {"Fern Steps": (23, 60)}
+        self.assertFalse(network.inspect(sheet, control, anchors)[1])
+        sheet["leaders"] = [[(23, 60), (23, 20)]]
+        with self.assertRaisesRegex(ValueError, "Leader misses background"):
+            network.inspect(sheet, control, anchors)
+
     def test_leader_must_start_at_one_unique_stop(self):
         sheet = dict(page=1, labels=[dict(name="Arch", size=11, box=(20, 14, 50, 26))],
                      backings=[(18, 13, 52, 27)], layers={}, leaders=[[(0, 20), (18, 20)]])
@@ -135,6 +209,8 @@ class NetworkClearance(TestCase):
         self.assertEqual((rise["water_pt"], rise["water_backing_pt2"]), (12, 48))
         self.assertEqual((direct["stacked_with"], rise["stacked_with"]), (["Rise"], ["Pass"]))
         self.assertEqual((rise["nearest_other"], rise["margin_pt"]), ("Pass", -18))
+        self.assertEqual((rise["text_nearest_other"], rise["text_margin_pt"]), ("Pass", -18))
+        self.assertEqual(rise["row_center_margins_pt"], [rise["center_margin_pt"]])
         self.assertLess(rise["center_margin_pt"], 0)
         self.assertGreater(direct["center_margin_pt"], 0)
         for bad in (dict(sheet, leaders=[[(60, 52), (42, 20)]]), dict(sheet, symbols=sheet["symbols"][:1])):
@@ -159,6 +235,7 @@ class NetworkClearance(TestCase):
         with self.assertRaisesRegex(ValueError, "earlier placement"):
             group([first, last], [rect], "1")
         self.assertEqual(label["rows"], (first, last))
+        self.assertNotIn("steps", label)
         # The independent per-sheet inventory determines which names are valid.
         wrong = group([first, dict(last, name="Bend")], [rect])
         with self.assertRaisesRegex(ValueError, "missing or unexpected name"):
@@ -291,6 +368,24 @@ class NetworkClearance(TestCase):
         with self.assertRaisesRegex(ValueError, "Unexpected label background"):
             network.inspect(probe(mask=True), dict(objects={}), {})
 
+    def test_v3_requires_opaque_water_in_the_pdf(self):
+        task = agent_screen.protocol(True)[0]["maps"]["fork"]
+        spec, = drafts(propose(dict(task, road_clearance=True)), version="0.2")
+        art = Path(self.enterContext(TemporaryDirectory()))
+        save(art/"run.json", dict(versions=dict(road_clearance="3")))
+        for alpha in (1, .8, 0):
+            canvas = Canvas(str(art/"atlas.pdf"), pagesize=(450, 666))
+            canvas.setFillColor(spec["style"]["palette"]["water"])
+            canvas.setFillAlpha(alpha)
+            canvas.rect(100, 300, 40, 14, stroke=0, fill=1)
+            canvas.save()
+            if alpha == 1:
+                sheet, = atlas.print_sheets(art, spec, 1)
+                self.assertIn("water", sheet["layers"])
+            else:
+                with self.assertRaisesRegex(ValueError, "Changed open water fill"):
+                    atlas.print_sheets(art, spec, 1)
+
     def test_public_sheets_improve_on_experimental_placement(self):
         measurements = []
         stops = {}
@@ -306,10 +401,11 @@ class NetworkClearance(TestCase):
             sheets = atlas.layout(spec, art, len(controls))
             versions = atlas.read(art, "run.json")["versions"]
             self.assertNotIn("stream_clearance_fallback", versions)
-            self.assertEqual(versions["road_clearance"], "2")
+            self.assertEqual(versions["road_clearance"], "3")
             for sheet, control in zip(sheets, controls, strict=True):
                 m = network.measure(sheet, control)
-                for key in ("road_hits", "stream_hits", "road_backings", "stream_backings"):
+                for key in ("road_hits", "stream_hits", "road_backings", "stream_backings",
+                            "water_hits", "water_backings", "water_leaders"):
                     self.assertEqual(m[key], 0, (route, key, m))
                 measurements.append(m)
                 rows = network.associations(sheet, control)
@@ -319,8 +415,13 @@ class NetworkClearance(TestCase):
                     stops[name] = row
                     self.assertFalse(row["stacked_with"], name)
                     self.assertGreater(row["center_margin_pt"], 0, name)
+                    self.assertGreater(row["text_margin_pt"], 0, name)
+                    self.assertEqual(len(row["row_center_margins_pt"]), row["lines"])
+                    self.assertGreater(min(row["row_center_margins_pt"]), 0, name)
                     self.assertEqual(row["road_crossings"] + row["stream_crossings"], 0, name)
                     self.assertEqual(row["water_pt"], 0, name)
+                    self.assertEqual(row["water_text_pt2"], 0, name)
+                    self.assertEqual(row["water_backing_pt2"], 0, name)
                 self.assertAlmostEqual(sum(r["leader_pt"] for r in rows.values()), m["leader_total_pt"])
             if route == "fork":
                 manifest = atlas.read(art, "run.json")

@@ -419,7 +419,7 @@ def print_sheets(art, spec, count):
         answers = request["answers"]
     if answers.get("road_clearance"):
         road_version = read(art, "run.json").get("versions", {}).get("road_clearance")
-        require(road_version in ("1", "2"), "Missing or different road clearance version")
+        require(road_version in ("1", "2", "3"), "Missing or different road clearance version")
     edition, composition = answers.get("edition"), answers.get("composition")
     width, height = dimensions(spec)
     position = placement(composition, width, height)
@@ -500,6 +500,12 @@ def print_sheets(art, spec, count):
                     sheet["backings"].append(offset(r))
                 if pipelines.stop_candidate(d) and d["fill_opacity"] and matches("ink", d["fill"]):
                     sheet["symbols"].append(dict(box=offset(r)))
+                if answers.get("road_clearance") and road_version == "3" and matches("water", d["fill"]):
+                    require(abs(d["fill_opacity"]-1) < .001, "Changed open water fill")
+                    if items[0][0] == "re":
+                        sheet["layers"].setdefault("water", []).append(list(box(*offset(r)).exterior.coords))
+                    else:
+                        require(all(item[0] == "l" for item in items), "Unsupported open water fill")
                 if items[0][0] != "l":
                     continue
                 coords = [(p.x-left, p.y-top) for p in [items[0][1], *(item[2] for item in items)]]

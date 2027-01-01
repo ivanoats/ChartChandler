@@ -4,8 +4,9 @@ from html import escape
 
 def detail(sheet, control, readings):
     """Pair measured text geometry with the independently projected point for each name."""
-    labels = {label["name"]: label["box"] for label in sheet["labels"]}
-    locations = {name: dict(point=control["stops"][row["stop_id"]][1], box=labels[name])
+    labels = {label["name"]: label for label in sheet["labels"]}
+    locations = {name: dict(point=control["stops"][row["stop_id"]][1], box=labels[name]["box"],
+                            steps=labels[name].get("steps"))
                  for name, row in readings.items()}
     return dict(origin=sheet["origin"], media=sheet["media"], frame=control["frame"], stops=locations,
                 readings=readings)
@@ -20,6 +21,11 @@ def water_area(area):
 def focus(i, location, reading):
     x, y = location["point"]
     l, t, r, b = location["box"]
+    outline = f'<rect x="{l-1.5}" y="{t-1.5}" width="{r-l+3}" height="{b-t+3}" rx="1.5"/>'
+    if location.get("steps"):
+        (a, top, c, seam), (e, _, g, bottom) = location["steps"]
+        outline = (f'<path stroke-linejoin="round" d="M{a} {top} H{c} V{seam} H{g} V{bottom} '
+                   f'H{e} V{seam} H{a} Z"/>')
     line = reading["leader_pt"]
     link = f"{line:.1f} pt leader" if line else "Direct label"
     roads, streams = reading["road_outside_dot"], reading["stream_outside_dot"]
@@ -33,7 +39,7 @@ def focus(i, location, reading):
         note += " · Close to " + ", ".join(reading["stacked_with"])
     note += f" · Background over water {water_area(reading['water_backing_pt2'])}"
     return f"""<g data-stop="{i}" data-note="{escape(note)}">
-<rect x="{l-1.5}" y="{t-1.5}" width="{r-l+3}" height="{b-t+3}" rx="1.5"/>
+{outline}
 <circle cx="{x}" cy="{y}" r="7"/></g>"""
 
 

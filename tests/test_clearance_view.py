@@ -25,6 +25,13 @@ class ClearanceView(TestCase):
         self.assertEqual(result.count('viewBox="30 65.0 342 150"'), 2)
         self.assertIn("Mill &amp; Pond", result)
 
+    def test_highlight_follows_the_printed_step(self):
+        view = self.pair["After"]["details"][0]
+        view["stops"]["Mill & Pond"]["steps"] = ((10, 80, 45, 88), (10, 88, 30, 96))
+        result = comparison("Test", self.pair)
+        self.assertIn("M10 80 H45 V88 H30 V96 H10 V88 H10 Z", result)
+        self.assertEqual(result.count("<rect "), 1)
+
     def test_background_area_shows_small_overlaps_and_zero_separately(self):
         previous = self.pair["Before"]["details"][0]["readings"]["Mill & Pond"]
         previous["water_backing_pt2"] = .004
