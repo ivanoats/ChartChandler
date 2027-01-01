@@ -146,7 +146,7 @@ def _gallery(root, key):
 def practice_gallery(root, key, *, title, intro, question_text, explain):
     """Only the fixed practice plates have a side-by-side answer view."""
     template = Path(__file__).with_name("critic_practice.html").read_text(encoding="utf8")
-    template = template.replace("<!-- title -->", escape(title)).replace("<!-- intro -->", escape(intro))
+    template = template.replace("Walking map practice", escape(title)).replace("<!-- intro -->", escape(intro))
     sections = []
     controls = {row["pair"]: row for row in key if row["target"] is None}
 
