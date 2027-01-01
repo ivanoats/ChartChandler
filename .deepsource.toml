@@ -14,6 +14,9 @@ exclude_patterns = [
   "assets/**",
   "spec/**/*.d.ts",
   "docs/archive/**",
+  # Pasted into guide.html by renderers/guide.py, which also defines its globals and calls it.
+  # The browser guide tests cover the assembled page.
+  "apps/map-export/guide-labels.js",
 ]
 
 [[analyzers]]
@@ -23,6 +26,8 @@ name = "python"
   runtime_version = "3.x.x"
   # Ruff does not check layout here. This only flags unusually long lines.
   max_line_length = 120
+  # Layout and drawing code branches a lot. Report only the extreme cases.
+  cyclomatic_complexity_threshold = "very-high"
   skip_doc_coverage = ["module", "magic", "init", "class", "nonpublic"]
 
 [[analyzers]]
