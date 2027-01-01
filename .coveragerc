@@ -1,0 +1,11 @@
+# Python coverage for SonarQube. Tests start many short Python processes, so measure those too.
+[run]
+source =
+    ${GITHUB_WORKSPACE-.}/services/factory/chart_chandler
+    ${GITHUB_WORKSPACE-.}/scripts
+relative_files = True
+patch = subprocess
+data_file = ${GITHUB_WORKSPACE-.}/runs/coverage/data
+
+[xml]
+output = coverage.xml
