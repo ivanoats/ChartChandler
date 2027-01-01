@@ -1,6 +1,6 @@
 # Where is the walking route crowded?
 
-[Phase 7.6](adr/060-route-competition.md) tests whether a critic can locate competing lines without relying on a change to the legend. Read the map from left to right. Find two roads or two stream channels running close beside the walk for much of one leg. Give the name at its left end and the competing layer.
+[Phase 7.6](adr/061-route-competition.md) tests whether a critic can locate competing lines without relying on a change to the legend. Read the map from left to right. Find two roads or two stream channels running close beside the walk for much of one leg. Give the name at its left end and the competing layer.
 
 ## Try it offline
 
@@ -55,4 +55,4 @@ services/factory/.venv/bin/python scripts/competition_holdout.py score runs/comp
 
 A concern needs both the exact western stop name in `feature` and `road` or `stream` in `kind`. A clear decision or abstention requires both fields null. Inspect `detected`, `localized` and `layer_correct` separately. The easternmost stop is offered like every other name to avoid disclosing stop order. It cannot start a leg. Reporting a leg’s right endpoint counts as a location error. Use `by_leg` (1–4 from the west) and `by_spacing` to check for concentrated misses even when the screen passes. A dual error contributes to each error margin and counts as one miss. A correct pair requires both an exact hit and a clear control. The screen requires at least six of eight exact hits **per layer**, no false alarms and no missing, invalid or abstained answers.
 
-The reference in `private/baseline.json` sees vector geometry and uses the verifier’s proximity rule. Its score helps check the construction of the set. Neither method measures human wayfinding. See [ADR-060](adr/060-route-competition.md) for limitations.
+The reference in `private/baseline.json` sees vector geometry and uses the verifier’s proximity rule. Its score helps check the construction of the set. Neither method measures human wayfinding. See [ADR-061](adr/061-route-competition.md) for limitations.

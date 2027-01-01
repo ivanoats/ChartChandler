@@ -1,4 +1,4 @@
-# ADR-060 · Hold the legend fixed when testing nearby linework
+# ADR-061 · Hold the legend fixed when testing nearby linework
 
 2027-01-01 · Proposed for [Phase 7.6](../implementation-plan.md#76-prove-that-each-agent-earns-its-place)
 

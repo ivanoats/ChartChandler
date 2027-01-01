@@ -2,6 +2,8 @@
 
 2026-12-31 · Accepted on the owner's decision · Changes [ADR-006](006-local-security.md) for model access, leaves [ADR-042](042-agent-jobs.md) in place
 
+2027-01-01 amendment. [ADR-060](060-outside-maps.md) lets a model see real maps and source code in Phase 8 jobs, after the software user approves the model, budget and exact files. The synthetic-input limit below still covers every other job.
+
 ## Context
 
 [ADR-006](006-local-security.md) keeps work local by default with no paid models, and requires explicit consent for external access and spend. The only exception was a person running the [Copper Vale comparison script](../ai-cartographer.md#repeat-copper-vale-with-codex-and-claude-code) with their own Codex and Claude subscriptions.
