@@ -58,7 +58,9 @@ class SavedAnswerTests(TestCase):
 
     def test_same_request_is_asked_once(self):
         model = Double(dict(ok=True))
-        self.assertEqual(self.turn(model), self.turn(model))
+        first = self.turn(model)
+        again = self.turn(model)
+        self.assertEqual(first, again)
         self.assertEqual(len(model.calls), 1)
         self.turn(model, dict(REQUEST, input=dict(sheet=2)))
         self.assertEqual(len(model.calls), 2)

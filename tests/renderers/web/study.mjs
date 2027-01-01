@@ -48,7 +48,7 @@ try {
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     const [w,b] = await Promise.all([frame.boundingBox(),page.locator("#ruler").boundingBox()]);
     const text = await page.locator("#distance").textContent();
-    assert(Math.abs(b.width/w.width*16-parseFloat(text))<.01);
+    assert(Math.abs(b.width/w.width*16-Number.parseFloat(text))<.01);
   }
   if (process.env.STUDY_SMALL) await page.screenshot({path:process.env.STUDY_SMALL,fullPage:true});
   await page.locator("#pair").click();

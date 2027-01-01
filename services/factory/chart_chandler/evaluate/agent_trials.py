@@ -153,7 +153,7 @@ def _check_target(finding, stops, names):
     described = set()
     for field in fields:
         text = finding[field].casefold()
-        pages = re.findall(r"\b(?:page|sheet)\s*#?\s*(\d+)\b", text)
+        pages = re.findall(r"\b(?:page|sheet)\s*(?:#\s*)?(\d+)\b", text)
         require(all(int(number) == finding["sheet"] for number in pages), "Wrong sheet citation")
         marked = names.findall(text) if names else []
         mentions.update(marked)

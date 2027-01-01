@@ -176,7 +176,7 @@ def _grounded_target(request, wire, names, target, result):
     pattern = "|".join(re.escape(n) for n in sorted(set(names.values()), key=len, reverse=True))
     cited = re.compile(r"(?<![\w'’\-])(?:" + pattern + r")(?![\w'’\-])", re.I)
     text = "\n".join(result[field] for field in ("location", "observation", "remedy", "uncertainty"))
-    if any(int(n) != request["input"]["sheet"] for n in re.findall(r"\b(?:sheet|page)\s*#?\s*(\d+)\b", text, re.I)):
+    if any(int(n) != request["input"]["sheet"] for n in re.findall(r"\b(?:sheet|page)\s*(?:#\s*)?(\d+)\b", text, re.I)):
         return None
     mentions = {name.casefold() for name in cited.findall(text)}
     if not target.startswith("stop:"):

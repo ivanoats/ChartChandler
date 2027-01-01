@@ -50,7 +50,7 @@ try {
           const cs=getComputedStyle(n);
           const stroke=n.localName==="polyline";
           return n.checkVisibility({opacityProperty:true,visibilityProperty:true}) &&
-            (stroke ? +cs.strokeOpacity>0 && parseFloat(cs.strokeWidth)>0 : +cs.fillOpacity>0) &&
+            (stroke ? +cs.strokeOpacity>0 && Number.parseFloat(cs.strokeWidth)>0 : +cs.fillOpacity>0) &&
             color(n)!=="none" && color(n)!=="rgba(0, 0, 0, 0)";
         }
         // Reconstruct page units from browser pixels, independent of the SVG viewBox.
@@ -65,7 +65,7 @@ try {
         const marks=s=>nodes(s).filter(visible).map(n=>{
           const b=n.getBoundingClientRect();
           const m=n.getScreenCTM();
-          const size=parseFloat(getComputedStyle(n).fontSize)*Math.hypot(m.c,m.d)*scale;
+          const size=Number.parseFloat(getComputedStyle(n).fontSize)*Math.hypot(m.c,m.d)*scale;
           return {id:n.dataset.id,name:n.textContent,size,color:color(n),
             box:[...pos(b.left,b.top),...pos(b.right,b.bottom)]};
         });
@@ -74,18 +74,18 @@ try {
           const cs=getComputedStyle(line);
           const backing=line.previousElementSibling;
           const paired=backing?.localName==="polyline"&&
-            Math.abs(parseFloat(getComputedStyle(backing).strokeWidth)-2.25)<.01;
+            Math.abs(Number.parseFloat(getComputedStyle(backing).strokeWidth)-2.25)<.01;
           const path=points(line);
           const anchored=path.length===2&&symbols.some(({box:[x,y,u,v],color})=>
             cs.stroke===color&&path.some(([px,py])=>Math.hypot(px-(x+u)/2,py-(y+v)/2)<=.1));
-          if(!paired&&!anchored&&Math.abs(parseFloat(cs.strokeWidth)-.75)>=.01)continue;
+          if(!paired&&!anchored&&Math.abs(Number.parseFloat(cs.strokeWidth)-.75)>=.01)continue;
           const stroke=(n,role,width)=>{
             if(n?.localName!=="polyline"||!visible(n))return false;
             const style=getComputedStyle(n);
             const rgb=style.getPropertyValue("--"+role).trim().slice(1).match(/../g)
-              .map(c=>parseInt(c,16)).join(", ");
+              .map(c=>Number.parseInt(c,16)).join(", ");
             return style.stroke==="rgb("+rgb+")"&&+style.strokeOpacity===1&&+style.opacity===1&&
-              style.strokeDasharray==="none"&&Math.abs(parseFloat(style.strokeWidth)-width)<.01;
+              style.strokeDasharray==="none"&&Math.abs(Number.parseFloat(style.strokeWidth)-width)<.01;
           };
           if(!stroke(line,"ink",.75)||!stroke(backing,"paper",2.25)||path.length!==2||
              JSON.stringify(points(backing))!==JSON.stringify(path))throw Error("Invalid label leader");
@@ -97,7 +97,7 @@ try {
           labels:marks(".stop-label"), symbols,
           hatches:nodes(".woodland-hatch").filter(visible).map(points),
           hatchInk:nodes(".woodland-hatch").filter(visible).map(n=>
-            [color(n),parseFloat(getComputedStyle(n).strokeWidth)]),
+            [color(n),Number.parseFloat(getComputedStyle(n).strokeWidth)]),
           hatched_key:getComputedStyle(document.querySelector("#legend i.woodland")).backgroundImage
             .includes("repeating-linear-gradient"),
           colors:Object.fromEntries(kinds.map(kind=>[kind,nodes("."+kind).filter(visible).map(color)])),

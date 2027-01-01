@@ -147,7 +147,7 @@ async function pixels({png, scale, marks, names, palette}) {
   const ctx=canvas.getContext("2d");
   ctx.drawImage(image,0,0);
   const rgba=ctx.getImageData(0,0,image.width,image.height).data;
-  const rgb = key=>palette[key].match(/../g).map(v=>parseInt(v,16));
+  const rgb = key=>palette[key].match(/../g).map(v=>Number.parseInt(v,16));
   const ink=rgb("ink"), line=rgb("trail"), water=rgb("water");
   function near(x,y,color) {
     x=Math.floor(x*scale);

@@ -162,7 +162,7 @@ try {
           names.map((t) => {
             const m = t.getScreenCTM();
             return (
-              parseFloat(getComputedStyle(t).fontSize) * Math.hypot(m.a, m.b)
+              Number.parseFloat(getComputedStyle(t).fontSize) * Math.hypot(m.a, m.b)
             );
           }),
         );
