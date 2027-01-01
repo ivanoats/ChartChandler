@@ -82,7 +82,7 @@ Omit `--markdown` for JSON with counts by feature class, the full model revision
 
 Read the matched counts alongside the false alarms. When the PDF checks are on the left, **right only** counts successes added by the critic and **left only** counts successes it would lose. The pair rows require both a correct stop and class on the faulty map and a clear judgment on its clean twin. The same missed pair can have different causes for the two methods.
 
-The mean includes timed replies, including invalid text. It excludes missing timings. Each approved repeat needs its own proposal and separate comparison. Keep revisions of a prompt away from maps already used to develop it. See [ADR-057](adr/057-matched-critic-comparison.md).
+The tool rebuilds the set once for the baseline and once per journal. Allow time for each rebuild. Mean response times include invalid text but exclude untimed attempts. A timeout can make the average look artificially fast. Each approved repeat needs its own proposal and separate comparison. Keep revisions of a prompt away from maps already used to develop it. See [ADR-057](adr/057-matched-critic-comparison.md).
 
 ## Verify and score
 

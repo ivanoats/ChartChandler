@@ -30,7 +30,7 @@ def journal(root, dataset, pin, questions, name, runtime, script, limit=None):
         reply = dict(verdict=verdict, feature=target, kind=fault["kind"] if target else None,
                      observation="Fixture observation", uncertainty="Fixture uncertainty")
         identity = dict(name=model.name, provider="ollama", revision=runtime, payload_sha256=digest(wire))
-        text = "{" if verdict == "invalid" else json.dumps(reply)
+        text = "{Fixture malformed reply" if verdict == "invalid" else json.dumps(reply)
         return identity, dict(text=text, complete=True)
 
     folder = root / name
@@ -62,8 +62,9 @@ class CriticComparison(TestCase):
         faults = {case["pair"]: case for case in key if case["kind"]}
         questions = {}
         for case in key:
-            png = next(cls.dataset.glob(f"[AB]/{case['id']}/map.png"))
+            (png,) = cls.dataset.glob(f"[AB]/{case['id']}/map.png")
             questions[digest_bytes(png.read_bytes())] = case, faults[case["pair"]]
+        cls.image_digests = tuple(questions)
         cls.cases = key
         with patch.dict(os.environ):
             for flag in ("CI", "GITHUB_ACTIONS"):
@@ -116,13 +117,16 @@ class CriticComparison(TestCase):
         self.assertIn("practice", summary)
         self.assertIn(self.pin, summary)
         self.assertIn("| 1/3 | 1/1 | 0/1 | 0/1 | 1/3 | 1 | 0/3 | No |", summary)
-        self.assertIn("| 0 | 0 | 1 | 1 | 1 | 5 | 0.80 |", summary)
+        self.assertIn("| Timed | Untimed | Mean s |", summary)
+        self.assertIn("| 0 | 0 | 1 | 1 | 1 | 5 | 1 | 0.80 |", summary)
         self.assertIn("| pairs | 0 | 1 | 0 | 2 |", summary)
         for output in (canonical(result).decode(), summary):
-            self.assertNotIn("Fixture observation", output)
+            for text in ("Fixture observation", "Fixture uncertainty", "Fixture malformed reply", *self.image_digests):
+                self.assertNotIn(text, output)
             for case in self.cases:
                 self.assertNotIn(case["id"], output)
                 self.assertNotIn(case["pair"], output)
+                self.assertNotIn(case["sha256"], output)
                 for name in case["names"]:
                     self.assertNotIn(name, output)
 
@@ -136,7 +140,7 @@ class CriticComparison(TestCase):
         self.assertEqual(trial["timing"], dict(measured=0, missing=6, total_seconds=0, mean_seconds=None))
         self.assertEqual(trial["score"]["controls"]["missing"], 3)
         self.assertEqual(trial["score"]["faults"]["missing"], 3)
-        self.assertIn("| 0 | 0 | 0 | 0 | 6 | 0 | — |", markdown(result))
+        self.assertIn("| 0 | 0 | 0 | 0 | 6 | 0 | 6 | — |", markdown(result))
 
     def test_rejects_unmatched_proposals_repeated_weights_and_pending_attempts(self):
         wrong = self.left[0], self.right[1]

@@ -19,6 +19,8 @@ def _summary(score):
 def _correct(key, score):
     """Separate clean and faulty sheets before deciding whether a pair succeeded."""
     outcomes = {case["id"]: case["outcome"] for case in score["cases"]}
+    if len(outcomes) != len(key) or outcomes.keys() != {row["id"] for row in key}:
+        raise ValueError("Score does not cover this assignment")
     faults, controls = set(), set()
     for row in key:
         outcome = outcomes[row["id"]]
@@ -50,6 +52,9 @@ def compare(dataset: Path, pin: str, trials: list[tuple[Path, str]]) -> dict:
         key = critic_holdout.read(replay / "private/key.json")
         baseline = critic_holdout.read(replay / "private/baseline.json")
     total = baseline["pairs"]["total"]
+    pairs = {row["pair"] for row in key}
+    if len(key) != total * 2 or len(pairs) != total:
+        raise ValueError("Inconsistent baseline pair count")
     correct = {"baseline": _correct(key, baseline)}
     runtimes = set()
     summaries = []
@@ -108,19 +113,22 @@ def markdown(result):
         rows.append(_score_row(name, trial["score"]))
 
     rows.extend(["", "## Recorded responses", "",
-                 "| Model | Wrong stop | Wrong class | Abstained | Invalid | Missing | Timed | Mean s | USD/job |",
-                 "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"])
+                 "| Model | Wrong stop | Wrong class | Abstained | Invalid | Missing "
+                 "| Timed | Untimed | Mean s | USD/job |",
+                 "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"])
     for trial in result["trials"]:
         score, timing = trial["score"], trial["timing"]
         faults = score["faults"]
         counts = [faults[k] + score["controls"][k] for k in ("abstained", "invalid", "missing")]
         mean = timing["mean_seconds"]
         fields = [names[trial["proposal_sha256"]], faults["wrong_feature"], faults["wrong_kind"], *counts,
-                  timing["measured"], "—" if mean is None else f"{mean:.2f}", trial["cost_usd_per_job"]]
+                  timing["measured"], timing["missing"], "—" if mean is None else f"{mean:.2f}",
+                  trial["cost_usd_per_job"]]
         rows.append(_row(fields))
 
     rows.extend(["", "Wrong stops take precedence over wrong classes on faulty sheets. "
-                 "Times cover returned replies only. Missing replies still count against the screen.",
+                 "Abstentions, invalid replies and missing replies include controls. "
+                 "Means exclude untimed attempts, so timeouts can make a slow method appear faster.",
                  "", "## Matched correctness", "",
                  "| Left | Right | Unit | Both | Left only | Right only | Neither |",
                  "| --- | --- | --- | --- | --- | --- | --- |"])
