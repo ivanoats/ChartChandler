@@ -183,3 +183,7 @@ The owner confirmed the software user approves the proposed models and one combi
 ## Shoreline clearance · 2026-12-31
 
 [ADR-051](adr/051-shoreline-clearance.md) proposes keeping names, their backgrounds and leader casings off open water in version 3 of the combined print renderer. Two adjoining backgrounds let a shoreline remain visible beside a shorter word. Earlier evidence keeps its original checks.
+
+## Leader crossings across layouts · 2026-12-31
+
+[ADR-052](adr/052-leader-crossings.md) proposes a second bounded search for combined print layouts. It can move a nearby name to clear a road or stream crossing while retaining dry backgrounds, dry leader casings and existing positive association margins. The independent comparison checks each stop on each sheet.

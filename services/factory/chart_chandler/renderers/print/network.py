@@ -227,7 +227,8 @@ class NetworkClearance(Clearance):
         pad = original.pad
         # Scan more finely on a retry. Test footprints in bulk before
         # considering any leader geometry. All distances are in print points.
-        reach, step = {"preferred": (90, 3), "alternates": (14, 1), "leaders": (90, 2), "refine": (40, 1)}[mode]
+        reach, step = {"preferred": (90, 3), "alternates": (14, 1), "leaders": (90, 2), "refine": (40, 1),
+                       "tighten": (min(int(size), 14), 1)}[mode]
 
         # Align the text origin to print points. A finer grid close to
         # the anchor also finds tight gaps that fit a two-line name.
@@ -244,7 +245,14 @@ class NetworkClearance(Clearance):
                 )
             ]
 
-        if mode == "refine" and original.staggered:
+        if mode == "tighten":
+            # Keep the same line breaks. At most 29 x 29 locations, each
+            # with the nearest attachment and up to three alternatives.
+            slots = [(original.x + dx, original.y + dy)
+                     for dx in range(-reach, reach + 1) for dy in range(-reach, reach + 1)
+                     if 2 + pad <= original.x + dx <= w - width - 2 - pad
+                     and 2 + half <= original.y + dy <= h - half - 2]
+        elif mode == "refine" and original.staggered:
             # Probe between the original scan lines. Include the extra
             # half point in the frame test before checking the masks.
             slots = [(tx, ty + .5) for tx, ty in grid(60, 1) if ty + half + .5 <= h - 2]
@@ -253,7 +261,7 @@ class NetworkClearance(Clearance):
         if step > 1:
             slots.extend(grid(24 if original.rows else 15, 1))
         a, b, c, d = original.bounds
-        if mode != "refine" and not targeted and min(a, b, w - c, h - d) >= 2:
+        if mode not in ("refine", "tighten") and not targeted and min(a, b, w - c, h - d) >= 2:
             slots.insert(0, (original.x, original.y))
         if not slots:
             return []
@@ -280,7 +288,15 @@ class NetworkClearance(Clearance):
                     ranked.append((length, direct))
                     continue
             if mode != "alternates" and 8 <= length <= 90:
-                proposed.append(Label(tx, ty, width, ((x, y), (u, v)), size, original.rows, stepped))
+                candidate = Label(tx, ty, width, ((x, y), (u, v)), size, original.rows, stepped)
+                proposed.append(candidate)
+                if mode == "tighten" and abs(y - ty) >= half:
+                    # A diagonal into the near corner may graze another name.
+                    a, _, b, _ = candidate.backings[0 if y < ty else -1]
+                    for fraction in (.25, .5, .75):
+                        tip = (a + pad + fraction * (b - a - 2 * pad), v)
+                        if dist((x, y), tip) <= 90:
+                            proposed.append(replace(candidate, leader=((x, y), tip)))
         if proposed:
             ranked.extend(self._leaders(stop, proposed))
         return self._rank(stop, ranked)
@@ -413,8 +429,36 @@ class NetworkClearance(Clearance):
             pools[key].sort(key=lambda pair: pair[0])
         revised, limited = _best(pools, checked_pairs=checked_pairs)
         if revised and sum(sum(self._contacts(l)) for l in revised.values()) < sum(sum(v) for v in before.values()):
+            self._tighten(best, revised)
             return revised, limited
         return best, limited
+
+    def _tighten(self, before, revised):
+        """Recover length when moving a neighbor made its leader longer."""
+        def length(label):
+            return dist(*label.leader) if label.leader else 0.
+
+        for stop in self.stops:
+            key = stop["id"]
+            moved = revised[key]
+            if length(moved) <= length(before[key]):
+                continue
+            hits = self._contacts(moved)
+            others = [s["point"] for s in self.stops if s is not stop]
+            limits = [min(.1, m) for m in _margins(moved, stop["point"], others)]
+            ranked = self._positions(stop, moved, "tighten")
+            for _, option in sorted(ranked, key=lambda pair: length(pair[1])):
+                if length(option) >= length(moved):
+                    break
+                if any(a > b for a, b in zip(self._contacts(option), hits, strict=True)):
+                    continue
+                margins = _margins(option, stop["point"], others)
+                if any(a < b for a, b in zip(margins, limits, strict=True)):
+                    continue
+                if all(k == key or not (option.conflicts(label) or _crowded(option, label))
+                       for k, label in revised.items()):
+                    revised[key] = option
+                    break
 
     def _safe(self, stop, base, hits, options, *, improve):
         anchor = stop["point"]

@@ -355,3 +355,23 @@ Across 16 other requests (four routes, overview and series, 11 pt color and 14 p
 | Juniper Wash | 4 | 5 | 5 |
 
 Overviews account for 19 of 21 contacts. The largest increase occurs on the 14 pt Alder Fork overview, from one to six. Each series with a crossing uses 14 pt type. Consider a larger scale when a reader needs to distinguish the leader from the stream.
+
+## Leader crossings across layouts · 2026-12-31
+
+The [second placement search](adr/052-leader-crossings.md) removed five of 21 road and stream contacts on the same 16 synthetic print requests used for the shoreline comparison. The two editions used identical MapSpecs, data, scales and frames. Only three overview PDFs changed. The other 13 PDFs matched byte for byte.
+
+| Measure across 28 sheets | Version 3 | Version 4 |
+| --- | ---: | ---: |
+| Leader contacts with roads | 3 | 2 |
+| Leader contacts with streams | 18 | 14 |
+| Requests with a contact | 10 | 9 |
+| Open-water contacts with lettering, backgrounds or cased leaders | 0 | 0 |
+| Label centers closer to another dot | 18 | 16 |
+| Full text boxes with a nearer competing dot at the edge | 17 | 15 |
+| Leaders | 40 | 38 |
+| Total leader length (pt) | 1,777.6 | 1,640.6 |
+| Length near and parallel to a road or stream (pt) | 39.1 | 37.1 |
+
+On the 11 pt Copper Vale overview, Copper Ford clears the road and its leader shortens from 86.0 to 32.7 pt. On 14 pt Alder Fork, West Shelf crosses the stream once instead of three times. Its center favors its own dot by 18.4 pt, up from 4.8 pt. On 14 pt Juniper Wash, Sage Hollow and Mule Creek sit beside their stops without leaders. This costs space at Dry Gulch and Rim Spur. Their leaders grow from 11.6 to 45.0 pt and from 38.7 to 82.7 pt respectively. Dry Gulch still favors its own dot at the center, but the advantage narrows from 5.3 to 2.0 pt. Its top word alone is 2.1 pt closer to another dot. Trace Rim Spur carefully. Its center is still closer to a competing dot by 30.9 pt.
+
+The independent [layout comparison](quality.md) checks each of 146 printed names. Neither road nor stream contacts increased at any stop. Every previously positive center, edge and row association stayed positive. Every center nearer another stop had a leader. No name or background obstructed a road or stream. All 16 placements passed on the first attempt. Both Juniper Wash overviews and the 14 pt Copper Vale overview reached a search limit with a complete layout. The separate four study sheets covering Beech Run and Fern Steps retained identical PDFs and page images. These measurements leave human review open.

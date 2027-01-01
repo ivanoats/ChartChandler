@@ -1,5 +1,6 @@
 """Producer checks for bounded, contact-reducing placement after a full layout."""
 import json
+from math import dist
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -38,6 +39,19 @@ class Refinement(TestCase):
         self.assertEqual(revised, self.after)
         self.assertEqual(original, self.before)
         self.assertFalse(revised["a"].conflicts(revised["b"]))
+
+    def test_tighten_only_lengthened_leaders_with_other_names_fixed(self):
+        moved = Label(99, 116, 22, ((110, 50), (110, 109)))
+        revised = dict(self.before, b=moved)
+        self.policy._tighten(self.before, revised)
+        self.assertIs(revised["a"], self.before["a"])
+        shorter = revised["b"]
+        self.assertEqual(shorter.y, moved.y - moved.size)
+        self.assertEqual(shorter.rows, moved.rows)
+        self.assertLess(dist(*shorter.leader), dist(*moved.leader))
+        self.assertTrue(box(*shorter.bounds).covers(Point(shorter.leader[1])))
+        self.assertEqual(self.policy._contacts(shorter), (0, 0))
+        self.assertFalse(shorter.conflicts(revised["a"]))
 
     def test_keep_complete_layout_on_blocked_move_or_exhaustion(self):
         pools = dict(self.pools, b=self.pools["b"][:1])
