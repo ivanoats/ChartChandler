@@ -28,8 +28,13 @@ def _parallel(leader, network):
     return strips
 
 
-def _join_steps(sheet, height, overhang):
-    """Require adjoining half-height fills. Only v4 can offset the shorter top line."""
+def _wide_offset(size):
+    """Only this larger step can open space for a neighboring name."""
+    return min(6., .5*size)
+
+
+def _join_steps(sheet, height, overhangs, *, centered):
+    """Require adjoining half-height fills with a versioned shorter top line."""
     def aligned(top, bottom):
         if abs(bottom[1]-top[3]) >= .001:
             return False
@@ -37,8 +42,11 @@ def _join_steps(sheet, height, overhang):
             return bottom[2] < top[2]-.05
         if abs(bottom[2]-top[2]) < .001:
             return bottom[0] < top[0]-.05
-        return (overhang is not None and abs(top[2]-bottom[2]-overhang) < .001
-                and top[0] < bottom[2] and top[2]-top[0] < bottom[2]-bottom[0]-.05)
+        if top[2]-top[0] >= bottom[2]-bottom[0]-.05:
+            return False
+        if centered and abs((top[0]+top[2]-bottom[0]-bottom[2])/2) < .001:
+            return True
+        return top[0] < bottom[2] and any(abs(top[2]-bottom[2]-shift) < .001 for shift in overhangs)
 
     halves = [r for r in sheet["backings"] if abs(r[3]-r[1]-height/2) < .05]
     if not halves:
@@ -74,7 +82,8 @@ def group_lines(sheet, version, size, ink):
     step, pad = 1.15 * size, .05 * size
     height = 16 * size / 11 - 2 + step
     if version in SHORELINE_VERSIONS:
-        _join_steps(sheet, height, .15*size if version == "4" else None)
+        offsets = {"3": (), "4": (.15*size,), "5": (.15*size, _wide_offset(size))}
+        _join_steps(sheet, height, offsets[version], centered=version == "5")
     labels = sheet["labels"]
     merged = {}
     used = set()
@@ -104,7 +113,7 @@ def group_lines(sheet, version, size, ink):
         a, b = first["box"], last["box"]
         require(abs(last["baseline"]-first["baseline"]-step) < .05, "Changed stop line spacing")
         if pair:
-            if pair[0][2] > pair[1][2]+.001 and pair[0][0] > pair[1][0]+.001:
+            if pair[0][0] > pair[1][0]+.001 and (version == "5" or pair[0][2] > pair[1][2]+.001):
                 require(a[2]-a[0] < b[2]-b[0], "Offset requires a shorter first word")
             require(all(abs(bounds[0]-r[0]-pad) < .05 and abs(r[2]-bounds[2]-pad) < .05
                         for r, bounds in zip(pair, (a, b), strict=True)), "Changed stepped background padding")
@@ -118,6 +127,35 @@ def group_lines(sheet, version, size, ink):
         if pair:
             merged[indexes[0]]["steps"] = pair
     sheet["labels"] = [merged.get(i, row) for i, row in enumerate(labels) if i not in used or i in merged]
+
+
+def interleaved(sheet, a, b):
+    """Allow overlapping envelopes only in the empty corners of two fitted names."""
+    if sheet.get("road_clearance") != "5" or _stacked(a, b):
+        return False
+    for label in (a, b):
+        pair, rows = label.get("steps", ()), label.get("rows", ())
+        if len(pair) != 2 or len(rows) != 2 or label.get("lines") != 2:
+            return False
+        top, bottom = pair
+        extent = (min(top[0], bottom[0]), top[1], max(top[2], bottom[2]), bottom[3])
+        if extent not in sheet.get("backings", ()) or sheet.get("steps", {}).get(extent) != pair:
+            return False
+        # Require the printed bounds of both words inside their own verified
+        # rectangles. A glyph protruding past the seam invalidates the gap.
+        if not all(box(*rect).covers(box(*row["box"])) for rect, row in zip(pair, rows, strict=True)):
+            return False
+
+    upper, lower = sorted((a, b), key=lambda label: label["steps"][0][1])
+    top, bottom = lower["steps"]
+    if bottom[0] <= upper["steps"][1][0] or abs(top[2]-bottom[2]-_wide_offset(lower["size"])) >= .001:
+        return False
+    # The four required clearances include pairs at different heights.
+    for x, y, u, v in upper["steps"]:
+        for left, north, right, south in lower["steps"]:
+            if max(left-u, x-right) < 4-.001 and max(north-v, y-south) < 1-.001:
+                return False
+    return True
 
 
 def _links(sheet, masks, anchors):
@@ -173,7 +211,7 @@ def _water(sheet, control):
     """Union the projected fills and actual PDF polygons, including their shores.
 
     A clipped source may contain an isolated vertex or line with no fill.
-    V3 and v4 require valid printed rings. Earlier proofs only registered the
+    V3 and later require valid printed rings. Earlier proofs only registered the
     shorelines, so omit malformed rings from their optional area metrics.
     """
     fills = [part for kind, geometry in control["objects"].values() if kind == "water"
@@ -347,6 +385,13 @@ def inspect(sheet, control, anchors):
     masks = _backgrounds(sheet)
     page = sheet["page"]
     issues = []
+    if sheet.get("road_clearance") == "5":
+        # Painted envelopes extend beyond the words. Even if the text boxes
+        # miss each other, only empty corners can share that extra space.
+        for a, b in combinations(sheet["labels"], 2):
+            first, second = a["name"], b["name"]
+            if masks[first].envelope.intersects(masks[second].envelope) and not interleaved(sheet, a, b):
+                issues.append(f"Page {page}: {first} / {second} overlap")
     for kind, radius in HALF_WIDTH.items():
         # Also inspect the actual strokes. A displacement allowed by the
         # registration tolerance must not erase the gap next to a name.

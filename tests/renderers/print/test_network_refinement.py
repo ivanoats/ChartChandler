@@ -1,4 +1,5 @@
 """Producer checks for bounded, contact-reducing placement after a full layout."""
+from dataclasses import replace
 import json
 from math import dist
 from unittest import TestCase
@@ -126,6 +127,33 @@ class Refinement(TestCase):
                 self.assertFalse(full[0])
                 self.assertEqual(free[0], expected)
                 self.assertEqual(box(*top).union(box(*bottom)).disjoint(water), expected)
+
+    def test_only_verified_empty_corners_can_share_space(self):
+        upper = Label(25, 40, 44, size=14, rows=(("Oak", 30), ("Meadow", 44)),
+                      stepped=True, centered_step=True)
+        lower = Label(54, 60, 43, size=14, rows=(("Dry", 22), ("Gulch", 37)), stepped=True)
+        self.assertTrue(box(*upper.bounds).intersects(box(*lower.bounds)))
+        self.assertFalse(upper.conflicts(lower))
+        self.assertFalse(lower.conflicts(upper))
+        self.assertAlmostEqual(upper.backings[0][0] - upper.backings[1][0], 7)
+        for changed in (replace(lower, x=53), replace(lower, y=58), replace(lower, stepped=False),
+                        replace(lower, width=37 + .15 * 14), replace(lower, leader=((30, 25), (76, 45)))):
+            with self.subTest(changed=changed):
+                self.assertTrue(upper.conflicts(changed))
+                self.assertTrue(changed.conflicts(upper))
+        with self.assertRaisesRegex(ValueError, "Centered steps"):
+            replace(lower, centered_step=True)
+
+    def test_compact_search_only_moves_lengthened_names_and_respects_pair_budget(self):
+        upper = Label(30, 15, 28, ((40, 50), (40, 28)), rows=(("Ash", 20), ("Well", 28)), stepped=True)
+        lower = Label(50, 45, 30, rows=(("Old", 20), ("Quay", 30)))
+        revised = dict(a=upper, b=lower)
+        with patch.object(self.policy, "_compact_pair") as search:
+            self.assertFalse(self.policy._compact(revised.copy(), revised))
+            with patch.object(network, "COMPACT_PAIR_LIMIT", 0):
+                self.assertTrue(self.policy._compact(self.after, revised))
+            search.assert_not_called()
+        self.assertEqual(revised, dict(a=upper, b=lower))
 
     def test_keep_complete_layout_on_blocked_move_or_exhaustion(self):
         pools = dict(self.pools, b=self.pools["b"][:1])

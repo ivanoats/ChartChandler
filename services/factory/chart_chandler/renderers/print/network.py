@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 from functools import cache, lru_cache
-from math import ceil, dist, hypot
+from math import ceil, dist, floor, hypot
 
 import shapely
 from shapely.geometry import LineString, Point
@@ -12,6 +12,7 @@ from .clearance import Clearance
 VISIT_LIMIT = 5000
 PAIR_LIMIT = 2_500_000
 POSITION_LIMIT = 48
+COMPACT_PAIR_LIMIT = 8
 TIGHTEN_SLOT_LIMIT = 4096
 TIGHTEN_RADIUS = 14
 MARGIN_EPSILON = .05  # print points, to allow for PDF coordinate rounding
@@ -184,8 +185,8 @@ class NetworkClearance(Clearance):
             width = self.font.text_length(stop["name"], fontsize=original.size)
             rows = tuple((word, self.font.text_length(word, fontsize=original.size)) for word in words)
             forms = [
-                replace(original, width=width, rows=(), stepped=False),
-                replace(original, width=max(w for _, w in rows), rows=rows, stepped=False),
+                replace(original, width=width, rows=(), stepped=False, centered_step=False),
+                replace(original, width=max(w for _, w in rows), rows=rows, stepped=False, centered_step=False),
             ]
             # One additional form for refinement only. The lower word
             # stays at x, the shorter upper word ends .15 em farther right.
@@ -437,7 +438,8 @@ class NetworkClearance(Clearance):
         revised, limited = _best(pools, checked_pairs=checked_pairs)
         if revised and sum(sum(self._contacts(l)) for l in revised.values()) < sum(sum(v) for v in before.values()):
             truncated = self._tighten(best, revised)
-            return revised, limited or truncated
+            compact_limited = self._compact(best, revised)
+            return revised, limited or truncated or compact_limited
         return best, limited
 
     def _tighten(self, before, revised):
@@ -473,6 +475,111 @@ class NetworkClearance(Clearance):
                     revised[key] = option
                     break
         return False
+
+    def _compact(self, before, revised):
+        """Try bringing a displaced leader down beside a direct two-line name."""
+        remaining = COMPACT_PAIR_LIMIT
+        for stop in self.stops:
+            key = stop["id"]
+            upper = revised[key]
+            if not upper.stepped or not upper.leader or upper.staggered:
+                continue
+            if before[key].leader and dist(*upper.leader) <= dist(*before[key].leader):
+                continue
+            if stop["point"][1] <= upper.bounds[3] or any(self._contacts(upper)):
+                continue
+            for neighbor in self.stops:
+                other = neighbor["id"]
+                lower = revised[other]
+                if lower.leader or not lower.rows or lower.stepped or lower.size != upper.size:
+                    continue
+                if lower.rows[1][1] - lower.rows[0][1] <= .1:
+                    continue
+                if not (upper.x < lower.x < upper.bounds[2]
+                        and 0 < lower.y - upper.y <= 4 * upper.size):
+                    continue
+                if not remaining:
+                    return True
+                remaining -= 1
+                fixed = [l for k, l in revised.items() if k not in (key, other)]
+                pair = self._compact_pair(stop, upper, neighbor, lower, fixed)
+                if pair:
+                    revised[key], revised[other] = pair
+                    break
+        return False
+
+    def _corners(self, upper, neighbor, lower, fixed):
+        """Find free space beside direct names within two points of their original positions."""
+        others = [s["point"] for s in self.stops if s is not neighbor]
+        wide = replace(lower, width=lower.width + min(6., lower.size / 2), stepped=True)
+        h = upper.half_height
+        w, height = self.frame
+        slots = [(lower.x + i / 4, lower.y + j / 4)
+                 for i in range(-8, 9) for j in range(-8, 9)]
+        _, free = self._fit(slots, wide, neighbor["point"][1])
+        windows = {}
+        for index in free.nonzero()[0]:
+            x, y = slots[index]
+            direct = replace(wide, x=x, y=y)
+            if (x - direct.pad < 2 or x + direct.width + direct.pad > w - 2 or y - h < 2 or y + h > height - 2
+                    or not direct.attached(neighbor, self.stops) or not _distinct(direct, neighbor, self.stops)):
+                continue
+            if min(_margins(direct, neighbor["point"], others)) < MARGIN_EPSILON:
+                continue
+            if any(direct.conflicts(l) or _crowded(direct, l) for l in fixed):
+                continue
+            marks = [shapely.box(*r) for r in direct.backings]
+            if min(r.distance(self.markers[neighbor["id"]]) for r in marks) > 16:
+                continue
+            # Snap vertically to quarter points at the corner. Keep 4 pt
+            # horizontally and 1 pt vertically between actual backgrounds.
+            left = direct.backings[0][0] - 4 - MARGIN_EPSILON - upper.width - upper.pad
+            top = floor(4 * (y - 2 * h)) / 4
+            for dy in range(7):
+                slot = (left, top + h - dy)
+                if left - upper.pad >= 2 and top - dy >= 2:
+                    windows.setdefault(slot, []).append(direct)
+        return windows
+
+    def _compact_pair(self, stop, upper, neighbor, lower, fixed):
+        """Only take a full em of savings or more, without adding a contact."""
+        windows = self._corners(upper, neighbor, lower, fixed)
+        if not windows:
+            return None
+
+        h = upper.half_height
+        slots = list(windows)
+        _, free = self._fit(slots, upper, stop["point"][1])
+        others = [s["point"] for s in self.stops if s is not stop]
+        limits = [min(MARGIN_EPSILON, m) for m in _margins(upper, stop["point"], others)]
+        proposed = []
+        for index in free.nonzero()[0]:
+            x, y = slots[index]
+            if y + h >= stop["point"][1]:
+                continue
+            label = replace(upper, x=x, y=y)
+            # Center the shorter word when its own background still fits.
+            # This can bring a row back towards its correct stop.
+            if label.rows[0][1] < label.rows[1][1]:
+                centered = replace(label, centered_step=True)
+                if not self.compact.intersects(shapely.box(*centered.backings[0])):
+                    label = centered
+            trial = _margins(label, stop["point"], others)
+            if any(a < b for a, b in zip(trial, limits, strict=True)):
+                continue
+            for fraction in (0., .25, .5, .6):
+                tip = (x + fraction * label.rows[1][1], y + h - 1)
+                if 8 <= dist(stop["point"], tip) <= dist(*upper.leader) - upper.size:
+                    proposed.append(replace(label, leader=(stop["point"], tip)))
+        if not proposed:
+            return None
+        for _, label in sorted(self._leaders(stop, proposed), key=lambda pair: pair[0]):
+            if any(self._contacts(label)) or any(label.conflicts(l) or _crowded(label, l) for l in fixed):
+                continue
+            for direct in windows[label.x, label.y]:
+                if not (label.conflicts(direct) or _crowded(label, direct)):
+                    return label, direct
+        return None
 
     def _safe(self, stop, base, hits, options, *, improve):
         anchor = stop["point"]
