@@ -429,6 +429,14 @@ Forty-four focused offline tests passed across both protocols, including the pac
 
 Review added an even-pair requirement, source checks for the printer and verifier, and an exact raster comparison for the route and key. The evaluator passed 100 additional synthetic hierarchy pairs. Independent tests now reject a wrong pixel on the route and a locally hidden section.
 
+## Open critique across route families · 2027-01-01
+
+The [open critique](open-map-judgment.md) gives a visitor task and asks for one priority on a rail, ferry or trail map. A separate coding step masks the packet identity and keeps the critic’s exact feature field. Report disagreements and concerns outside the planted categories alongside the matched results.
+
+The print agent checked 1,000 development layouts and the independent evaluator verified 240 rendered development pairs. All 20 new offline tests passed, including the assignment split, constant question, rendered changes, malformed observations, stale codes, scoring and replay. [ADR-063](adr/063-open-map-judgment.md) keeps the model assignment and findings private. The software cannot establish independent judgment from a pair of files alone.
+
+Review added a separate unresolved outcome for disputed observations on both kinds of sheet. Version 2 blocks a passing screen on any disagreement, verifies route and casing clearance and rejects changed page boxes or annotations. All 27 focused tests passed. Preserve the original source revision to replay an earlier assignment.
+
 ## Competition along the walk · 2027-01-01
 
 The [new screen](route-competition.md) tests two layers, four leg positions and two spacing treatments. An early practice control failed because crossing lines made the expected answer ambiguous. The printer now keeps close groups of roads and streams on two legs in each control, set back from the trail. Moving a group closer preserves the symbols, terrain, names and legend.
