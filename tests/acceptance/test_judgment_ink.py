@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
+from pypdf import PdfWriter
 from reportlab.pdfgen.canvas import Canvas
 
 from chart_chandler.evaluate.judgment_ink import detect, family, names, side, verify
@@ -12,12 +13,28 @@ from chart_chandler.pdf_support import raster
 from chart_chandler.renderers.print.judgment import render_pair
 
 
-def plate(shift=0, *, muted=(), title="City line", hide=None, line=200):
+def _route(c, bend, extra):
+    path = c.beginPath()
+    path.moveTo(80, 200)
+    path.lineTo(112, bend)
+    path.lineTo(148, 200)
+    path.lineTo(530, 200)
+    for ink, width in (("#ffffff", 7), ("#ae2455", 5)):
+        c.setStrokeColor(ink)
+        c.setLineWidth(width)
+        c.drawPath(path)
+    if extra:
+        c.line(107, 205.5, 117, 205.5)
+
+
+def plate(shift=0, *, muted=(), title="City line", hide=None, line=200, bend=200, extra=False):
     buf = BytesIO()
-    c = Canvas(buf, pagesize=(620, 440), invariant=1)
+    c = Canvas(buf, pagesize=(620, 440), invariant=1, trimBox=(9, 9, 611, 431), bleedBox=(0, 0, 620, 440))
     c.setFont("Helvetica-Bold", 23)
     c.drawString(30, 400, title)
-    c.line(80, line, 530, 200)
+    c.setStrokeColorRGB(.8, .8, .8)
+    c.line(80, line-80, 530, 120)
+    _route(c, bend, extra)
     dark = "#243744"
     for i, (name, x) in enumerate(zip(("Ash", "Oak", "West", "Hill", "Dune", "Elm"),
                                       (80, 148, 250, 340, 440, 530), strict=True)):
@@ -60,6 +77,31 @@ class JudgmentInk(TestCase):
             verify(plate(32), plate(muted=["Oak"]), "contrast")
         with self.assertRaises(ValueError):
             verify(plate(), plate(32), "contrast")
+
+    def test_visible_route_and_casing_clear_all_masks(self):
+        # The moved name starts at y=208. At 204.5 only the casing touches it.
+        self.assertEqual(verify(plate(bend=204), plate(32, bend=204), "association"), "Ash")
+        self.assertEqual(detect(plate(bend=204.5)), [])
+        with self.assertRaisesRegex(ValueError, "touches a label"):
+            verify(plate(bend=204.5), plate(32, bend=204.5), "association")
+        with self.assertRaisesRegex(ValueError, "touches a label"):
+            verify(plate(), plate(32, extra=True), "association")
+
+    def test_changed_page_geometry_or_annotations(self):
+        for key in ("trimbox", "cropbox", "mediabox", "bleedbox", "rotation", "annotation"):
+            writer = PdfWriter(clone_from=BytesIO(plate(32)))
+            page = writer.pages[0]
+            if key == "rotation":
+                page.rotate(180)
+            elif key == "annotation":
+                from pypdf.annotations import Text
+                writer.add_annotation(0, Text(rect=(1, 1, 5, 5), text="map"))
+            else:
+                getattr(page, key).lower_left = (2, 2)
+            buf = BytesIO()
+            writer.write(buf)
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "Unexpected page"):
+                verify(plate(), buf.getvalue(), "association")
 
     def test_invisible_evidence_in_both_twins(self):
         for mask, reason in (("text", "visible lettering"), ("point", "Hidden point")):

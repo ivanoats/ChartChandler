@@ -57,7 +57,7 @@ def combine(records, first, second):
             answer.update(verdict=reply["verdict"], feature=reply["feature"])
             if reply["verdict"] == "concern":
                 token = digest(item)
-                answer["kind"] = "other" if token in differences else left[token]
+                answer["kind"] = "unresolved" if token in differences else left[token]
         answers.append(answer)
     return dict(answers=answers, concerns=len(notes), disagreements=differences,
                 records_sha256=digest(records), codes_sha256=[digest(first), digest(second)])

@@ -10,7 +10,7 @@ The [route competition study](061-route-competition.md) describes the problem be
 
 Ask what would most hinder a first-time visitor reading a fictional route. Use the [same task and unrestricted observation](../open-map-judgment.md) on a city rail diagram, a ferry map and a ridge trail. Compare two modest changes to individual place names against unchanged companions. Split twins across lists and give the critic one image per conversation.
 
-Freeze the answer key and independent PDF check before capture. Two independent readers code the first concern without seeing the key, map or companion. Preserve the critic’s exact feature field. Report disagreement, other concerns, control performance and matched success alongside recall. A control lacks the planted changes but might have a different legitimate problem.
+Freeze the answer key and independent PDF check before capture. Two independent readers code the first concern without seeing the key, map or companion. Preserve the critic’s exact feature field. Leave any disagreement unresolved and block a passing screen. Report disagreement, other concerns, control performance and matched success alongside recall. A control lacks the planted changes but might have a different legitimate problem.
 
 ## Consequences
 

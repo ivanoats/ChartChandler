@@ -11,7 +11,7 @@ PY=services/factory/.venv/bin/python
 "$PY" scripts/judgment_holdout.py build runs/open-practice --practice
 ```
 
-Open `runs/open-practice/index.html`. Decide what matters before revealing each companion. Practice has six pairs and cannot satisfy the full screen.
+Open `runs/open-practice/index.html`. Decide what matters before revealing each companion. Practice has six pairs with the change on the left half only. It cannot satisfy the full screen.
 
 ## What changes
 
@@ -20,7 +20,7 @@ The full assignment has twelve pairs. Each city rail diagram, island ferry map a
 - **Association.** Move one name and its background toward a neighboring point. Its own point is still nearest. The next point is only 1–5 printed points farther away, measured from the text rectangle to each symbol center. The margin exceeds 16 points on controls. A visitor might still pair the names by elimination.
 - **Contrast.** Lighten one name to `#869597` on white. Controls use both `#243744` and `#425660`. Someone might interpret lighter text as a difference in service or importance.
 
-The verifier checks PDF drawing operations, marker positions, label ink and raster differences at 144 dpi. The matching legend, route and background stay fixed within each pair. A separate single-sheet PDF check uses the same definitions and has vector access. It can detect the planted changes without deciding whether they matter.
+The verifier checks PDF drawing operations, marker positions, label ink and raster differences at 144 dpi. It rejects annotations and unexpected page geometry. Both the route and its white casing must clear all name backgrounds. The legend, route and background stay fixed within each pair. Only the pixels go to the critic. These checks do not establish identical metadata, document catalogs or font resources. A separate single-sheet PDF check uses the same definitions and has vector access. It can detect the planted changes without deciding whether they matter.
 
 ## Capture one observation per map
 
@@ -57,8 +57,10 @@ print(json.dumps(json.load(sys.stdin)["answers"]))' < runs/coding.json > runs/an
 "$PY" scripts/judgment_holdout.py score runs/open-set --pin "$PIN" runs/answers.json > runs/report.json
 ```
 
-A hit requires the exact printed name in the feature field and agreement on the seeded diagnosis. Disagreements count as other and remain listed in the coding file. On controls either seeded diagnosis is a study false alarm. Other priorities count separately and merit inspection. Only a hit paired with a clear control counts as a correct pair.
+A hit requires the exact printed name in the feature field and agreement on the seeded diagnosis. Version 2 keeps a disagreement as `unresolved` in the answers and report. It stays in the denominator and prevents the screen from passing. Two readers must agree on `other` for that code to count. Use the original revision to replay older assignments. On controls either seeded diagnosis is a study false alarm. Other priorities count separately and merit inspection. Only a hit paired with a clear control counts as a correct pair.
 
-Require at least 75% recall per change (five of six), no study false alarms and no missing, invalid or abstained answers. The criteria cover only the planted categories. A critic that raises an unrelated priority on every control can meet them with zero correct pairs. Always report matched pairs, other concerns and coding disagreements. Inspect the results per family. Two examples per condition, one shared route structure and a single reading per sheet cannot establish consistency or predict human wayfinding. Never treat the screen as map approval.
+Require at least 75% recall per change (five of six), no study false alarms and no missing, invalid or abstained answers. The criteria cover only the planted categories. A critic that raises an unrelated priority on every control can meet them with zero correct pairs. Always report matched pairs, other concerns and coding disagreements. The wrong-feature and wrong-kind counts both include cases wrong on both dimensions.
+
+Family breakdowns are descriptive. Apply the recall threshold only to the six examples per change across families. The route-order task and the request to copy an affected name can draw attention to names even without a list of possible defects. Two examples per condition, one shared route structure and a single reading per sheet cannot establish consistency or predict human wayfinding. Never treat the screen as map approval.
 
 Keep assignments, notes, codes and results private. Save the source revision, manifest pin, records and both coding files for offline replay. The score alone omits the prose and disagreements. Repeat the combination step and verify that the entire coding file and answers match before trusting the score. The commands here never call a model.

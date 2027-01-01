@@ -46,6 +46,39 @@ class JudgmentScore(TestCase):
         self.assertEqual(result["controls_by_kind"]["association"]["false_alarms"], 1)
         self.assertFalse(result["screen"]["criteria_met"])
 
+    def test_disputed_controls_block_screen_even_if_all_faults_are_identified(self):
+        key, answers = _assignment()
+        for category in ("other", "unresolved"):
+            for answer in answers[1::2]:
+                answer.update(verdict="concern", feature=None, kind=category)
+            report = score(key, answers)
+            clean = report["controls"]
+            disputed = category == "unresolved"
+            self.assertEqual(clean["total"], 12)
+            self.assertEqual((clean["clear"], clean["false_alarms"], report["pairs"]["correct"]), (0, 0, 0))
+            self.assertEqual((clean["other_concerns"], clean["unresolved"]), (0, 12) if disputed else (12, 0))
+            self.assertEqual(report["screen"]["complete"], not disputed)
+            self.assertEqual(report["screen"]["criteria_met"], not disputed)
+            family = report["by_family"]["transit"]
+            self.assertEqual(family["controls_by_kind"]["contrast"]["unresolved"], 2 if disputed else 0)
+
+    def test_disputed_reason_preserves_direct_location_and_counts_no_diagnosis(self):
+        key, answers = _assignment()
+        answers[0].update(kind="unresolved")
+        answers[4].update(kind="unresolved", feature=None)
+        result = score(key, answers)
+        self.assertEqual(result["cases"][0]["outcome"], "unresolved")
+        self.assertEqual(result["pairs"]["correct"], 10)
+        self.assertEqual(result["faults"]["unresolved"], 2)
+        self.assertEqual(result["faults"]["unresolved_localized"], 1)
+        self.assertEqual(result["by_kind"]["association"]["unresolved"], 1)
+        self.assertEqual(result["by_kind"]["contrast"]["recall"], 5/6)
+        row = result["by_family"]["transit"]["faults"]
+        self.assertEqual((row["localized"], row["reason_correct"], row["unresolved"]), (3, 2, 2))
+        self.assertEqual((row["wrong_feature"], row["wrong_kind"], row["wrong_both"]), (0, 0, 0))
+        self.assertFalse(result["screen"]["complete"])
+        self.assertFalse(result["screen"]["criteria_met"])
+
     def test_location_and_reason_are_separate_even_for_free_text_or_missing_feature(self):
         key, answers = _assignment()
         answers[0].update(kind="other")

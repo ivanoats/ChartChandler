@@ -8,7 +8,7 @@ import pdfplumber
 from pdfplumber.utils.exceptions import PdfminerException
 from PIL import ImageChops
 from pypdf import PdfReader
-from shapely import Point, Polygon, box
+from shapely import LineString, Point, Polygon, box
 
 from ..pdf_support import raster
 from .atlas import require
@@ -16,6 +16,8 @@ from .holdout_ink import DPI, _box, _matches, _pixels, _translation
 
 
 TITLES = {"City line": "transit", "Island ferries": "ferry", "Ridge trail": "hike"}
+ROUTES = {"transit": ((174, 36, 85), 5), "ferry": ((20, 85, 133), 2.6), "hike": ((167, 66, 28), 2.4)}
+PAGE = (0, 0, 620, 440)
 DARK, SECONDARY, MUTED = (36, 55, 68), (66, 86, 96), (134, 149, 151)
 WHITE = (255, 255, 255)
 FRAME = box(0, 66, 620, 378)
@@ -91,6 +93,35 @@ def _labels(page):
     return labels
 
 
+def _route_strokes(page, family_name):
+    color, width = ROUTES[family_name]
+    styles = ((WHITE, width + 2), (color, width))
+    for mark in page.curves + page.lines + page.rects:
+        if not mark["stroke"] or not FRAME.intersects(_box(mark)):
+            continue
+        ink, weight = _rgb(mark["stroking_color"]), mark["linewidth"]
+        if ink != color and weight not in (width, width + 2):
+            continue
+        require((ink, weight) in styles and not mark["dash"] and not mark["fill"]
+                and all(op in ("m", "l") for op, *_ in mark["path"]), "Unexpected route style")
+        yield LineString(mark["pts"]), weight
+
+
+def _clear_route(page, plate):
+    """Require the ink and wider white casing to clear every point name."""
+    strokes = []
+    for path, weight in _route_strokes(page, plate.family):
+        require(all(path.distance(label.mask) > weight / 2 + .001 for label in plate.labels.values()),
+                "Route or casing touches a label")
+        strokes.append((path, weight))
+    width = ROUTES[plate.family][1]
+    require([w for _, w in strokes] == [width + 2, width] and strokes[0][0] == strokes[1][0],
+            "Expected one cased route")
+    course = strokes[0][0]
+    require(all(course.distance(label.anchor) < .01 for label in plate.labels.values()),
+            "Route misses a point")
+
+
 def _read(pdf):
     try:
         doc = pdfplumber.open(BytesIO(pdf))
@@ -99,10 +130,13 @@ def _read(pdf):
     with doc:
         require(len(doc.pages) == 1, "Expected one map")
         page = doc.pages[0]
-        require((page.width, page.height) == (620, 440), "Unexpected map size")
+        require(page.mediabox == page.cropbox == page.bleedbox == PAGE
+                and page.trimbox == (9, 9, 611, 431) and not page.rotation, "Unexpected page geometry")
+        require("Annots" not in page.page_obj.attrs, "Unexpected page annotations")
         title = "".join(c["text"] for c in page.chars if isclose(c["size"], 23) and c["top"] < 66)
         require(title in TITLES, "Unrecognized family")
         plate = Plate(TITLES[title], _labels(page))
+        _clear_route(page, plate)
         require(len(plate.findings()) <= 1, "Multiple defects")
         return plate
 
@@ -168,10 +202,11 @@ def verify(clean: bytes, altered: bytes, kind: str) -> str:
     name = findings[0][0]
     a, b = old.labels[name], new.labels[name]
     require(a.anchor == b.anchor, "Name switched points")
-    if kind == "association":
-        _translation(clean, altered)
-    else:
-        _ink_change(clean, altered)
+    try:
+        check = _translation if kind == "association" else _ink_change
+        check(clean, altered)
+    except (IndexError, TypeError, ValueError) as error:
+        raise ValueError(f"Unexpected PDF drawing operations: {error}") from error
     before, after = _visible(clean, old), _visible(altered, new)
     delta = ImageChops.difference(before, after)
     for label, shown, other in ((a, before, after), (b, after, before)):

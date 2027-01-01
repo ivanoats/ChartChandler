@@ -34,12 +34,13 @@ def question(pdf, _names, _case_id):
 
 def plan(secret, practice):
     # Two targets per family and kind, on opposite halves of the map and lists.
+    groups = 2**256 // 6  # Only complete six-slot groups fit the 64-digit seed.
     for index, family in enumerate(judgment_score.FAMILIES):
         flip = int(digest([secret, family, "split"]), 16) % 2
         for group, kind in enumerate(judgment_score.KINDS):
             for half in range(1 if practice else 2):
                 seed = int(digest([secret, family, kind, half]), 16)
-                seed = seed - seed % 6 + 3 * half + index
+                seed = (seed // 6 % groups) * 6 + 3 * half + index
                 yield f"{seed:064x}", kind, "A" if (half ^ flip ^ group) else "B"
 
 
@@ -77,7 +78,7 @@ def _gallery(root, key):
 
 
 JUDGMENT = packets.Screen(
-    "critic-judgment-1", judgment.render_pair, judgment_ink, judgment_score, question, _gallery,
+    "critic-judgment-2", judgment.render_pair, judgment_ink, judgment_score, question, _gallery,
     protocol_dependencies=(holdout_score, visual_score, judgment_ink, holdout_ink, challenge, judgment, vector, typefaces,
                            pdf_support, packets, judgment_codes, sys.modules[__name__]),
     plan=plan, verify_set=verify_set,
