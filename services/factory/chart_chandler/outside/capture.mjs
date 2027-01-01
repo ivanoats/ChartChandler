@@ -70,7 +70,7 @@ function readPage() {
     if (texts.length + boxes.length > 1500) { truncated = true; return; }
     const svg = element instanceof SVGElement;
     // A transform changes the painted size but not the font size the browser reports.
-    let opacity = 1, matrix = new DOMMatrix(), painted = false, grouped = false, cutout = parseFloat(style.webkitTextStrokeWidth) > 0;
+    let opacity = 1, matrix = new DOMMatrix(), painted = false, grouped = false, cutout = Number.parseFloat(style.webkitTextStrokeWidth) > 0;
     for (let e = element; e; e = e.parentElement) {
       const {opacity: own, transform, scale: resize, display, backgroundColor, backgroundImage, backgroundClip, filter, mixBlendMode} = getComputedStyle(e);
       opacity *= Number(own);
@@ -87,11 +87,11 @@ function readPage() {
     const unit = Math.hypot(drawn.c, drawn.d) * (svg ? 1 : element.currentCSSZoom ?? 1);
     const entry = {
       text: text.slice(0, 80), at: describe(element), opacity, grouped, cutout,
-      size: parseFloat(style.fontSize) * unit * scale, weight: Number(style.fontWeight),
+      size: Number.parseFloat(style.fontSize) * unit * scale, weight: Number(style.fontWeight),
       color: svg ? style.fill : style.webkitTextFillColor || style.color,
       shadow: style.textShadow !== "none",
       // SVG labels draw their halo as a stroke, half of it outside the letter.
-      halo: svg && style.stroke !== "none" ? style.stroke : null, haloWidth: svg ? parseFloat(style.strokeWidth) * unit * scale / 2 : 0,
+      halo: svg && style.stroke !== "none" ? style.stroke : null, haloWidth: svg ? Number.parseFloat(style.strokeWidth) * unit * scale / 2 : 0,
       inkOpacity: svg ? Number(style.fillOpacity) : fade, haloOpacity: svg ? Number(style.strokeOpacity) : 1,
       disabled: !!element.closest(":disabled,[aria-disabled=true]"),
     };
@@ -112,7 +112,9 @@ function readPage() {
     for (const part of ["::before", "::after"]) {
       const {content, display, visibility, opacity} = getComputedStyle(e, part);
       if (content === "none" || content === "normal" || display === "none" || visibility !== "visible" || opacity === "0") continue;
-      const words = content.replace(/url\("[^"]*"\)|[\w-]+-gradient\(.*\)|(no-)?(open|close)-quote| \/ ".*$/g, "");
+      // Only quoted words, counters and attributes are text. What follows a slash is read aloud, not drawn.
+      const drawn = content.split(" / ")[0].replaceAll(/url\("[^"]*"\)/g, "");
+      const words = (drawn.match(/"[^"]*"/g) ?? []).join("") + (/(counters?|attr)\(/.test(drawn) ? "1" : "");
       if (readable(words, e) && shown(e.getBoundingClientRect())) generated++;
     }
   }
@@ -123,7 +125,7 @@ function readPage() {
     const text = (filled || field.placeholder || "").replace(/\s+/g, " ").trim();
     if (truncated || wordless.includes(field.type) || !readable(text, field)) continue;
     const r = field.getBoundingClientRect(), edge = getComputedStyle(field);
-    const inset = side => parseFloat(edge[`padding${side}`]) + parseFloat(edge[`border${side}Width`]);
+    const inset = side => Number.parseFloat(edge[`padding${side}`]) + Number.parseFloat(edge[`border${side}Width`]);
     keep(field.type === "password" ? "Password" : text, field, filled ? edge : getComputedStyle(field, "::placeholder"),
       [new DOMRect(r.left + inset("Left"), r.top + inset("Top"), r.width - inset("Left") - inset("Right"), r.height - inset("Top") - inset("Bottom"))],
       filled ? 1 : Number(getComputedStyle(field, "::placeholder").opacity));
