@@ -189,7 +189,7 @@ Current work is **7.6**, measuring the review agent in 7.4 after the bounded pla
 | 7.5 · Repair | Bounded label and leader moves with redraw, independent recheck and recovery | Approved changes to type, line weight, color and framing |
 | 7.6 · Evidence | Paired synthetic screens, per-stop comparisons and a [withheld critic set](critic-holdout.md) with a vector baseline and [local recorder](critic-holdout.md#capture-a-local-critic) | Model performance on withheld cases, blind preference and human time per map |
 
-The [screen](critic-holdout.md) pairs 12 unseen maps containing known defects with clean controls. Measure missed defects, wrong targets and false alarms before attempting repair. A separate repair comparison must check new faults and retained improvements. Each model needs its own approved proposal and USD cap. Keep the same assignment and prompts across models, with one isolated turn per map. Compare results only after both lists finish.
+The [obstruction screen](critic-holdout.md) and [visual screen](visual-holdout.md) each pair 12 unseen maps containing known defects with clean controls. The second measures ambiguous stop association and weak route hierarchy without giving the critic coordinates. Measure missed defects, wrong targets and false alarms before attempting repair. A separate repair comparison must check new faults and retained improvements. Each model needs its own approved proposal and USD cap. Keep the same assignment and prompts across models, with one isolated turn per map. Compare results only after both lists finish.
 
 ```mermaid
 flowchart TD
