@@ -301,6 +301,9 @@ def review_page(report, url, folder: Path):
 
     if any((v["map"] or {}).get("recolored") for v in views):
         report.skip("Line, point and area colors on the map. A page style fades or recolors the whole map")
+    clear = sorted({i for v in views for i in (v["map"] or {}).get("clear", ())})
+    if clear:
+        report.skip("Colors of partly transparent layers, which mix with what is under them: " + ", ".join(clear[:10]))
     if data["library"] == "gl":
         unread = sorted({i for v in views for i in (v["map"] or {}).get("unread", ())})
         if unread:

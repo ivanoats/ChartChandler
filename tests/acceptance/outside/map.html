@@ -18,6 +18,7 @@ header{padding:.75rem 1rem}h1{font-size:1.25rem;margin:0}p{margin:.25rem 0}
 <p><span style="background:currentColor;-webkit-text-fill-color:var(--paper)">Free to walk</span></p>
 <div style="background:#000"><p style="opacity:.5;color:#000;background:#fff">Open all year</p></div>
 <label id="area">Area <select><option>North shore</option><option>South shore</option></select></label></header>
+<canvas tabindex="0" aria-label="Tide chart" width="200" height="40"></canvas>
 <div id="map"></div>
 <script type="module">
 import {Map as GLMap, NavigationControl, Marker, setWorkerUrl} from "/lib/maplibre-gl.mjs";
@@ -45,9 +46,9 @@ const map = new GLMap({
     layers: [
       {id: "ground", type: "background", paint: {"background-color": dark ? "#1b2b38" : "#eef1ea"}},
       {id: "shore", type: "line", source: "walks", filter: ["==", ["get", "kind"], "shore"],
-        paint: {"line-width": 4, "line-color": has("color-vision") ? "#c8553d" : "#0b5cad"}},
+        paint: {"line-width": 4, "line-color": has("color-vision") || has("clear") ? "#c8553d" : "#0b5cad"}},
       {id: "ridge", type: "line", source: "walks", filter: ["==", ["get", "kind"], "ridge"],
-        paint: {"line-width": 4, "line-color": has("color-vision") ? "#7f8a1f" : "#e07b00"}},
+        paint: {"line-width": 4, "line-color": has("color-vision") || has("clear") ? "#7f8a1f" : "#e07b00", "line-opacity": has("clear") ? .4 : 1}},
       {id: "stop-names", type: "symbol", source: "stops",
         layout: {"text-field": ["get", "name"], "text-font": ["sans-serif"], "text-offset": [0, 1.2],
           "text-size": has("text-size") ? ["get", "size"] : ["interpolate", ["linear"], ["zoom"], 8, 13, 16, 17]},
@@ -59,7 +60,8 @@ const map = new GLMap({
     ],
   },
 });
-if (!has("keyboard")) map.addControl(new NavigationControl());
+if (has("bare")) map.getCanvas().title = "Arrow keys move the map";
+else if (!has("keyboard")) map.addControl(new NavigationControl());
 else document.querySelector("#map").insertAdjacentHTML("beforeend",
   '<button aria-label="Zoom in" style="position:absolute;top:0;left:0;z-index:2">+</button>'); // does nothing
 if (has("page-contrast")) document.querySelector("#note").style.color = "#b9bec3";
