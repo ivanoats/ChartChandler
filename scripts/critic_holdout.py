@@ -39,6 +39,8 @@ class Screen:
     question: Callable
     gallery: Callable
     protocol_dependencies: tuple[ModuleType, ...] = ()
+    plan: Callable | None = None
+    verify_set: Callable | None = None
 
     def __post_init__(self):
         if type(self.pairs) is not int or self.pairs < 2 or self.pairs % 2:
@@ -62,6 +64,9 @@ class Screen:
 def schedule(secret, practice, *, screen=None):
     """Balance each fault class between two sessions without putting twins together."""
     screen = screen or OBSTRUCTION
+    if screen.plan is not None:
+        yield from screen.plan(secret, practice)
+        return
     for kind in screen.scorer.KINDS:
         # Rank independently of both map content and packet display order.
         order = sorted(range(screen.pairs), key=lambda i, group=kind: digest([secret, "assignment", group, i]))
@@ -209,6 +214,8 @@ def _generate(root, secret, screen):
     cases = sorted(_cases(secret, practice, screen), key=lambda case: case[1]["id"])
     if len({case[2]["image_sha256"] for case in cases}) != len(cases):
         raise ValueError("Repeated critic image")
+    if screen.verify_set is not None:
+        screen.verify_set(cases, practice)
     for side, row, packet, png, pdf in cases:
         key.append(row)
         baseline.append(_automatic(row, pdf, screen))

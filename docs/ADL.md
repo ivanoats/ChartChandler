@@ -215,3 +215,7 @@ The owner confirmed the software user approves the proposed models and one combi
 ## Stop association and route hierarchy · 2027-01-01
 
 [ADR-059](adr/059-visual-critic-screen.md) proposes testing a two-stop tie and a weaker walking route on a separate set of matched maps. Check visible changes in the PDF and image, withhold coordinates from the critic and score each task separately.
+
+## Competition along the walk · 2027-01-01
+
+[ADR-060](adr/060-route-competition.md) proposes isolating sustained competition on one walking leg while keeping the legend and walking symbols fixed. Grade the competing layer and the crowded leg separately and together.
