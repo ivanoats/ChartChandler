@@ -128,32 +128,9 @@ function readPage() {
       [new DOMRect(r.left + inset("Left"), r.top + inset("Top"), r.width - inset("Left") - inset("Right"), r.height - inset("Top") - inset("Bottom"))],
       filled ? 1 : Number(getComputedStyle(field, "::placeholder").opacity));
   }
-  // What a person typed or chose is the control's value, not its name.
-  const spoken = e => !e.closest("[aria-hidden=true]");
-  const inside = e => {
-    const nodes = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), parts = [];
-    while (nodes.nextNode()) {
-      const holder = nodes.currentNode.parentElement;
-      if (spoken(holder) && holder.checkVisibility({visibilityProperty: true})) parts.push(nodes.currentNode.data);
-    }
-    return parts.join("").trim();
-  };
-  const own = e => e.matches("input[type=button],input[type=submit],input[type=reset]")
-    ? e.value || (e.type === "button" ? "" : e.type)
-    : e.matches("input[type=image]") ? e.alt : e.matches("input,select,textarea") ? e.placeholder : inside(e);
-  const words = label => {
-    const copy = label.cloneNode(true);
-    copy.querySelectorAll("select,textarea").forEach(control => control.remove());
-    return copy.textContent;
-  };
-  const name = e => (e.getAttribute("aria-label") || e.title || own(e)
-    || (e.getAttribute("aria-labelledby") ?? "").split(/\s+/).map(id => document.getElementById(id)?.textContent ?? "").join("")
-    || [...e.labels ?? []].map(words).join("")
-    || [...e.querySelectorAll("img[alt],svg title,[aria-label]")].filter(spoken)
-      .map(i => i.getAttribute("aria-label") ?? i.alt ?? i.textContent).join("")).trim();
-  const unnamed = [...document.querySelectorAll("button,a[href],input:not([type=hidden]),select,textarea,[role=button]")]
-    .filter(e => visible(e) && shown(e.getBoundingClientRect()) && !name(e))
-    .map(e => ({at: describe(e), box: place(e.getBoundingClientRect())}));
+  const controls = [...document.querySelectorAll("button,a[href],input:not([type=hidden]),select,textarea,[role=button]")]
+    .filter(e => visible(e) && shown(e.getBoundingClientRect()));
+  window.__outsideControls = controls;
   const markers = [...document.querySelectorAll(".maplibregl-marker,.mapboxgl-marker,.leaflet-marker-icon")]
     .filter(e => visible(e) && shown(e.getBoundingClientRect()));
   document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== sheet);
@@ -166,7 +143,7 @@ function readPage() {
   const body = document.body.innerText;
   const line = body.split("\n").find(t => /©|\(c\)\s|copyright|attribution|openstreetmap|(data|map|tiles|imagery)\s*(from|by|source|:)|\bsources?\s*[:·–—-]/i.test(t));
   return {
-    texts, truncated, generated, unnamed, markers: stuck, credit: credit || line?.trim().slice(0, 200) || "", body: body.slice(0, 200000),
+    texts, truncated, generated, controls: controls.map(e => ({at: describe(e), box: place(e.getBoundingClientRect())})), markers: stuck, credit: credit || line?.trim().slice(0, 200) || "", body: body.slice(0, 200000),
     frames: document.querySelectorAll("iframe").length, lang: document.documentElement.lang, title: document.title,
   };
 }
@@ -251,16 +228,32 @@ async function settle(page) {
   await page.waitForTimeout(600); // label fades and CSS transitions
 }
 
+// Ask the browser for the name a screen reader gets, which can come from a label, a picture or an attribute.
+async function unnamedControls(page, controls) {
+  const browser = await page.context().newCDPSession(page), unnamed = [];
+  try {
+    for (const [i, control] of controls.entries()) {
+      const {result} = await browser.send("Runtime.evaluate", {expression: `window.__outsideControls[${i}]`});
+      const {nodes: [node]} = await browser.send("Accessibility.getPartialAXTree", {objectId: result.objectId, fetchRelatives: false})
+        .catch(() => { out.notes.push("The names of some controls, which the page replaced while it was read"); return {nodes: []}; });
+      if (node && !node.ignored && !node.name?.value?.trim()) unnamed.push(control);
+    }
+  } finally {
+    await browser.detach();
+  }
+  return unnamed;
+}
+
 async function record(page, size, name, zoom, dark) {
   await settle(page);
   const image = `${name}.png`;
   await page.screenshot({path: join(folder, image)});
-  const read = await page.evaluate(readPage), map = await page.evaluate(readLayers);
+  const {controls, ...read} = await page.evaluate(readPage), unnamed = await unnamedControls(page, controls), map = await page.evaluate(readLayers);
   await page.evaluate(hideText, true);
   await settle(page);
   await page.screenshot({path: join(folder, `${name}-ground.png`)});
   await page.evaluate(hideText, false);
-  out.views.push({name, size, zoom, dark, image, ground: `${name}-ground.png`, ...read, map});
+  out.views.push({name, size, zoom, dark, image, ground: `${name}-ground.png`, ...read, unnamed, map});
 }
 
 async function visitKeyboard(page) {

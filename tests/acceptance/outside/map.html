@@ -70,7 +70,8 @@ if (has("field")) document.querySelector("header").insertAdjacentHTML("beforeend
   '<input aria-label="Search" value="Harbor" style="font-size:7px"><input aria-label="Filter" placeholder="Any beach" style="font-size:16px;color:#888;background:#999"><style>label::after{content:"Harbor only";font-size:6px}#faint::placeholder{color:var(--ink);opacity:.1}</style>'
   + '<input id="faint" aria-label="Town" placeholder="Any town" style="font-size:16px;color:var(--ink);background:var(--paper)">');
 if (has("names")) {
-  if (screen.width < 700) document.querySelector("header").insertAdjacentHTML("beforeend", '<button id="menu"><span aria-hidden="true">+</span></button><button><svg width="9" height="9" aria-label="Share"></svg></button>');
+  if (screen.width < 700) document.querySelector("header").insertAdjacentHTML("beforeend", '<button id="menu"><span aria-hidden="true">+</span></button><button><svg width="9" height="9" aria-label="Share"></svg></button>'
+    + '<label for="find"><img alt="Find" width="9" height="9"></label><input id="find">');
   const label = document.querySelector("#area"), search = document.createElement("input");
   search.value = "Gull Point";
   label.firstChild.remove();
