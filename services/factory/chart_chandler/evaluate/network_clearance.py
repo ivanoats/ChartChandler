@@ -271,6 +271,39 @@ def measure(sheet, control):
     return result
 
 
+def covered_streams(sheet, control, issues=None):
+    """Names whose text or printed background touches a stream stroke, for any print request.
+
+    The combined clearance option verifies exact backgrounds first. Reuse its
+    findings so that one sheet cannot carry two different answers.
+    """
+    names = sorted(label["name"] for label in sheet["labels"])
+    if issues is not None:
+        return [name for name in names if f"Page {sheet['page']}: {name} covers a stream" in issues]
+    streams = union_all([line for role, line in control["objects"].values() if role == "stream"]
+                        + [LineString(coords) for coords in sheet["layers"].get("stream", [])])
+    found = []
+    for label in sheet["labels"]:
+        text = box(*label["box"])
+        # A background belongs to the name it surrounds. Ignore larger panels.
+        marks = [text, *(box(*r) for r in sheet.get("paper_rects", ())
+                         if box(*r).contains(text.centroid) and r[2]-r[0] <= text.bounds[2]-text.bounds[0] + 12
+                         and r[3]-r[1] <= 2*label["size"])]
+        if min(mark.distance(streams) for mark in marks) <= HALF_WIDTH["stream"]:
+            found.append(label["name"])
+    return sorted(found)
+
+
+def stream_report(covered, names):
+    """One sentence for the reviewer. List names until the line gets long, and always give the count."""
+    if not covered:
+        return f"Streams: all {names} stop names clear of every stream."
+    shown = [f"{name} (page {page})" for page, name in covered[:12]]
+    more = len(covered) - len(shown)
+    return (f"Streams: {len(covered)} of {names} stop names cover a stream: " + ", ".join(shown)
+            + (f" and {more} more." if more else "."))
+
+
 def _backgrounds(sheet):
     """Match by painted extents. Rectangle order alone cannot establish association."""
     masks = {}

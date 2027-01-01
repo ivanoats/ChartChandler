@@ -21,6 +21,8 @@ For [combined print clearance](adr/049-road-clearance.md), PRT-03 and GEO-02 ver
 
 For [version 3](adr/051-shoreline-clearance.md), trace the shoreline past both words. LBL-01 checks the actual printed rows, their backgrounds and the full 2.25 pt leader casing against projected and printed water. A stream or shoreline may pass through the empty corner beside a short line. A touch on either printed rectangle still fails. Check whether a longer leader makes the next stop harder to identify.
 
+On every print atlas that draws streams, GEO-02 also says how many stop names cover a stream and lists them by page. This [report](adr/052-stream-report.md) does not need a clearance option and does not change a verdict. Read it before approving a map whose readers need the streams.
+
 ## Design rubric
 Use the [cartographic design guide](cartography.md) to translate each dimension into an observation about the rendered map.
 
