@@ -2,7 +2,7 @@
 
 Revised 2026-12-31 · The [original vision](research-and-original-plan.md#1-original-request-and-product-vision) is a cartographer who can take a brief, make a map, inspect the result and improve it without prompting at each step. The first synthetic example now runs through two revisions and stops for human review. Keep the existing deterministic factory as a comparison and as the authority for geographic and technical checks.
 
-This plan reconciles the original Linux review at `0c65b58` with [issue #2](https://github.com/ivanoats/ChartChandler/issues/2) and the work merged through `042ae73`. Prioritize the remaining ledger and lease risks while completing the S13 synthetic rehearsal. The four evaluation findings add a parallel workstream. They leave release policy unchanged.
+This plan reconciles the original Linux review at `0c65b58` with [issue #2](https://github.com/ivanoats/ChartChandler/issues/2) and the work merged through `042ae73`. Prioritize the remaining ledger and lease risks while completing the S13 synthetic rehearsal. The four evaluation findings formed a parallel workstream, now [merged](#evaluation-work-alongside-phases-1-and-2). They left release policy unchanged.
 
 ## First priority · AI cartography
 
@@ -29,9 +29,9 @@ Keep safety and recovery fixes moving alongside A–C. Finish worker reliability
 |---|---|---|
 | Baseline · S13 | Independently selectable geography, labels and rasterization with matched proofs, attachment checks and sealed replay | Synthetic inputs only, no recruitment |
 | 1 · Worker | Read isolation, bounded contention handling, recoverable diagnostics and versioned local storage | Finish the 1.1 follow-up and preserve race tests |
-| E1 and E2 · Measurement | Instrument the rubric and compare color metrics in separate changes | Independent tests, synthetic scores only |
-| E3 · Diversity | Within-brief comparisons in the operator report | E2 |
-| E4 · Provenance | Offline advisory record, approved 2026-12-31 | No live model access |
+| E1 and E2 · Measurement | Rubric agreement landed in [PR #19](https://github.com/ivanoats/ChartChandler/pull/19) and the second color metric in [PR #20](https://github.com/ivanoats/ChartChandler/pull/20) | Independent tests, synthetic scores only |
+| E3 · Diversity | Within-brief comparisons in the operator report landed in [PR #21](https://github.com/ivanoats/ChartChandler/pull/21) | Built on E2 |
+| E4 · Provenance | Offline advisory record, approved 2026-12-31, landed in [PR #23](https://github.com/ivanoats/ChartChandler/pull/23) | No live model access |
 | 2 · Portability | Font reproducibility, Linux tests, local CI-equivalent checks | Verify remaining gaps after PR #6 |
 | 3 · Documentation | Repository rules and link checks landed in [PR #7](https://github.com/ivanoats/ChartChandler/pull/7) | [One-command setup check](../README.md#quickstart) on clean Linux |
 | 4 · Studio | Helpful errors, isolation, live status and correct coordinates | [Studio browser checks](../scripts/studio-smoke.mjs) |
@@ -72,11 +72,20 @@ Add a `prune` command that lists what it would delete by default and never touch
 
 ## Evaluation work alongside phases 1 and 2
 
-Keep four separately reviewable local milestones. Findings 1 and 2 can proceed in parallel after the reliability work is under test. Finding 3 depends on the verified color metric. Finding 4 has its own contract review. Preserve independent vetoes, the four verdicts including unverified, A6 ownership of oracle expectations and blind seeded faults. Work stays in the Apache core. Leave the QGIS adapter unchanged.
+All four milestones merged by 2026-12-31. They left acceptance thresholds and release policy unchanged. The evidence is synthetic, and the rubric’s reliability among human readers remains unmeasured.
+
+| Milestone | Merged | Decision record |
+| --- | --- | --- |
+| E1 · Rubric reliability | [PR #19](https://github.com/ivanoats/ChartChandler/pull/19) | [ADR-033](adr/033-rubric-reliability.md) |
+| E2 · CIEDE2000 alongside CIE76 | [PR #20](https://github.com/ivanoats/ChartChandler/pull/20) | [ADR-034](adr/034-palette-measurement.md) |
+| E3 · Visual convergence | [PR #21](https://github.com/ivanoats/ChartChandler/pull/21) | [ADR-035](adr/035-visual-convergence.md) |
+| E4 · Advisory provenance | [PR #23](https://github.com/ivanoats/ChartChandler/pull/23) | [ADR-036](adr/036-advisory-provenance.md) |
+
+E3 depended on the color metric from E2, and E4 had its own contract review. The sections below keep the scope each milestone was built to. Later changes must preserve independent vetoes, the four verdicts including unverified, A6 ownership of oracle expectations and blind seeded faults. Work stays in the Apache core. Leave the QGIS adapter unchanged.
 
 ### E1 · Measure rubric reliability before calibration
 
-The [nine-dimension rubric](quality.md) and the four 1–5 pilot constructs are different instruments. The owner decision in [human review](human-review.md) retains its current authority. Synthetic slots cannot establish human agreement.
+Landed in [PR #19](https://github.com/ivanoats/ChartChandler/pull/19). The [agreement guide](rubric-reliability.md) shows how to run it on generated scores. The [nine-dimension rubric](quality.md) and the four 1–5 pilot constructs are different instruments. The owner decision in [human review](human-review.md) retains its current authority. Synthetic slots cannot establish human agreement.
 
 - Version the 0/1/2 scale with provenance marked provisional and uncalibrated. For the original nine-dimension protocol only, keep every applicable dimension at least 1, mean at least 1.5, no blocking fail and the owner requirement. Keep the four authority decisions under ADR-015 separate. Document applicability, single-reviewer uncertainty and the difference from the pilot scale.
 - Store immutable scores keyed by candidate and artifact digest, rubric version, pseudonymous reviewer ID and scoring round. Prevent overwrites, self-pairs and cross-revision pairing. Flag missing applicable scores and disagreements as unresolved for calibration. Keep submissions independent and retain both records. No collection of human data in this phase.
@@ -85,7 +94,7 @@ The [nine-dimension rubric](quality.md) and the four 1–5 pilot constructs are 
 
 ### E2 · Add CIEDE2000 alongside CIE76
 
-[Design ranking](../services/factory/chart_chandler/design/registry.py) and [independent color QA](../services/factory/chart_chandler/evaluate/registry.py) still use CIE76 at the review baseline.
+Landed in [PR #20](https://github.com/ivanoats/ChartChandler/pull/20). At the review baseline, [design ranking](../services/factory/chart_chandler/design/registry.py) and [independent color QA](../services/factory/chart_chandler/evaluate/registry.py) used only CIE76.
 
 - Report both ΔE76 and ΔE00 on every measured color pair. Record CIELAB conversion, reference white, formula version and kL = kC = kH = 1. Verify against published CIEDE2000 pairs including blue rotation and hue wrap, plus a neutral pair, a ranking reversal and a tie.
 - Version the exploration record and dispatch verification by that version. Use unrounded ΔE00 for new candidate ordering and selection with the same stable baseline tie-break. Round only for display. Preserve the historical scoring path and original measurements in [experiments](experiments.md), including 10.41 ΔE76. Add the equivalents and explain any selection changes side by side.
@@ -93,13 +102,13 @@ The [nine-dimension rubric](quality.md) and the four 1–5 pilot constructs are 
 
 ### E3 · Detect visual convergence within a brief
 
-After E2, add a deterministic, offline, read-only evaluator. Group by the same task and geography. Keep the exact sheet-hash grouping. Compare palette roles with ΔE00, corresponding labels and symbols relative to their map frames, and frame positions on the page. Moving a frame alone should count once. State normalization, treatment of missing elements, near-duplicate thresholds and the effective design count definition. Preserve the distances so operators can inspect why candidates clustered.
+Landed in [PR #21](https://github.com/ivanoats/ChartChandler/pull/21) as a deterministic, offline, read-only evaluator. Group by the same task and geography. Keep the exact sheet-hash grouping. Compare palette roles with ΔE00, corresponding labels and symbols relative to their map frames, and frame positions on the page. Moving a frame alone should count once. State normalization, treatment of missing elements, near-duplicate thresholds and the effective design count definition. Preserve the distances so operators can inspect why candidates clustered.
 
 Show per-brief pairwise summaries, the count of candidates with a close neighbor and effective distinct designs in a new operator report version. Test exact copies, a small hue or label shift, genuinely different layouts, order independence and repeatability. Low diversity prompts inspection only. Keep all results out of reader exports and leave sealed reports unchanged.
 
 ### E4 · Review advisory model provenance separately
 
-The [frozen run schema](../spec/v0.3/run-manifest.schema.json) requires a null model. Propose a separate ADR and versioned successor retaining the frozen validator for old evidence. A deterministic record keeps null. Require model identity, immutable revision, prompt or configuration digest and explicit advisory-only status when populated. Document the digest domain, reject incomplete or malformed advice and prevent it from becoming a QA authority. Phase 7 later extends this record to design and repair decisions. Exercise valid, malformed and null examples and replay old fixtures before adoption. No model calls or model conditions are authorized.
+The [frozen run schema](../spec/v0.3/run-manifest.schema.json) requires a null model. [PR #23](https://github.com/ivanoats/ChartChandler/pull/23) added a separate ADR and versioned successor and retained the frozen validator for old evidence. A deterministic record keeps null. Require model identity, immutable revision, prompt or configuration digest and explicit advisory-only status when populated. Document the digest domain, reject incomplete or malformed advice and prevent it from becoming a QA authority. Phase 7 later extends this record to design and repair decisions. Tests exercise valid, malformed and null examples and replay old fixtures. No model calls or model conditions are authorized.
 
 The owner approved [ADR-036](adr/036-advisory-provenance.md) on 2026-12-31. The [v0.4 example](../tests/fixtures/provenance/valid.json) shows how to bind advice to frozen evidence. Model access is recorded in [ADR-045](adr/045-paid-model-access.md). The software user decides the model and spending limit for each run.
 
@@ -291,10 +300,10 @@ Out of scope: an agent that draws geography, writes drawing code, finds data, ap
 
 The local AI experiment can proceed independently. The [launch checklist](launch-checklist.md) tracks the remaining release gates.
 
-- [ ] Review the synthetic print and web pair, and record a decision before benchmark promotion.
-- [x] Approve the San Juan County 2025 Census subset and terms.
-- [x] Record a local decision on the first pair. The reviewer requested a revision.
-- [x] Review the revised San Juan pair. The owner approved both local proofs on 2026-12-31.
+- [ ] Review the synthetic print and web pair, and record a decision before benchmark promotion. This is the two-sheet Juniper Wash workshop, separate from the San Juan maps. The [candidate review record](progress.md#planned-candidate-review--2026-12-30-pacific) shows no owner decision. An owner receipt for each medium, recorded through the [review steps](human-review.md#confirm-locally), would close it.
+- [x] Approve the San Juan County 2025 Census subset and terms. Recorded in [ADR-044](adr/044-san-juan-proof.md) and the [source review](salish-sources.md).
+- [x] Record a local decision on the first pair. The reviewer requested a revision. Recorded in [ADR-044](adr/044-san-juan-proof.md).
+- [x] Review the revised San Juan pair. The owner approved both local proofs on 2026-12-31. Recorded in [ADR-044](adr/044-san-juan-proof.md), with the review file’s digest, and in [PR #32](https://github.com/ivanoats/ChartChandler/pull/32). The receipt stays on the owner’s machine.
 - [ ] Decide whether to expand the bundled typeface set for optional study editions. The standard atlas already uses Liberation.
 - [ ] Say whether selected proof files may be published. Phase 3 will summarize them in the docs unless you approve publishing.
 - Preserve the four synthetic job versions alongside the isolated public proof. Revisit retirement when a workflow has a replacement.
