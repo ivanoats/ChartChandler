@@ -8,9 +8,9 @@ At Fern Steps and Beech Run the lettering and its pale background obscured the s
 
 ## Decision
 
-Record `road_clearance` version `3` for new combined print renders. Keep the request, map scale, frames, stop coordinates, type size and word order. Existing single-line and centered forms remain available. For two words, allow a stepped background made of two adjoining rectangles. Fit each to its own line with 0.05 em on each side. Keep baselines 1.15 em apart. A shorter bottom line aligns left and a shorter top line aligns right. Keep the longer row toward the stop so its leader has a continuous edge to land on.
+Record `road_clearance` version `3` for new combined print renders. Keep the request, map scale, frames, stop coordinates, type size and word order. Existing single-line and centered forms remain available. For two words, allow a stepped background made of two adjoining rectangles. Fit each to its own line with 0.05 em on each side. Keep baselines 1.15 em apart. A shorter bottom line aligns left and a shorter top line aligns right. Attach a leader to the printed edge of the row facing the stop.
 
-Exclude open water when choosing positions. Reserve a 0.2 pt gap outside the fill and allow another 1.125 pt for the half-width of a leader’s casing. Check the full line including the part under the stop. Retain the search limits, direct-label association rules and independent review of fallback positions.
+Exclude open water when choosing positions. Buffer the water polygon by 0.15 pt for the placement boxes and 1.325 pt for the leader centerlines. The latter allows for a casing radius of 1.125 pt and a 0.2 pt gap. Check the full line including the part under the stop. Retain the search limits, direct-label association rules and independent review of fallback positions.
 
 ## Verification and limits
 
