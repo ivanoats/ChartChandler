@@ -46,7 +46,7 @@ services/factory/.venv/bin/python scripts/critic_capture.py prepare runs/trial r
 
 Review `runs/trial/proposal.json`. It binds the set, prompts, installed and runtime model revisions, protocol, adapter and trial location. The full screen allows one inference per map, 24 in total. Practice covers six sheets and cannot qualify. Both use **$0 USD per map job** in provider fees. There are no downloads, hosted calls, repairs, retries or publication. Local compute uses time and power.
 
-Only after the software user approves this exact model, assignment and budget, set `PROPOSAL` to the printed proposal digest and `REVIEWER` to the approving person’s name. The command requires both values on each start. A change of model or assignment needs a separate proposal and approval.
+Only after the software user approves this exact model, assignment and budget, set `PROPOSAL` to the printed proposal digest and `REVIEWER` to the approving person’s name. Use the same reviewer name and digest on every resume. The name records an approval obtained separately. It cannot authenticate the approver. The first confirmed start freezes the recorder and supporting validation code. Keep that checkout for scoring. A change of model or assignment needs a separate proposal and approval.
 
 ```sh
 services/factory/.venv/bin/python scripts/critic_capture.py run runs/trial runs/withheld \
@@ -55,7 +55,9 @@ services/factory/.venv/bin/python scripts/critic_capture.py run runs/trial runs/
 
 The recorder rebuilds the assignment itself. It creates a fresh conversation for each image in sorted order in A, then B. It passes the task, names, centers and response requirements without exposing the list, file paths, results or previous conversations. Each answer includes a short observation and uncertainty statement. A concern that also names another stop is invalid.
 
-To pause after a few new attempts, append `--limit 2`. Repeat the confirmed command to continue. Keep the original trial directory intact. A reservation without a reply counts as missing, even after interruption. Never remove records to retry a sheet. Changed or mismatched evidence stops the run. The live command refuses CI.
+To pause after a few new attempts, append `--limit 2`. Repeat the confirmed command to continue. Keep the original trial directory intact. A reservation without a usable reply counts as missing, even after interruption. A post-reservation check can consume an attempt before inference. A handled failure stops the command. The next confirmed run advances past that sheet. Preserve an abandoned directory as incomplete. Never remove records to retry a sheet. Changed or mismatched evidence stops the run. The live command refuses CI.
+
+A `.failure` file records a handled error against its reservation. The categories distinguish an unavailable service or timeout, malformed answer JSON and other rejected responses such as incomplete generations. The adapter discards untrusted error text. Parsed JSON with an invalid judgment is retained and scored as invalid. A hard interruption can leave only a `.call` file.
 
 Once both lists have been attempted, obtain the local report offline.
 
@@ -64,7 +66,7 @@ services/factory/.venv/bin/python scripts/critic_capture.py report runs/trial ru
   --proposal "$PROPOSAL" > runs/trial-report.json
 ```
 
-Compare the report with the original set’s `private/baseline.json` only after completing the planned trials. Per-packet times are seconds spent waiting on the transport for a returned answer. Missing replies have no elapsed measurement. Keep the trial, proposal, reports and original answers private. These records can detect changes but cannot authenticate consent or the provider.
+Compare the report with the original set’s `private/baseline.json` only after completing the planned trials. Per-packet times are seconds spent waiting on the transport for a returned answer. Missing replies have no elapsed measurement. Keep the trial, proposal, reports and parsed answers private. These records can detect changes but cannot authenticate consent or the provider.
 
 ## Verify and score
 

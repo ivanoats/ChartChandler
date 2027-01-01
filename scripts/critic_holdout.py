@@ -125,7 +125,7 @@ def _gallery(root, key):
 
 
 @contextmanager
-def _fresh_folder(destination):
+def fresh_folder(destination):
     """Publish only complete directories. Never reuse a prior assignment."""
     destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.exists() or destination.is_symlink():
@@ -140,7 +140,7 @@ def _fresh_folder(destination):
 
 
 def build(root, *, practice=False):
-    with _fresh_folder(root) as staged:
+    with fresh_folder(root) as staged:
         return _generate(staged, PRACTICE if practice else token_hex(32))
 
 
@@ -213,7 +213,8 @@ def _first_difference(a, b):
 
 
 @contextmanager
-def _replay(root, pin):
+def replay_assignment(root, pin):
+    """Yield a verified temporary rebuild and its pinned assignment manifest."""
     manifest = check(root, pin)
     with TemporaryDirectory() as tmp:
         replay = Path(tmp)
@@ -225,7 +226,7 @@ def _replay(root, pin):
 
 
 def reproduce(root, pin):
-    with _replay(root, pin) as (_, manifest):
+    with replay_assignment(root, pin) as (_, manifest):
         return manifest["mode"]
 
 
@@ -233,7 +234,7 @@ def export(root, pin, side, destination):
     """Only release a single list of PNG and request pairs to a local recorder."""
     if side not in ("A", "B") or destination.resolve().is_relative_to(root.resolve()):
         raise ValueError("Choose one list and a separate destination")
-    with _replay(root, pin) as (replay, _), _fresh_folder(destination) as staged:
+    with replay_assignment(root, pin) as (replay, _), fresh_folder(destination) as staged:
         for packet in sorted((replay / side).iterdir()):
             target = staged / packet.name
             target.mkdir()
@@ -242,7 +243,7 @@ def export(root, pin, side, destination):
 
 
 def grade(root, pin, answers):
-    with _replay(root, pin) as (replay, manifest):
+    with replay_assignment(root, pin) as (replay, manifest):
         report = holdout_score.score(read(replay / "private/key.json"), answers)
     return dict(version=VERSION, mode=manifest["mode"], pin=pin, answers_sha256=digest(answers), report=report)
 

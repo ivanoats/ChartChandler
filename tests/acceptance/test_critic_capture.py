@@ -121,6 +121,57 @@ class CriticCapture(TestCase):
             capture.report(self.root, self.dataset, self.expected)
         self.assertEqual(self.runtime.call_count, 6)
 
+    def test_a_packet_id_cannot_escape_the_trial_directory(self):
+        packet = self.questions[0].copy()
+        del packet["sha256"]
+        packet["id"] = "../elsewhere"
+        packet["sha256"] = digest(packet)
+        with patch.object(holdout, "read", side_effect=[packet, *self.questions[1:]]), self.assertRaises(ValueError):
+            capture._packets(self.dataset)
+
+    def test_non_object_progress_blocks_resume(self):
+        self.start(limit=1)
+        (self.root / "progress.json").write_bytes(canonical([]))
+        with self.assertRaises(ValueError):
+            self.start()
+        self.runtime.assert_called_once()
+
+    def test_a_second_capture_cannot_reserve_while_the_directory_is_busy(self):
+        def competing_capture(model, wire, png, deadline):
+            self.runtime.side_effect = self.fake
+            with self.assertRaisesRegex(ValueError, "busy"):
+                self.start(limit=1)
+            return self.fake(model, wire, png, deadline)
+
+        self.runtime.side_effect = competing_capture
+        self.assertEqual(self.start(limit=1)["reserved"], 1)
+        self.runtime.assert_called_once()
+
+    def test_runtime_drift_blocks_both_resume_and_completed_report(self):
+        self.start(limit=1)
+        with patch.object(capture, "_runtime_sha256", return_value="c" * 64), self.assertRaises(ValueError):
+            self.start()
+        self.runtime.assert_called_once()
+        self.assertEqual(self.start()["answered"], 6)
+        with patch.object(capture, "_runtime_sha256", return_value="c" * 64), self.assertRaises(ValueError):
+            capture.report(self.root, self.dataset, self.expected)
+
+    def test_bad_model_output_leaves_evidence_and_is_never_retried(self):
+        self.runtime.side_effect = ValueError("Incomplete or unexpected model reply")
+        with self.assertRaises(ValueError):
+            self.start()
+        failed = self.questions[0]["id"]
+        self.assertEqual([p.stem for p in self.root.glob("*.failure")], [failed])
+        self.runtime.side_effect = self.fake
+        resumed = self.start()
+        self.assertEqual((resumed["reserved"], resumed["answered"], resumed["missing"]), (6, 5, 1))
+        self.assertEqual(set(resumed["failures"]), {failed})
+        self.assertEqual([digest_bytes(c.args[2]) for c in self.runtime.call_args_list],
+                         [q["image_sha256"] for q in self.questions])
+        report = capture.report(self.root, self.dataset, self.expected)
+        self.assertEqual(report["activity"]["failures"], resumed["failures"])
+        self.assertEqual([c["id"] for c in report["report"]["cases"] if c["outcome"] == "missing"], [failed])
+
     def test_losing_the_last_reservation_and_reply_does_not_allow_reissue(self):
         self.start(limit=2)
         for suffix in (".call", ".response"):

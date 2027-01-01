@@ -2,6 +2,7 @@
 import argparse
 from contextlib import contextmanager
 import fcntl
+from importlib.metadata import version
 import json
 import math
 import os
@@ -10,7 +11,9 @@ from pathlib import Path
 from secrets import token_hex
 from time import monotonic
 
-from chart_chandler.agents import holdout_wire, models
+from chart_chandler import agents, contracts
+from chart_chandler.agents import holdout_wire, local_trials, local_vision, models
+from chart_chandler.intake import request
 from chart_chandler.agents.local_trials import _refuse_ci, _write
 from chart_chandler.agents.local_vision import _publish, _recover, _response, revision
 from chart_chandler.agents.models import Ollama
@@ -28,8 +31,10 @@ def _packets(replay):
     for side in ("A", "B"):
         for folder in sorted((replay / side).iterdir()):
             packet = screen.read(folder / "question.json")
+            if not isinstance(packet.get("id"), str) or not re.fullmatch("[0-9a-f]{24}", packet["id"]):
+                raise ValueError("Invalid sheet identifier")
             wire = holdout_wire.wire(packet["request"])
-            packets.append((folder, packet, wire))
+            packets.append(((folder / "map.png").read_bytes(), packet, wire))
     return packets
 
 
@@ -54,9 +59,9 @@ def prepare(root, dataset, pin, model):
         raise ValueError("Choose an installed local model and separate trial folder")
     installed, runtime = revision(model)
     identity = dict(provider="ollama", name=model, revision=installed, runtime_sha256=runtime)
-    with screen._replay(dataset, pin) as (replay, manifest):
+    with screen.replay_assignment(dataset, pin) as (replay, manifest):
         proposal = _terms(root, pin, manifest["mode"], identity, token_hex(16), _packets(replay))
-    with screen._fresh_folder(root) as stage:
+    with screen.fresh_folder(root) as stage:
         _publish(stage / "proposal.json", canonical(proposal))
     return proposal
 
@@ -71,37 +76,50 @@ def _read(path):
 
 
 @contextmanager
-def _trial(root, dataset, expected):
+def _trial(root, dataset, expected, *, scoring=False):
     if root.is_symlink() or not root.is_dir():
         raise ValueError("Use the original trial folder")
     fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise ValueError("Trial is busy in another process") from exc
         proposal = _read(root / "proposal.json")
         if digest(proposal) != expected:
             raise ValueError("Confirm the exact trial proposal")
         pin = proposal["assignment_sha256"]
-        with screen._replay(dataset, pin) as (replay, manifest):
+        with screen.replay_assignment(dataset, pin) as (replay, manifest):
             packets = _packets(replay)
             current = _terms(root, pin, manifest["mode"], proposal["model"], proposal["trial"], packets)
             if digest(current) != expected:
                 raise ValueError("Trial location, transport or questions changed")
-            yield proposal, packets, replay
+            key = screen.read(replay / "private/key.json") if scoring else None
+        # The temporary answer key and paired files are gone before any model access.
+        yield proposal, packets, key
     finally:
         os.close(fd)
+
+
+def _runtime_sha256():
+    """Freeze supporting code at the first confirmed start, including offline decode."""
+    modules = (agents, contracts, request, local_trials, local_vision)
+    files = [Path(__file__), *(Path(module.__file__) for module in modules)]
+    return digest([version("jsonschema"), *(digest_bytes(path.read_bytes()) for path in files)])
 
 
 def _consent(root, expected, reviewer):
     if not isinstance(reviewer, str) or not reviewer.strip():
         raise ValueError("A named software user must confirm the proposal")
-    record = dict(proposal_sha256=expected, reviewer=reviewer, max_cost_usd_per_job=0)
+    record = dict(proposal_sha256=expected, reviewer=reviewer, max_cost_usd_per_job=0,
+                  runtime_sha256=_runtime_sha256())
     path = root / "consent.json"
     if not os.path.lexists(path):
-        if any(p.suffix in {".call", ".response"} for p in root.iterdir()):
+        if any(p.suffix in {".call", ".response", ".failure"} for p in root.iterdir()):
             raise ValueError("Consent missing for an existing attempt")
         _publish(path, canonical(record))
     if canonical(_read(path)) != canonical(record):
-        raise ValueError("Trial consent changed")
+        raise ValueError("Trial consent changed or capture runtime differs")
     return record
 
 
@@ -116,7 +134,7 @@ def _receipt(consent, model, packet, wire):
 
 def _validate_sequence(root, packets, times, consent):
     reserved = [p["id"] for _, p, _ in packets[:len(times)]]
-    files = {p.stem for p in root.iterdir() if p.suffix in {".call", ".response"}}
+    files = {p.stem for p in root.iterdir() if p.suffix in {".call", ".response", ".failure"}}
     if list(times) != reserved or files != set(reserved):
         raise ValueError("Unknown or out-of-order trial record")
     # Write the high-water mark before transport. A crash after reservation
@@ -124,7 +142,7 @@ def _validate_sequence(root, packets, times, consent):
     path = root / "progress.json"
     if os.path.lexists(path):
         progress = screen.read(path) if path.is_file() and not path.is_symlink() else {}
-        if progress.get("consent_sha256") != digest(consent):
+        if not isinstance(progress, dict) or progress.get("consent_sha256") != digest(consent):
             raise ValueError("Mismatched capture progress")
         count = progress.get("reserved")
     else:
@@ -134,9 +152,30 @@ def _validate_sequence(root, packets, times, consent):
         raise ValueError("Missing or changed reservation history")
 
 
+def _record_failure(call, receipt, error):
+    # Never trust or echo arbitrary daemon text as an answer or diagnostic.
+    if isinstance(error, TimeoutError) or isinstance(error.__cause__, OSError):
+        category = "unavailable"
+    elif isinstance(error.__cause__, json.JSONDecodeError):
+        category = "malformed-answer"
+    else:
+        category = "rejected"
+    record = dict(receipt_sha256=digest(receipt), category=category)
+    _publish(call.with_suffix(".failure"), canonical(dict(record, sha256=digest(record))))
+
+
+def _failure(path, receipt):
+    record = _read(path)
+    checksum = record.pop("sha256", None)
+    if (checksum != digest(record) or record.get("receipt_sha256") != digest(receipt)
+            or record.get("category") not in ("unavailable", "malformed-answer", "rejected")):
+        raise ValueError("Invalid failure record")
+    return record["category"]
+
+
 def _scan(root, packets, consent, model):
     """Check the entire journal before resuming. A lost reply still consumes its reservation."""
-    answers, times = [], {}
+    answers, times, failures = [], {}, {}
     for _, packet, wire in packets:
         call, response = _paths(root, packet)
         if not os.path.lexists(call):
@@ -145,7 +184,12 @@ def _scan(root, packets, consent, model):
         if canonical(_read(call)) != canonical(receipt):
             raise ValueError("Changed call reservation")
         times[packet["id"]] = None
-        if os.path.lexists(response):
+        failure = call.with_suffix(".failure")
+        if os.path.lexists(failure):
+            if os.path.lexists(response):
+                raise ValueError("Conflicting failure and response")
+            failures[packet["id"]] = _failure(failure, receipt)
+        elif os.path.lexists(response):
             identity, raw = _recover(call, response, receipt)
             seconds = identity.get("seconds")
             if type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds < 0:
@@ -156,7 +200,7 @@ def _scan(root, packets, consent, model):
     _validate_sequence(root, packets, times, consent)
     activity = dict(planned=len(packets), reserved=len(times), answered=len(answers),
                     missing=len(times)-len(answers), pending=len(packets)-len(times),
-                    cost_usd=0, seconds=times)
+                    cost_usd=0, seconds=times, failures=failures)
     return activity, answers
 
 
@@ -173,29 +217,37 @@ def _permission(root, consent, model):
     _check_model(model)
 
 
+class _LocalCritic(Ollama):
+    def preflight(self, runtime_sha256):
+        """Check the pinned weights and vision support before spending an attempt."""
+        self.resume(dict(revision=runtime_sha256))
+        self._check(monotonic() + 20, True)
+
+
 def _capture(root, consent, model, slot, number):
-    folder, packet, wire = slot
-    png = (folder / "map.png").read_bytes()
+    png, packet, wire = slot
     if digest_bytes(png) != packet["image_sha256"]:
         raise ValueError("Image changed before capture")
     _permission(root, consent, model)
     pins = model["revision"], model["runtime_sha256"]
     # New stateless client for each question. Never pass the set, list or case ID.
-    client = Ollama(model["name"])
-    client.revision = pins[1]
-    # Metadata only. An offline daemon must not consume a sheet.
-    client._check(monotonic() + 20, True)
+    client = _LocalCritic(model["name"])
+    client.preflight(pins[1])
     _permission(root, consent, model)
     receipt = _receipt(consent, model, packet, wire)
     call, response = _paths(root, packet)
     _publish(call, canonical(receipt))
     _write(root / "progress.json", dict(reserved=number, consent_sha256=digest(consent)))
     start = monotonic()
-    identity, raw = client.answer(wire, png, start + 120)
-    seconds = monotonic() - start
-    if (identity["provider"] != "ollama" or identity["name"] != model["name"]
-            or identity["revision"] != pins[1] or revision(model["name"]) != pins):
-        raise ValueError("Model changed during capture")
+    try:
+        identity, raw = client.answer(wire, png, start + 120)
+        seconds = monotonic() - start
+        if (identity["provider"] != "ollama" or identity["name"] != model["name"]
+                or identity["revision"] != pins[1] or revision(model["name"]) != pins):
+            raise ValueError("Model changed during capture")
+    except (ValueError, TimeoutError) as error:
+        _record_failure(call, receipt, error)
+        raise
     _publish(response, _response(receipt, dict(identity, seconds=seconds), raw))
 
 
@@ -221,13 +273,13 @@ def run(root, dataset, expected, reviewer, *, confirm=False, limit=None):
 
 def report(root, dataset, expected):
     """Replay the sealed answers offline only after both lists have been attempted."""
-    with _trial(root, dataset, expected) as (proposal, packets, replay):
+    with _trial(root, dataset, expected, scoring=True) as (proposal, packets, key):
         consent = _read(root / "consent.json")
         _consent(root, expected, consent.get("reviewer"))
         activity, answers = _scan(root, packets, consent, proposal["model"])
         if activity["pending"]:
             raise ValueError("Withhold feedback until both lists are finished")
-        results = holdout_score.score(screen.read(replay / "private/key.json"), answers)
+        results = holdout_score.score(key, answers)
         return dict(version=screen.VERSION, mode=proposal["mode"], pin=proposal["assignment_sha256"],
                     proposal_sha256=expected, model=proposal["model"], answers_sha256=digest(answers),
                     activity=activity, report=results)

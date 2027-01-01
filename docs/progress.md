@@ -403,4 +403,6 @@ The vector detector and paired verifier share PDF conventions. Keep withheld res
 
 The [recorder](critic-holdout.md#capture-a-local-critic) separates proposal, confirmed local capture and offline scoring. Independent tests used only temporary practice maps and an imitation transport. They checked image and question isolation, unapproved calls, model drift, changed storage locations, swapped replies and interrupted reservations. Two interruptions between a reservation and its progress update exposed a recovery gap. Restart now reconciles the outstanding reservation before attempting another sheet.
 
+Review of [PR #50](https://github.com/ivanoats/ChartChandler/pull/50) added independent tests for competing recorders, invalid progress records, unsafe sheet identifiers, changed validation code and an unusable model reply. All five failed before the fixes and passed afterward. Capture now closes the temporary assignment before contacting the model and records handled failures separately from interruptions.
+
 A reserved call with no recoverable reply counts as missing. It cannot earn credit or be repeated. A local model readiness check precedes reservation. Practice results cannot qualify a model. The test harness has no map approval or repair authority. Keep all assignment-specific proposals, responses and scores local.
