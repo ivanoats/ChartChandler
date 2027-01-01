@@ -1,10 +1,11 @@
 """A6. Read the synthetic review plates independently, without seeds or renderer state."""
 from io import BytesIO
 from itertools import combinations
-from math import dist, isclose
+from math import ceil, dist, floor, isclose
 
 import pdfplumber
 from pdfplumber.utils.exceptions import PdfminerException
+from PIL import ImageChops
 from pypdf import PdfReader
 from shapely import LineString, Point, Polygon, box, union_all
 
@@ -12,31 +13,44 @@ from ..pdf_support import raster
 from .atlas import require
 
 
+FRAME = box(30, 78, 590, 388)
+DPI = 144
+PIXELS_PER_PT = DPI / 72
 WIDTHS = {"stream": 1.1, "road": 1.5, "route": 2.5}
-COLORS = {"stream": (.12, .46, .68), "road": (.54, .39, .28), "water": (.65, .83, .9)}
+COLORS = {"stream": (.12, .46, .68), "road": (.54, .39, .28), "route": (.75, .17, .13),
+          "water": (.65, .83, .9)}
 
 
 def _box(mark):
     return box(mark["x0"], mark["top"], mark["x1"], mark["bottom"])
 
 
+def _label_name(rect, words):
+    mask = _box(rect)
+    require(FRAME.contains_properly(mask), "Stop label outside map frame")
+    inside = [w for w in words if mask.intersects(_box(w))]
+    require(len(inside) == 1 and mask.covers(_box(inside[0])), "Expected one name per label")
+    word = inside[0]
+    size = word["size"]
+    require((isclose(size, 11) or isclose(size, 14))
+            and abs(rect["width"] - word["width"] - 4) < .05
+            and abs(rect["height"] - (16*size/11 - 2)) < .05, "Invalid stop label")
+    return word["text"], mask
+
+
 def _labels(page):
+    require((page.width, page.height) == (620, 449)
+            and any(r["stroke"] and _box(r).equals(FRAME) for r in page.rects), "Wrong map frame")
     words = page.extract_words(keep_blank_chars=True, use_text_flow=True, x_tolerance=.25,
                                y_tolerance=.25, extra_attrs=["fontname", "size"])
+    mapped = [w for w in words if FRAME.intersects(_box(w))]
     masks = {}
     for rect in page.rects:
-        if not rect["fill"] or rect["non_stroking_color"] != (1, 1, 1):
-            continue
-        mask = _box(rect)
-        require(box(0, 0, page.width, page.height).covers(mask), "Clipped label")
-        inside = [w for w in words if mask.covers(_box(w))]
-        require(len(inside) == 1, "Expected one name per label")
-        word = inside[0]
-        name, size = word["text"], word["size"]
-        require(name.strip() and name not in masks and (isclose(size, 11) or isclose(size, 14))
-                and abs(rect["width"] - word["width"] - 4) < .05
-                and abs(rect["height"] - (16*size/11 - 2)) < .05, "Invalid stop label")
-        masks[name] = mask
+        if rect["fill"] and rect["non_stroking_color"] == (1, 1, 1):
+            name, mask = _label_name(rect, mapped)
+            require(name.strip() and name not in masks, "Missing or duplicate name")
+            masks[name] = mask
+    require(len(masks) == len(mapped), "Unexpected text inside map frame")
     require(len(masks) >= 4 and all(a.disjoint(b) for a, b in combinations(masks.values(), 2)),
             "Missing or overlapping labels")
     return masks
@@ -56,6 +70,22 @@ def _anchors(page, masks):
     return anchors
 
 
+def _lines(paths, kind):
+    """Check both encodings so changed ink cannot hide a contact."""
+    strokes = []
+    for path in paths:
+        if not path["stroke"]:
+            continue
+        match_width = path["linewidth"] == WIDTHS[kind]
+        match_color = path["stroking_color"] == COLORS[kind]
+        if match_width or match_color:
+            line = LineString(path["pts"])
+            if line.intersects(FRAME):  # Exclude legend swatches.
+                require(match_width and match_color, "Unexpected network stroke")
+                strokes.append(line)
+    return union_all(strokes)
+
+
 def _read(pdf):
     try:
         doc = pdfplumber.open(BytesIO(pdf))
@@ -67,8 +97,7 @@ def _read(pdf):
         masks = _labels(page)
         anchors = _anchors(page, masks)
         paths = page.curves + page.lines
-        layers = {kind: union_all([LineString(c["pts"]) for c in paths if c["stroke"] and c["linewidth"] == width])
-                  for kind, width in WIDTHS.items()}
+        layers = {kind: _lines(paths, kind) for kind in WIDTHS}
         layers["water"] = union_all([Polygon(c["pts"]) for c in page.curves
                                      if c["fill"] and c["non_stroking_color"] == COLORS["water"]])
         require(all(not g.is_empty and g.is_valid for g in layers.values()), "Missing or invalid geography")
@@ -102,19 +131,41 @@ def _translation(clean, altered):
     require(dist(motion, (text[4]-new_text[4], text[5]-new_text[5])) < .01, "Expected a rigid label move")
 
 
-def _lost_ink(clean, altered, mask, kind):
+def _matches(pixel, rgb):
+    """Allow antialiasing within 16 RGB units of the feature ink."""
+    return dist(pixel, rgb) <= 16
+
+
+def _pixels(mask):
+    return tuple(v * PIXELS_PER_PT for v in mask.bounds)
+
+
+def _check_raster(clean, altered, old_mask, mask, kind, hidden):
+    before, after = (raster(raw, 0, DPI) for raw in (clean, altered))
+    require(before.size == after.size, "Raster size changed")
+    delta = ImageChops.difference(before, after)
+    for region in (old_mask, mask):
+        left, top, right, bottom = _pixels(region)
+        # Allow a single antialiased edge pixel outside each painted rectangle.
+        delta.paste(0, (floor(left)-1, floor(top)-1, ceil(right)+1, ceil(bottom)+1))
+    require(delta.getbbox() is None, "Unexpected changes outside moved label")
+
     # Confirm the feature really disappeared in the final drawing. Geometry alone
     # could count a stream already hidden under a different feature or drawn on top.
     rgb = tuple(round(v * 255) for v in COLORS[kind])
-    before, after = (raster(raw, 0, 144, mask.bounds) for raw in (clean, altered))
-    lost = sum(dist(p, rgb) <= 16 and dist(q, rgb) > 16
-               for p, q in zip(before.get_flattened_data(), after.get_flattened_data(), strict=True))
-    require(lost >= 8, "No visible loss of feature ink")
+    clip = tuple(round(value) for value in _pixels(mask))
+    original = before.crop(clip).get_flattened_data()
+    revised = after.crop(clip).get_flattened_data()
+    lost = sum(_matches(p, rgb) and not _matches(q, rgb) for p, q in zip(original, revised, strict=True))
+    # Thin strokes have a higher share of antialiased edge pixels than fills.
+    area = hidden.area if kind == "water" else hidden.length * WIDTHS[kind]
+    fraction = 2/3 if kind == "water" else 1/3
+    require(lost >= max(8, fraction * area * PIXELS_PER_PT**2), "No substantial visible loss of feature ink")
 
 
 def verify(clean: bytes, altered: bytes, kind: str) -> str:
     """Derive the one moved stop from paired drawings, then check the claimed class."""
-    require(kind in COLORS, "Unknown defect class")
+    require(kind in ("stream", "road", "water"), "Unknown defect class")
     original, anchors, layers = _read(clean)
     changed, revised, _ = _read(altered)
     require(anchors == revised, "Stop identities or associations changed")
@@ -129,5 +180,5 @@ def verify(clean: bytes, altered: bytes, kind: str) -> str:
             require(changed[name].distance(layer) > limit, "More than one defect")
     hidden = layers[kind].intersection(changed[name])
     require(hidden.area >= 40 if kind == "water" else hidden.length >= 6, "Insufficient coverage")
-    _lost_ink(clean, altered, changed[name], kind)
+    _check_raster(clean, altered, original[name], changed[name], kind, hidden)
     return name

@@ -41,8 +41,8 @@ class HoldoutScore(unittest.TestCase):
         self.assertEqual([row["outcome"] for row in result["cases"]],
                          ["wrong_feature", "false_alarm", "wrong_kind", "abstained", "clear", "missing"])
         self.assertEqual(result["faults"], dict(total=3, hits=0, misses=3, wrong_feature=1, wrong_kind=1,
-                                                clear=1, abstained=0, missing=0, recall=0))
-        self.assertEqual(result["controls"], dict(total=3, clear=0, false_alarms=1, abstained=1, missing=1,
+                                                clear=1, abstained=0, missing=0, invalid=0, recall=0))
+        self.assertEqual(result["controls"], dict(total=3, clear=0, false_alarms=1, abstained=1, missing=1, invalid=0,
                                                   false_alarm_rate=1/3, clear_rate=0))
         self.assertEqual(result["pairs"]["correct"], 0)
 
@@ -78,10 +78,53 @@ class HoldoutScore(unittest.TestCase):
         with self.assertRaises(ValueError):
             score(key, answers * 2)
 
-    def test_reject_foreign_or_malformed_replies(self):
+    def test_reject_unbound_or_structurally_corrupt_replies(self):
         key, answers = sample()
-        for change in (dict(id="foreign"), dict(sha256=answers[1]["sha256"]), dict(verdict="yes"),
-                       dict(verdict="abstain"), dict(verdict="clear"), dict(kind=None), dict(kind="river"),
-                       dict(feature=[]), dict(feature="Other"), dict(feature=None), dict(extra=True)):
+        for change in (dict(id="foreign"), dict(sha256=answers[1]["sha256"]), dict(extra=True)):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 score(key, [answers[0] | change])
+        for field in answers[0]:
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                score(key, [{k: v for k, v in answers[0].items() if k != field}])
+
+    def test_bound_but_invalid_findings_count_as_incomplete_and_keep_other_scores(self):
+        key, answers = sample(4)
+        for change in (dict(verdict="yes"), dict(verdict="abstain"), dict(verdict="clear"),
+                       dict(kind=None), dict(kind="river"), dict(feature=[]), dict(feature="Other"),
+                       dict(feature=None), dict(verdict="clear", kind=None),
+                       dict(verdict="abstain", feature=None)):
+            with self.subTest(change=change):
+                result = score(key, [answers[0] | change, *answers[1:]])
+                self.assertEqual(result["cases"][0]["outcome"], "invalid")
+                self.assertEqual(result["faults"]["invalid"], 1)
+                self.assertEqual(result["faults"]["misses"], 1)
+                self.assertEqual(result["by_kind"]["stream"]["invalid"], 1)
+                self.assertEqual(result["by_kind"]["stream"]["recall"], .75)
+                self.assertEqual(result["pairs"]["correct"], 11)
+                self.assertFalse(result["screen"]["complete"])
+                self.assertFalse(result["screen"]["criteria_met"])
+
+    def test_invalid_or_abstained_control_cannot_clear_the_screen(self):
+        key, answers = sample(4)
+        for change, expected in ((dict(feature="Wharf"), "invalid"), (dict(verdict="abstain"), "abstained")):
+            with self.subTest(change=change):
+                result = score(key, [answers[0], answers[1] | change, *answers[2:]])
+                self.assertEqual(result["controls"][expected], 1)
+                self.assertEqual(result["controls"]["clear_rate"], 11/12)
+                self.assertEqual(result["controls"]["false_alarms"], 0)
+                self.assertEqual(result["pairs"]["correct"], 11)
+                self.assertFalse(result["screen"]["complete"])
+                self.assertFalse(result["screen"]["criteria_met"])
+
+    def test_each_class_must_meet_three_quarters_without_rounding_down(self):
+        for kind in ("stream", "road", "water"):
+            key, answers = sample(7)
+            layer = [reply for reply in answers if reply["kind"] == kind]
+            for reply in layer[:2]:
+                reply.update(verdict="clear", feature=None, kind=None)
+            result = score(key, answers)
+            with self.subTest(kind=kind):
+                self.assertEqual(result["by_kind"][kind]["recall"], 5/7)
+                self.assertGreater(result["faults"]["recall"], .75)
+                self.assertTrue(result["screen"]["complete"])
+                self.assertFalse(result["screen"]["criteria_met"])

@@ -72,7 +72,7 @@ def _outcome(case, answer):
     if answer["verdict"] in ("clear", "abstain") and feature is None and kind is None:
         return "clear" if answer["verdict"] == "clear" else "abstained"
     if answer["verdict"] != "concern" or kind not in KINDS or feature not in (*case["names"], "route", "sheet"):
-        raise ValueError("Malformed finding")
+        return "invalid"
     if case["target"] is None:
         return "false_alarm"
     # Classify once. A wrong stop takes precedence over the wrong layer.
@@ -86,11 +86,11 @@ def _faults(counts):
     hits = counts["hit"]
     return dict(total=total, hits=hits, misses=total-hits, wrong_feature=counts["wrong_feature"],
                 wrong_kind=counts["wrong_kind"], clear=counts["clear"], abstained=counts["abstained"],
-                missing=counts["missing"], recall=hits/total if total else None)
+                missing=counts["missing"], invalid=counts["invalid"], recall=hits/total if total else None)
 
 
 def score(key, answers):
-    """Denominators include all scheduled cases. Missing answers cannot improve the screen."""
+    """Reject broken packet bindings. Keep invalid judgments in the assigned denominators."""
     cases = _assignment(key)
     replies = _index(answers, ANSWER_FIELDS)
     if replies.keys() - cases.keys():
@@ -115,13 +115,13 @@ def score(key, answers):
     total = controls.total()
     matched = sum(n == 2 for n in correct.values())
     clean = dict(total=total, clear=controls["clear"], false_alarms=controls["false_alarm"],
-                 abstained=controls["abstained"], missing=controls["missing"],
+                 abstained=controls["abstained"], missing=controls["missing"], invalid=controls["invalid"],
                  false_alarm_rate=controls["false_alarm"]/total, clear_rate=controls["clear"]/total)
     # Four pairs allow one miss per layer at 75%. Do not trade false alarms on
     # clean maps or skipped assignments for recall. This only screens for further study.
     covered = all(c.total() >= MIN_PAIRS for c in groups.values())
     sufficient = all(c["hit"] >= c.total() * MIN_RECALL for c in groups.values())
-    complete = not (faults["missing"] + faults["abstained"] + controls["missing"] + controls["abstained"])
+    complete = not any(faults[k] or controls[k] for k in ("missing", "abstained", "invalid"))
     screen = dict(min_pairs_per_kind=MIN_PAIRS, min_recall_per_kind=MIN_RECALL, max_false_alarms=0, complete=complete,
                   criteria_met=covered and sufficient and complete and controls["false_alarm"] == 0)
     return dict(faults=_faults(faults), controls=clean, pairs=dict(total=total, correct=matched, accuracy=matched/total),

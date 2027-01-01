@@ -3,18 +3,23 @@ from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 
 from reportlab.pdfgen.canvas import Canvas
 
 from chart_chandler.evaluate.holdout_ink import detect, names, verify
+from chart_chandler.pdf_support import raster
 from chart_chandler.renderers.print.challenge import render_pair
 
 
-def plate(*moved, overprint=False, offset=0, stream_start=45, mark=False):
+def plate(*moved, overprint=None, offset=0, stream_start=45, mark=False, rise=120,
+          color=(.12, .46, .68), width=1.1, caption=False, route=False):
     buf = BytesIO()
-    c = Canvas(buf, pagesize=(480, 180), invariant=1)
-    c.setStrokeColorRGB(.12, .46, .68)
-    c.setLineWidth(1.1)
+    c = Canvas(buf, pagesize=(620, 449), invariant=1)
+    c.rect(30, 61, 560, 310)
+    c.translate(0, rise)
+    c.setStrokeColorRGB(*color)
+    c.setLineWidth(width)
     c.line(70, stream_start, 70, 75)
     c.setStrokeColorRGB(.54, .39, .28)
     c.setLineWidth(1.5)
@@ -29,6 +34,10 @@ def plate(*moved, overprint=False, offset=0, stream_start=45, mark=False):
     c.setStrokeColorRGB(.75, .17, .13)
     c.setLineWidth(2.5)
     c.line(70, 90, 400 + offset, 90)
+    if route:
+        c.line(60, 60, 80, 60)
+    if caption:
+        c.drawString(452, 60, "Key")
     for i, name in enumerate(("Blue Ash", "Long Path", "Old Bend", "Rock Cut")):
         x, y = 70 + 110*i, 60 if name in moved else 120
         c.setFillColorRGB(.1, .2, .3)
@@ -39,13 +48,13 @@ def plate(*moved, overprint=False, offset=0, stream_start=45, mark=False):
         c.rect(x-width/2-2, y-7, width+4, 14, stroke=0, fill=1)
         c.setFillColorRGB(.1, .2, .3)
         c.drawString(x-width/2, y-3.8, name)
-    if overprint:
-        # The name does not actually obscure this stroke.
+    if overprint is not None:
+        # Repaint some or all of the line over the stop name.
         c.setStrokeColorRGB(.12, .46, .68)
         c.setLineWidth(1.1)
-        c.line(70, stream_start, 70, 75)
+        c.line(70, overprint, 70, 75)
     if mark:
-        c.drawString(30, 155, "Extra caption")
+        c.drawString(30, 275, "Extra caption")
     c.save()
     return buf.getvalue()
 
@@ -77,10 +86,36 @@ class HoldoutInk(TestCase):
                 verify(before, after, "stream")
 
     def test_geometry_hit_without_visible_ink_loss_is_not_an_experiment(self):
-        altered = plate("Blue Ash", overprint=True)
-        self.assertEqual(detect(altered), [("Blue Ash", "stream")])
-        with self.assertRaisesRegex(ValueError, "visible loss"):
-            verify(plate(overprint=True), altered, "stream")
+        # A 56 pt start leaves a sliver of loss above the old eight-pixel
+        # floor, but too little relative to the obscured length.
+        for start in (45, 56):
+            altered = plate("Blue Ash", overprint=start)
+            self.assertEqual(detect(altered), [("Blue Ash", "stream")])
+            with self.assertRaisesRegex(ValueError, "visible loss"):
+                verify(plate(overprint=start), altered, "stream")
+
+    def test_control_and_destination_must_stay_clear_of_marginalia(self):
+        for bad in (dict(rise=251), dict(rise=1), dict(caption=True)):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "map frame"):
+                verify(plate(**bad), plate("Blue Ash", **bad), "stream")
+
+    def test_network_identity_requires_ink_and_width_and_excludes_the_trail(self):
+        for bad in (dict(color=(.54, .39, .28)), dict(width=1.2)):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "network stroke"):
+                verify(plate(**bad), plate("Blue Ash", **bad), "stream")
+        with self.assertRaisesRegex(ValueError, "More than one defect"):
+            verify(plate(route=True), plate("Blue Ash", route=True), "stream")
+        with self.assertRaisesRegex(ValueError, "Unknown defect"):
+            verify(plate(), plate("Blue Ash"), "route")
+
+    def test_unrelated_pixel_change_outside_both_labels_is_rejected(self):
+        before, after = plate(), plate("Blue Ash")
+        changed = raster(after, 0, 144)
+        changed.putpixel((5, 5), (0, 0, 0))
+        images = [raster(before, 0, 144), changed]
+        with patch("chart_chandler.evaluate.holdout_ink.raster", side_effect=images):
+            with self.assertRaisesRegex(ValueError, "outside moved label"):
+                verify(before, after, "stream")
 
     def test_actual_synthetic_pairs_match_independent_measurements(self):
         for seed, kind in enumerate(("water", "stream", "road")):

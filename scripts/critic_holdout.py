@@ -1,11 +1,15 @@
 """Prepare blinded synthetic print questions and score saved answers. No model transport."""
 import argparse
+from contextlib import contextmanager
 from html import escape
+from importlib.metadata import version
 from io import BytesIO
 import json
 from pathlib import Path
+from platform import python_version
 from random import Random
 from secrets import token_hex
+from shutil import copyfile
 from tempfile import TemporaryDirectory
 
 from chart_chandler.agents.local_vision import _positions
@@ -13,6 +17,8 @@ from chart_chandler.contracts import digest, digest_bytes, save
 from chart_chandler.evaluate import holdout_ink, holdout_score
 from chart_chandler.pdf_support import raster
 from chart_chandler.renderers.print.challenge import render_pair
+from chart_chandler.renderers.print.vector import pdf_versions
+from chart_chandler.renderers.typefaces import FONT_SET
 
 VERSION = "critic-holdout-1"
 KINDS = holdout_score.KINDS
@@ -71,6 +77,8 @@ def _cases(secret, practice):
 def _automatic(row, pdf):
     # One document at a time. No second copy or target is passed to the detector.
     findings = holdout_ink.detect(pdf)
+    if any(kind not in KINDS for _, kind in findings):
+        raise ValueError("Unexpected obstruction outside the task")
     if len(findings) > 1:
         raise ValueError("Ambiguous single-fault comparison")
     feature, kind = findings[0] if findings else (None, None)
@@ -92,13 +100,14 @@ def _gallery(root, key):
     """Only the fixed practice plates have a side-by-side answer view."""
     template = Path(__file__).with_name("critic_practice.html").read_text(encoding="utf8")
     sections = []
+    controls = {row["pair"]: row for row in key if row["target"] is None}
 
     def image(row):
         side = "A" if (root / "A" / row["id"]).is_dir() else "B"
         return f'{side}/{row["id"]}/map.png'
 
     for number, row in enumerate((r for r in key if r["target"]), 1):
-        control = next(r for r in key if r["pair"] == row["pair"] and r["target"] is None)
+        control = controls[row["pair"]]
         feature = {"water": "open water", "road": "a road", "stream": "a stream"}[row["kind"]]
         sections.append(f"""
         <section>
@@ -115,13 +124,33 @@ def _gallery(root, key):
     (root / "index.html").write_text(template.replace("<!-- examples -->", "".join(sections)), encoding="utf8")
 
 
+@contextmanager
+def _fresh_folder(destination):
+    """Publish only complete directories. Never reuse a prior assignment."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError(destination)
+    with TemporaryDirectory(dir=destination.parent) as tmp:
+        staged = Path(tmp) / "staged"
+        staged.mkdir(mode=0o700)
+        yield staged
+        if destination.exists() or destination.is_symlink():
+            raise FileExistsError(destination)
+        staged.rename(destination)
+
+
 def build(root, *, practice=False):
-    return _generate(root, PRACTICE if practice else token_hex(32))
+    with _fresh_folder(root) as staged:
+        return _generate(staged, PRACTICE if practice else token_hex(32))
+
+
+def _versions():
+    return dict(pdf_versions(), python=python_version(), fonts=FONT_SET,
+                pdfplumber=version("pdfplumber"), shapely=version("shapely"))
 
 
 def _generate(root, secret):
     practice = secret == PRACTICE
-    root.mkdir(mode=0o700, parents=True, exist_ok=False)
     private = root / "private"
     private.mkdir(mode=0o700)
     key, baseline = [], []
@@ -137,6 +166,7 @@ def _generate(root, secret):
         save(folder / "question.json", dict(packet, sha256=row["sha256"]))
         (folder / "map.png").write_bytes(png)
         (private / (row["id"] + ".pdf")).write_bytes(pdf)
+    save(private / "seed.json", secret)
     save(private / "key.json", key)
     save(private / "automatic.json", baseline)
     report = holdout_score.score(key, baseline)
@@ -145,7 +175,7 @@ def _generate(root, secret):
         _gallery(root, key)
     manifest = dict(version=VERSION, scorer_sha256=digest_bytes(Path(holdout_score.__file__).read_bytes()),
                     mode="practice" if practice else "withheld",
-                    seed=secret, files=_inventory(root))
+                    tools=_versions(), files=_inventory(root))
     save(root / "manifest.json", manifest)
     return digest(manifest), report
 
@@ -165,23 +195,55 @@ def check(root, pin):
     if root.is_symlink() or (root / "manifest.json").is_symlink():
         raise ValueError("Use the original set folder")
     manifest = read(root / "manifest.json")
-    if digest(manifest) != pin or manifest["version"] != VERSION or _inventory(root) != manifest["files"]:
-        raise ValueError("Set changed or wrong pin")
+    if digest(manifest) != pin or manifest["version"] != VERSION:
+        raise ValueError("Wrong set pin or protocol")
+    recorded = manifest["files"]
+    actual = _inventory(root)
+    if recorded != actual:
+        raise ValueError("Set changed at " + _first_difference(recorded, actual))
+    if manifest["tools"] != _versions():
+        raise ValueError("Toolchain differs from the recorded build")
+    if manifest["scorer_sha256"] != digest_bytes(Path(holdout_score.__file__).read_bytes()):
+        raise ValueError("Scorer changed since the assignment was built")
     return manifest
+
+
+def _first_difference(a, b):
+    return min((k for k in a.keys() | b.keys() if a.get(k) != b.get(k)), default="manifest")
+
+
+@contextmanager
+def _replay(root, pin):
+    manifest = check(root, pin)
+    with TemporaryDirectory() as tmp:
+        replay = Path(tmp)
+        rebuilt, _ = _generate(replay, read(root / "private/seed.json"))
+        if rebuilt != pin:
+            files = read(replay / "manifest.json")["files"]
+            raise ValueError("Replay differs at " + _first_difference(manifest["files"], files))
+        yield replay, manifest
 
 
 def reproduce(root, pin):
-    manifest = check(root, pin)
-    with TemporaryDirectory() as tmp:
-        rebuilt, _ = _generate(Path(tmp) / "replay", manifest["seed"])
-    if rebuilt != pin:
-        raise ValueError("Rebuilt questions, evidence or scoring rules differ")
-    return manifest
+    with _replay(root, pin) as (_, manifest):
+        return manifest["mode"]
+
+
+def export(root, pin, side, destination):
+    """Only release a single list of PNG and request pairs to a local recorder."""
+    if side not in ("A", "B") or destination.resolve().is_relative_to(root.resolve()):
+        raise ValueError("Choose one list and a separate destination")
+    with _replay(root, pin) as (replay, _), _fresh_folder(destination) as staged:
+        for packet in sorted((replay / side).iterdir()):
+            target = staged / packet.name
+            target.mkdir()
+            for filename in ("map.png", "question.json"):
+                copyfile(packet / filename, target / filename)
 
 
 def grade(root, pin, answers):
-    manifest = reproduce(root, pin)
-    report = holdout_score.score(read(root / "private/key.json"), answers)
+    with _replay(root, pin) as (replay, manifest):
+        report = holdout_score.score(read(replay / "private/key.json"), answers)
     return dict(version=VERSION, mode=manifest["mode"], pin=pin, answers_sha256=digest(answers), report=report)
 
 
@@ -191,12 +253,14 @@ def main():
     create = actions.add_parser("build")
     create.add_argument("directory", type=Path)
     create.add_argument("--practice", action="store_true", help="Three public pairs for rehearsal only")
-    verify = actions.add_parser("verify")
-    verify.add_argument("directory", type=Path)
-    verify.add_argument("--pin", required=True)
-    evaluate = actions.add_parser("score")
-    evaluate.add_argument("directory", type=Path)
-    evaluate.add_argument("--pin", required=True)
+    shared = argparse.ArgumentParser(add_help=False)
+    shared.add_argument("directory", type=Path)
+    shared.add_argument("--pin", required=True)
+    actions.add_parser("verify", parents=[shared])
+    release = actions.add_parser("export", parents=[shared])
+    release.add_argument("side", choices=["A", "B"])
+    release.add_argument("destination", type=Path)
+    evaluate = actions.add_parser("score", parents=[shared])
     evaluate.add_argument("answers", type=Path)
     args = parser.parse_args()
     if args.action == "build":
@@ -205,8 +269,12 @@ def main():
     elif args.action == "verify":
         reproduce(args.directory, args.pin)
         print("Reproduced the sealed set.")
+    elif args.action == "export":
+        export(args.directory, args.pin, args.side, args.destination)
     else:
-        print(json.dumps(grade(args.directory, args.pin, read(args.answers)), indent=2))
+        raw = args.answers.read_bytes()
+        report = grade(args.directory, args.pin, json.loads(raw, object_pairs_hook=_distinct))
+        print(json.dumps(dict(report, file_sha256=digest_bytes(raw)), indent=2))
 
 
 if __name__ == "__main__":

@@ -1,5 +1,9 @@
 """Assignment boundaries, offline reproduction and answer binding for Phase 7."""
 from collections import Counter
+from contextlib import redirect_stdout
+from io import StringIO
+import json
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -60,7 +64,10 @@ class HoldoutPackets(TestCase):
         self.assertFalse(report["screen"]["criteria_met"])
         self.assertEqual((root / "index.html").read_text().count("<section>"), 3)
         screen.reproduce(root, pin)
-        for path in (next(root.glob("A/*/map.png")), next(root.glob("B/*/question.json")), root / "private/key.json"):
+        images = sorted(root.glob("A/*/map.png"))
+        prompts = sorted(root.glob("B/*/question.json"))
+        self.assertEqual((len(images), len(prompts)), (3, 3))
+        for path in (images[0], prompts[0], root / "private/key.json"):
             original = path.read_bytes()
             path.write_bytes(original + b" ")
             with self.assertRaises(ValueError):
@@ -68,6 +75,59 @@ class HoldoutPackets(TestCase):
             path.write_bytes(original)
         with self.assertRaises(ValueError):
             screen.grade(root, pin, screen.read(self.root / "private/automatic.json"))
+
+    def test_single_list_export_has_no_twins_or_private_files(self):
+        root = self.root
+        self.assertNotIn("seed", screen.read(root / "manifest.json"))
+        destination = root.parent / "export"
+        screen.export(root, self.pin, "B", destination)
+        expected = {p.relative_to(root / "B") for p in (root / "B").rglob("*") if p.is_file()}
+        actual = {p.relative_to(destination) for p in destination.rglob("*") if p.is_file()}
+        self.assertEqual(actual, expected)
+        self.assertEqual(len(actual), 24)
+        ids = {p.parent.name for p in actual}
+        self.assertTrue(ids.isdisjoint(p.name for p in (root / "A").iterdir()))
+        for item in actual:
+            self.assertIn(item.name, {"question.json", "map.png"})
+            self.assertEqual((root / "B" / item).read_bytes(), (destination / item).read_bytes())
+        for side, path in (("B", root / "out"), ("private", root.parent / "refused")):
+            with self.assertRaises(ValueError):
+                screen.export(root, self.pin, side, path)
+
+    def test_failed_build_cannot_publish_a_partial_set(self):
+        root = self.root.parent / "interrupted"
+        with patch.object(screen, "_automatic", side_effect=ValueError("interrupted")):
+            with self.assertRaisesRegex(ValueError, "interrupted"):
+                screen.build(root, practice=True)
+        self.assertFalse(root.exists())
+
+    def test_reject_changed_membership_tools_or_rebuilt_content(self):
+        root = self.root.parent / "moved"
+        pin, _ = screen.build(root, practice=True)
+        folder = sorted((root / "A").iterdir())[0]
+        moved = root / "B" / folder.name
+        folder.rename(moved)
+        with self.assertRaisesRegex(ValueError, "Set changed"):
+            screen.reproduce(root, pin)
+        moved.rename(folder)
+        with patch.object(screen, "_versions", return_value={}):
+            with self.assertRaisesRegex(ValueError, "Toolchain"):
+                screen.reproduce(root, pin)
+        with patch.object(screen, "TASK", "Drift"):
+            with self.assertRaisesRegex(ValueError, "Replay differs"):
+                screen.reproduce(root, pin)
+
+    def test_cli_binds_both_json_and_exact_file(self):
+        root = self.root.parent / "binding"
+        pin, _ = screen.build(root, practice=True)
+        answers = self.root.parent / "answers.json"
+        answers.write_bytes(b"[ ]\n")
+        argv = ["critic_holdout", "score", str(root), "--pin", pin, str(answers)]
+        with patch.object(sys, "argv", argv), redirect_stdout(StringIO()) as output:
+            screen.main()
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["file_sha256"], digest_bytes(answers.read_bytes()))
+        self.assertEqual(result["answers_sha256"], digest([]))
 
     def test_reject_duplicate_json_fields(self):
         answers = self.root.parent / "bad.json"

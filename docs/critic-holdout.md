@@ -27,6 +27,14 @@ The command uses fresh local randomness and refuses an existing directory. Recor
 
 This tool cannot call a model or grant approval. A live comparison needs separate user approval for its model and USD cap, an isolated capture path and a record of model revision, time, cost and every attempt. The local directory boundary assumes a trusted operator. Never give an agent with filesystem access the set root.
 
+## Export one list at a time
+
+```sh
+services/factory/.venv/bin/python scripts/critic_holdout.py export runs/withheld A runs/session-a --pin "$PIN"
+```
+
+The command creates a new local folder with only that list’s questions and PNGs. It copies from a verified rebuild. Keep the original directory with the operator. The seed and answer key stay under `private`. Never share the parent directory. Use `B` and a different destination for the other session. **No reviewer or model conversation may see both lists.** A comparison of twins would give away the move. Keep class proportions out of prompts. This is a separation procedure for a trusted local operator, without operating system isolation of the reviewer.
+
 ## Verify and score
 
 ```sh
@@ -34,9 +42,9 @@ services/factory/.venv/bin/python scripts/critic_holdout.py verify runs/withheld
 services/factory/.venv/bin/python scripts/critic_holdout.py score runs/withheld --pin "$PIN" runs/answers.json
 ```
 
-Use the same checkout and toolchain. The set pin covers the seed, version, scoring code and file digests. Both commands check the files and rebuild the entire set in temporary storage. Changed evidence or an interrupted build cannot produce a score. Keep answers and reports outside the set. For an offline rehearsal use `runs/practice/private/automatic.json` with the practice directory and practice pin.
+Use the same checkout and toolchain. The set pin covers the private seed file, protocol, font and library versions, scoring code and file digests. Even a comment change to `holdout_score.py` invalidates a pin. Verification, export and scoring check the files and rebuild the entire set in temporary storage. Builds and exports appear at their requested paths only after completion. Changed evidence or an interrupted build cannot produce a score. Keep answers and reports outside the set. For an offline rehearsal use `runs/practice/private/automatic.json` with the practice directory and practice pin.
 
-The answers file contains a JSON array. Copy `id` and `sha256` from each question. The latter covers the canonical question excluding its own digest, including the image hash. A concern needs the exact printed name and `stream`, `road` or `water`. The scorer also records `route` and `sheet` as misdirected concerns. For `clear` or `abstain` both fields must be null. For example, replace the illustrative IDs, digests and stop name below.
+The answers file contains a JSON array. The report binds both the submitted bytes and the parsed answers. Copy `id` and `sha256` from each question. The latter covers the canonical question excluding its own digest, including the image hash. A concern needs the exact printed name and `stream`, `road` or `water`. The scorer also records `route` and `sheet` as misdirected concerns. For `clear` or `abstain` both fields must be null. For example, replace the illustrative IDs, digests and stop name below.
 
 ```json
 [
@@ -45,14 +53,16 @@ The answers file contains a JSON array. Copy `id` and `sha256` from each questio
 ]
 ```
 
+The scorer rejects broken packet bindings, duplicate IDs or JSON fields, unexpected IDs and missing or extra fields. A judgment with a valid binding and field set but an unrecognized name, kind or inconsistent verdict counts as `invalid`. It stays in the denominator and prevents a complete screen.
+
 ## Interpret the results
 
-The independent verifier reads the printed name, its backing and its nearest stop. It compares PDF drawing operations, allows one matching translation of text and backing, and checks the original masks against route, road and stream stroke widths and lake polygons. The altered mask must cover at least 6 pt of a road or stream centerline or 40 square points of lake. At least eight pixels of that feature’s color must disappear at the 144 dpi question resolution. A line painted over a label can fail this last test despite a geometric intersection.
+The independent verifier reads the printed name, its backing and its nearest stop. It compares PDF drawing operations, allows one matching translation of text and backing, and checks the original masks against route, road and stream stroke widths and lake polygons. The altered mask must cover at least 6 pt of a road or stream centerline or 40 square points of lake. At 144 dpi at least eight matching pixels and at least one third of the expected line area or two thirds of the expected lake area must disappear. Only the original and new name rectangles plus their rounding allowance may change. Both rectangles must remain inside the map frame. Background contours and woodland may pass beneath label backgrounds. A line painted over a label can fail the lost-ink test despite a geometric intersection.
 
-The screen requires **at least three exact hits out of four in each class**, zero false alarms and all 24 decisions with no abstentions. This allows one miss per class while ruling out trading spurious repairs for recall. These provisional thresholds qualify a critic for more testing only.
+The screen requires **at least three exact hits out of four in each class**, zero false alarms and all 24 decisions with no abstentions or invalid judgments. This allows one miss per class while ruling out trading spurious repairs for recall. These provisional thresholds qualify a critic for more testing only.
 
-- Recall uses every planted fault. A wrong stop counts before a wrong class. Both count as misses, as do clear, missing and abstained responses on faulty sheets.
-- False alarms are concerns on controls divided by all controls. Read this alongside clear, missing and abstained counts. A missing answer never earns credit. A pair is correct only when both sheets are correct.
+- Recall uses every planted fault. A wrong stop counts before a wrong class. Both count as misses, as do clear, missing, invalid and abstained responses on faulty sheets.
+- False alarms are concerns on controls divided by all controls. Read this alongside clear, missing, invalid and abstained counts. A missing answer never earns credit. A pair is correct only when both sheets are correct.
 - The automatic comparison uses a single PDF and shares geometry conventions with the independent verifier. It does not see the other PDF. A critic gets only pixels and the task. The packet score establishes neither model identity nor human preference.
 - Clean means clear of the tested obstructions. All maps share a template and palette. This exercise cannot establish real-world generalization, repair quality, readability of every label or the usefulness of a map to a walker.
 
