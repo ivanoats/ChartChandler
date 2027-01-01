@@ -137,7 +137,7 @@ def _review_text(report, folder, views):
                 unread["text with a shadow or an unusual color format"] += 1
                 continue
             if row.get("grouped"):
-                unread["see-through text with its own background"] += 1
+                unread["text that a page style fades or recolors together with its background"] += 1
                 continue
             ink, alpha = color[0], color[1] * row["opacity"] * row.get("inkOpacity", 1)
             pixels = _behind(row, pixels)
@@ -296,6 +296,8 @@ def review_page(report, url, folder: Path):
                 measured.add((label, colors))
                 vision_findings(report, view["where"], label, colors)
 
+    if any((v["map"] or {}).get("recolored") for v in views):
+        report.skip("Line, point and area colors on the map. A page style fades or recolors the whole map")
     if data["library"] == "gl":
         unread = sorted({i for v in views for i in (v["map"] or {}).get("unread", ())})
         if unread:

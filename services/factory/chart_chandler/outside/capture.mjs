@@ -62,7 +62,7 @@ function readPage() {
   const visible = e => e.checkVisibility({opacityProperty: true, visibilityProperty: true});
   const texts = [];
   let truncated = false;
-  const keep = (text, element, style, rects) => {
+  const keep = (text, element, style, rects, fade = 1) => {
     // Leave out any part that is covered, clipped or meant for screen readers only.
     const boxes = rects.filter(rect => shown(rect) && element.contains(
       document.elementFromPoint((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2)));
@@ -72,11 +72,12 @@ function readPage() {
     // A transform changes the painted size but not the font size the browser reports.
     let opacity = 1, matrix = new DOMMatrix(), painted = false, grouped = false;
     for (let e = element; e; e = e.parentElement) {
-      const {opacity: own, transform, scale: resize, display, backgroundColor, backgroundImage} = getComputedStyle(e);
+      const {opacity: own, transform, scale: resize, display, backgroundColor, backgroundImage, filter, mixBlendMode} = getComputedStyle(e);
       opacity *= Number(own);
       // See-through text fades together with anything painted behind it in the same element.
       painted ||= backgroundImage !== "none" || !/^transparent$|[,/] ?0\)$/.test(backgroundColor);
-      grouped ||= Number(own) < 1 && (painted || !!e.querySelector("img,svg,canvas,video"));
+      grouped ||= Number(own) < 1 && (painted || !!e.querySelector("img,svg,canvas,video"))
+        || filter !== "none" || mixBlendMode !== "normal";
       if (svg || display === "inline") continue;
       if (transform !== "none") matrix = new DOMMatrix(transform).multiply(matrix);
       if (resize !== "none") matrix = new DOMMatrix().scale(...resize.split(" ").map(Number)).multiply(matrix);
@@ -90,7 +91,7 @@ function readPage() {
       shadow: style.textShadow !== "none",
       // SVG labels draw their halo as a stroke, half of it outside the letter.
       halo: svg && style.stroke !== "none" ? style.stroke : null, haloWidth: svg ? parseFloat(style.strokeWidth) * unit * scale / 2 : 0,
-      inkOpacity: svg ? Number(style.fillOpacity) : 1, haloOpacity: svg ? Number(style.strokeOpacity) : 1,
+      inkOpacity: svg ? Number(style.fillOpacity) : fade, haloOpacity: svg ? Number(style.strokeOpacity) : 1,
       disabled: !!element.closest(":disabled,[aria-disabled=true]"),
     };
     texts.push(...boxes.map(rect => ({...entry, box: place(rect)})));
@@ -113,7 +114,8 @@ function readPage() {
     const r = field.getBoundingClientRect(), edge = getComputedStyle(field);
     const inset = side => parseFloat(edge[`padding${side}`]) + parseFloat(edge[`border${side}Width`]);
     keep(field.type === "password" ? "Password" : text, field, filled ? edge : getComputedStyle(field, "::placeholder"),
-      [new DOMRect(r.left + inset("Left"), r.top + inset("Top"), r.width - inset("Left") - inset("Right"), r.height - inset("Top") - inset("Bottom"))]);
+      [new DOMRect(r.left + inset("Left"), r.top + inset("Top"), r.width - inset("Left") - inset("Right"), r.height - inset("Top") - inset("Bottom"))],
+      filled ? 1 : Number(getComputedStyle(field, "::placeholder").opacity));
   }
   // What a person typed or chose is the control's value, not its name.
   const own = e => e.matches("input[type=button],input[type=submit],input[type=reset]")
@@ -153,6 +155,12 @@ function readLayers() {
   if (!map) return null;
   const surface = map.getCanvas(), canvas = surface.getBoundingClientRect(), v = window.visualViewport;
   const wide = canvas.width / surface.offsetWidth, tall = canvas.height / surface.offsetHeight; // a transform may shrink the map
+  // Page styles can fade or recolor the whole map, so its own colors are not the ones drawn.
+  let recolored = false;
+  for (let e = surface; e; e = e.parentElement) {
+    const {opacity, filter, mixBlendMode} = getComputedStyle(e);
+    recolored ||= Number(opacity) < 1 || filter !== "none" || mixBlendMode !== "normal";
+  }
   const layers = Object.fromEntries(map.getStyle().layers.map(l => [l.id, l]));
   const labels = new Map(), marks = new Map();
   let truncated = false;
@@ -173,7 +181,7 @@ function readLayers() {
       const label = {
         layer: id, text: text.slice(0, 80), size: (layout["text-size"] ?? 16) * tall * v.scale, color: color(paint["text-color"] ?? "#000"),
         opacity: paint["text-opacity"] ?? 1, halo: color(paint["text-halo-color"]), haloWidth: (paint["text-halo-width"] ?? 0) * tall * v.scale,
-        line: g.type.includes("Line"),
+        line: g.type.includes("Line"), grouped: recolored,
         points: points.length ? [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]] : [],
       };
       // Neighboring tiles can return one label twice. The same name elsewhere is another label.
@@ -186,7 +194,7 @@ function readLayers() {
       if (opacity > .2 && !paint[f.layer.type + "-pattern"]) marks.set(f.layer.type + value, {type: f.layer.type, color: value, layer: id});
     }
   }
-  return {truncated, labels: [...labels.values()], marks: [...marks.values()],
+  return {truncated, recolored, labels: [...labels.values()], marks: recolored ? [] : [...marks.values()],
     unread: Object.values(layers).filter(l => ["raster", "custom"].includes(l.type)).map(l => l.id)};
 }
 

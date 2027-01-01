@@ -163,13 +163,13 @@ class WebReview(Folder):
                 return review(address + query, self.folder / (query.replace("?", "-").replace(",", "-") or "clean"),
                               permission="Synthetic")
             first, second, clean, plain = pool.map(run, ["?fault=" + ",".join(groups[0]), "wide?fault=" + ",".join(groups[1]), "", "plain"])
-            shrunk = run("?fault=shrunk,field")
+            shrunk = run("?fault=shrunk,field,faded,text-contrast,color-vision")
             with self.assertRaisesRegex(ValueError, "404"):
                 run("missing")
         self.assertEqual(clean["findings"], [])
         self.assertEqual(len(clean["facts"]["views"]), 8)
         self.assertTrue(clean["facts"]["dark_mode"])
-        self.assertIn("see-through text", " ".join(clean["unchecked"]))
+        self.assertIn("fades or recolors together", " ".join(clean["unchecked"]))
         for group, record in zip(groups, (first, second)):
             self.assertEqual(found(record), {WEB_FAULTS[f] for f in group if f != "send"})
         self.assertIn("Smallest is 8.0 px", reasons(second)["Page text is below 12 px on a desktop screen"])
@@ -185,7 +185,9 @@ class WebReview(Folder):
         sizes = reasons(shrunk)
         self.assertIn("“Harbor”", sizes["Page text is below 12 px on a desktop screen"])
         self.assertIn("Smallest is 7.0 px", sizes["Map text is below 11 px on a desktop screen"])  # drawn at half size
-        self.assertIn("Any beach", " ".join(sizes.values()))
+        for words in ("Any beach", "Any town"):
+            self.assertIn(words, " ".join(sizes.values()))
+        self.assertIn("fades or recolors the whole map", " ".join(shrunk["unchecked"]))  # its planted colors are not judged
         self.assertIn("Text in layer district-name is hard to read against its background", reasons(first))
         for record in (first, second, clean, plain):
             self.assertIn("coordinates are right", record["unchecked"][0])
