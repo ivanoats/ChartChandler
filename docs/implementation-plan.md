@@ -314,7 +314,7 @@ Out of scope: an agent that draws geography, writes drawing code, finds data, ap
 
 ## Phase 8 · Review and improve maps made elsewhere
 
-Proposed 2027-01-01 at the owner's request. This section is a plan only. Building any step needs separate approval.
+Proposed 2027-01-01 at the owner's request. The owner approved the boundary in 8.0 the same day. This section is a plan only. Building any step needs separate approval.
 
 Phases 1 to 7 start from a brief and end with a map the factory drew. This phase starts from a map or a web map codebase that already exists. It adds three features.
 
@@ -379,7 +379,7 @@ The project's own tests and maintainers keep the final say. Note in the pull req
 
 | Step | Waits for | Can start before Phase 7 finishes |
 | --- | --- | --- |
-| 8.0 · Boundary | Owner decision | Yes |
+| 8.0 · Boundary | Approved 2027-01-01, decision record still to write | Yes |
 | 8.1 · Measured review | 8.0 | Yes |
 | 8.1 · Review agent | 7.6 results and permission to show real maps to a model | No |
 | 8.2 · Codebase facts and style checks | 8.0 and the web checks in 8.1 | Yes |
@@ -403,7 +403,9 @@ The local AI experiment can proceed independently. The [launch checklist](launch
 - [ ] Say whether selected proof files may be published. Phase 3 will summarize them in the docs unless you approve publishing.
 - Preserve the four synthetic job versions alongside the isolated public proof. Revisit retirement when a workflow has a replacement.
 - [ ] Review the proposed model and budget as the software user before any real Phase 7 run. A hosted model receives the request text and map images. The first step of Phase 7 does not need this.
-- [ ] Approve the [Phase 8](#phase-8--review-and-improve-maps-made-elsewhere) boundary before building it. Decide whether a model may see real maps and source code, and later whether ChartChandler may push to GitHub after a confirmation.
+- [x] Approve the [Phase 8](#phase-8--review-and-improve-maps-made-elsewhere) boundary. The owner approved it on 2027-01-01. The decision record in 8.0 still has to be written before any code.
+- [ ] Decide whether a model may see real maps and source code. The measured checks in Phase 8 do not need this.
+- [ ] Decide later whether ChartChandler may push to GitHub after a confirmation.
 
 ## What was checked
 
