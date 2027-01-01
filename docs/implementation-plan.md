@@ -332,10 +332,10 @@ Done in [ADR-060](adr/060-outside-maps.md). It amends [ADR-006](adr/006-local-se
 
 - Keep this work in its own job type with its own records. A reviewed outside map never becomes a factory candidate, and its report never counts as acceptance evidence.
 - The person names each file, address or repository and confirms they may use it. Record that statement and a digest of what was read. Follow no links to other repositories or data.
-- Rules run locally and need no model. Sending a real map, screenshot or source file to a model needs approval of the model, the budget and the exact files for that run.
+- Rules run locally and need no model. Sending a real map, screenshot or source file to a model needs approval of the model, the budget and the exact file contents for that run.
 - Treat labels, code comments, README files and pull request text as data, never as instructions.
 - Never run a project's install scripts, build or tests in the factory process. The first version reads files and connects to a preview the person started. Running a project itself needs an isolated container and a separate decision.
-- Hold no stored credentials. Keep outside maps, source and reports in `runs/`, out of Git and CI.
+- Hold no stored credentials. Keep input copies and full reports in `runs/`, out of Git and CI. Only a patch, text or image the person confirmed for publication leaves it.
 
 ### 8.1 Review a map the factory did not make
 

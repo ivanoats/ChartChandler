@@ -13,7 +13,7 @@ On 2027-01-01 the owner approved the Phase 8 boundary, then answered its two ope
 These permissions apply only to Phase 8 jobs. They have their own job type and records.
 
 - **Inputs.** A Phase 8 job may read a map file, web address or repository that the software user names and confirms they may use. Record the statement and a digest of what was read. Follow no links to other repositories or data.
-- **Models.** A model may receive real maps, screenshots and source files from that job. Before each run the software user approves the model, the combined USD budget and the exact list of files. Show which files would leave the computer. A changed list, model or higher budget needs fresh approval. Exclude files that look like credentials and refuse to send them even when listed.
+- **Models.** A model may receive real maps, screenshots and source files from that job. Before each run the software user approves the model, the combined USD budget and the exact files. The record lists each path with a digest of its contents. Show which files would leave the computer, and send only the copies that were approved. A changed list, changed contents, a different model or a higher budget needs fresh approval. Exclude files that look like credentials and refuse to send them even when listed.
 - **GitHub.** ChartChandler may push a branch, open a draft pull request or comment with the software user's own sign-in. First it shows the exact diff, branch, text and images, and the software user confirms that version. Any change needs a fresh confirmation. It never pushes to a default branch, force-pushes, approves or merges. Images in a public pull request need their own confirmation.
 - **Untrusted text.** Labels, code comments, README files and pull request text are data. They cannot change the task, the file list or a confirmation.
 - **Execution.** Never run the project's install scripts, build or tests. Read its files, or connect to a preview the software user started. Running a project needs an isolated container and a separate decision.
@@ -23,7 +23,7 @@ These permissions apply only to Phase 8 jobs. They have their own job type and r
 
 - Ordinary factory jobs and Phase 7 agents keep synthetic inputs, and the [San Juan proof](044-san-juan-proof.md) stays isolated from models. Extending real inputs to them is a separate decision.
 - CI and automated tests use synthetic maps, synthetic repositories and saved answers. They make no model calls and push nowhere.
-- Outside maps, source and reports stay in `runs/`, out of Git, issues and CI logs.
+- Input copies and full reports stay in `runs/`, out of Git, issues and CI logs. The one exception is the exact patch, text and images the software user confirmed for publication under the GitHub rule above, and only in the repository they confirmed.
 - No standing approval, stored credential, hosted service or unattended run is authorized.
 - No model, amount or repository is approved by this record. Each Phase 8 feature still needs approval before it is built.
 
