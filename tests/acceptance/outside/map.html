@@ -1,0 +1,86 @@
+<!doctype html>
+<!-- Synthetic harbor map for the outside map review. ?fault=a,b plants those faults. -->
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Larch Harbor walks</title>
+<link rel="stylesheet" href="/lib/maplibre-gl.css">
+<style>
+:root{color-scheme:light dark;--ink:#1d2733;--paper:#fff}
+@media (prefers-color-scheme:dark){:root{--ink:#eef2f5;--paper:#14202b}}
+body{margin:0;font:16px/1.4 sans-serif;color:var(--ink);background:var(--paper)}
+header{padding:.75rem 1rem}h1{font-size:1.25rem;margin:0}p{margin:.25rem 0}
+#map{height:70vh}.maplibregl-ctrl-attrib{color:#1d2733}
+</style>
+</head>
+<body>
+<header><h1>Larch Harbor walks</h1><p id="note">Three walks from the ferry landing.</p>
+<p><span style="background:currentColor;-webkit-text-fill-color:var(--paper)">Free to walk</span></p>
+<div style="background:#000"><p style="opacity:.5;color:#000;background:#fff">Open all year</p></div>
+<label id="area">Area <select><option>North shore</option><option>South shore</option></select></label></header>
+<div id="map"></div>
+<script type="module">
+import {Map as GLMap, NavigationControl, Marker, setWorkerUrl} from "/lib/maplibre-gl.mjs";
+const faults = (new URLSearchParams(location.search).get("fault") ?? "").split(",");
+const has = name => faults.includes(name);
+const dark = matchMedia("(prefers-color-scheme:dark)").matches;
+const point = (name, x, y, size = 14) => ({type: "Feature", properties: {name, size}, geometry: {type: "Point", coordinates: [x, y]}});
+const line = (kind, c) => ({type: "Feature", properties: {kind}, geometry: {type: "LineString", coordinates: c}});
+const credit = "Larch Harbor survey, synthetic";
+setWorkerUrl?.("/lib/maplibre-gl-worker.mjs");
+const map = new GLMap({
+  container: "map", center: [10, 10], zoom: 12, minZoom: 8, maxZoom: 18,
+  attributionControl: has("attribution") || (has("phone-credit") && screen.width < 700) ? false : {compact: false},
+  keyboard: !has("keyboard"), interactive: !has("keyboard"),
+  style: {
+    version: 8,
+    sources: {
+      stops: {type: "geojson", attribution: credit, data: {type: "FeatureCollection", features: [
+        point("Ferry landing", 10, 10), point("Gull Point", 10.02, 10.01), point("Mill Cove", 9.98, 9.992), point("Mill Cove", 10.02, 9.994, 8), point("Mill Cove", 9.975, 10.014)]}},
+      district: {type: "geojson", data: {type: "Feature", properties: {name: "Old Town"}, geometry: {type: "Polygon",
+        coordinates: [[[9.985, 10.002], [10.005, 10.002], [10.005, 10.018], [9.985, 10.018], [9.985, 10.002]]]}}},
+      walks: {type: "geojson", data: {type: "FeatureCollection", features: [
+        line("shore", [[9.97, 9.985], [10, 10], [10.03, 10.02]]), line("ridge", [[9.97, 10.015], [10.03, 9.985]])]}},
+    },
+    layers: [
+      {id: "ground", type: "background", paint: {"background-color": dark ? "#1b2b38" : "#eef1ea"}},
+      {id: "shore", type: "line", source: "walks", filter: ["==", ["get", "kind"], "shore"],
+        paint: {"line-width": 4, "line-color": has("color-vision") ? "#c8553d" : "#0b5cad"}},
+      {id: "ridge", type: "line", source: "walks", filter: ["==", ["get", "kind"], "ridge"],
+        paint: {"line-width": 4, "line-color": has("color-vision") ? "#7f8a1f" : "#e07b00"}},
+      {id: "stop-names", type: "symbol", source: "stops",
+        layout: {"text-field": ["get", "name"], "text-font": ["sans-serif"], "text-offset": [0, 1.2],
+          "text-size": has("text-size") ? ["get", "size"] : ["interpolate", ["linear"], ["zoom"], 8, 13, 16, 17]},
+        paint: has("text-contrast") ? {"text-color": dark ? "#3d5060" : "#c3c9bd"}
+          : {"text-color": dark ? "#f4f7f9" : "#16222c", "text-halo-width": 1.5, "text-halo-color": dark ? "#1b2b38" : "#ffffff"}},
+      {id: "district-name", type: "symbol", source: "district",
+        layout: {"text-field": ["get", "name"], "text-font": ["sans-serif"], "text-size": 14, "text-allow-overlap": true},
+        paint: {"text-color": has("district") ? (dark ? "#3d5060" : "#c3c9bd") : dark ? "#f4f7f9" : "#16222c"}},
+    ],
+  },
+});
+if (!has("keyboard")) map.addControl(new NavigationControl());
+else document.querySelector("#map").insertAdjacentHTML("beforeend",
+  '<button aria-label="Zoom in" style="position:absolute;top:0;left:0;z-index:2">+</button>'); // does nothing
+if (has("page-contrast")) document.querySelector("#note").style.color = "#b9bec3";
+if (has("scaled")) Object.assign(document.querySelector("#note").style, {scale: ".625", transform: "scale(.8)"}); // 16 px drawn at 8
+if (has("shrunk")) document.querySelector("#map").style.transform = "scale(.5)";
+if (has("faded")) document.querySelector("#map").style.opacity = ".6";
+if (has("field")) document.querySelector("header").insertAdjacentHTML("beforeend",
+  '<input aria-label="Search" value="Harbor" style="font-size:7px"><input aria-label="Filter" placeholder="Any beach" style="font-size:16px;color:#888;background:#999"><style>label::after{content:"Harbor only";font-size:6px}#faint::placeholder{color:var(--ink);opacity:.1}</style>'
+  + '<input id="faint" aria-label="Town" placeholder="Any town" style="font-size:16px;color:var(--ink);background:var(--paper)">');
+if (has("names")) {
+  if (screen.width < 700) document.querySelector("header").insertAdjacentHTML("beforeend", '<button id="menu"><span aria-hidden="true">+</span></button><button><svg width="9" height="9" aria-label="Share"></svg></button>'
+    + '<label for="find"><img alt="Find" width="9" height="9"></label><input id="find">');
+  const label = document.querySelector("#area"), search = document.createElement("input");
+  search.value = "Gull Point";
+  label.firstChild.remove();
+  label.after(search);
+}
+if (has("svg")) document.querySelector("header").insertAdjacentHTML("beforeend",
+  '<svg width="200" height="30"><text y="20" font-size="16" fill="currentColor" fill-opacity=".1">Low tide path</text></svg>');
+if (has("send")) fetch("/collect?token=secret", {method: "POST", body: "x"});
+if (has("errors")) throw new Error("planted failure");
+</script>
+</body>
+</html>

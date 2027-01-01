@@ -1,0 +1,9 @@
+<!doctype html>
+<!-- Synthetic page wider than the screen. Its map takes focus but ignores the keyboard, so the arrow keys scroll the page.
+     Zooming in brings a tile that takes three seconds to arrive. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mill Cove</title></head>
+<body style="font:16px sans-serif;margin:1rem;background:#fff;color:#222"><h1>Mill Cove</h1>
+<div class="leaflet-container" tabindex="0" aria-label="Map" style="width:3000px;height:300px;background:linear-gradient(90deg,#eef1ea,#0b5cad)">
+<div class="leaflet-control-attribution">© Mill Cove survey</div><img id="tile" alt="" width="200" height="200"></div>
+<button tabindex="-1" aria-label="Zoom in" onclick="document.getElementById('tile').src ||= 'tile.svg'">Zoom in</button>
+<p>Two landings.<span style="color:transparent;font-size:4px">Nothing to see</span></p></body></html>

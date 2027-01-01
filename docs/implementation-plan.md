@@ -320,7 +320,7 @@ Phases 1 to 7 start from a brief and end with a map the factory drew. This phase
 
 | Feature | What exists today | What is missing |
 | --- | --- | --- |
-| 8.1 · Review a web or print map | The [rubric](quality.md#design-rubric), PDF and color measurements, browser checks and the 7.4 review agent | Every check expects a factory job with an approved spec and known features. An outside map has neither |
+| 8.1 · Review a web or print map | The [rubric](quality.md#design-rubric), PDF and color measurements, browser checks and the 7.4 review agent. The [measured review](map-review.md) works for print and web maps | The review agent, and a comparison with a person's review of the same map |
 | 8.2 · Read a codebase and suggest map styles | A [style profile](../spec/v0.3/style-profile.schema.json) and a small registry of treatments for synthetic routes | Nothing reads a repository or a MapLibre style, or writes a style for another project |
 | 8.3 · Work on a pull request to a web map codebase | Nothing. [ADR-060](adr/060-outside-maps.md) permits it, and no code exists | Checkout, before and after images, a limited patch and a confirmed push |
 
@@ -338,6 +338,8 @@ Done in [ADR-060](adr/060-outside-maps.md). It amends [ADR-006](adr/006-local-se
 - Hold no stored credentials. Keep input copies and full reports in `runs/`, out of Git and CI. Only a patch, text or image the person confirmed for publication leaves it.
 
 ### 8.1 Review a map the factory did not make
+
+The measured part is built. See [map review](map-review.md) and [ADR-062](adr/062-measured-map-review.md). The review agent still waits for 7.6.
 
 Input is a PDF or image with its intended print size, or a web map at a local address or a public page the person names. The person also says who the map is for and what the reader must do with it. Without that, the report covers legibility only.
 
@@ -380,7 +382,7 @@ The project's own tests and maintainers keep the final say. Note in the pull req
 | Step | Waits for | Can start before Phase 7 finishes |
 | --- | --- | --- |
 | 8.0 · Boundary | Done in [ADR-060](adr/060-outside-maps.md) | Yes |
-| 8.1 · Measured review | 8.0 | Yes |
+| 8.1 · Measured review | Done in [ADR-062](adr/062-measured-map-review.md) | Yes |
 | 8.1 · Review agent | 7.6 results | No |
 | 8.2 · Codebase facts and style checks | 8.0 and the web checks in 8.1 | Yes |
 | 8.2 · Agent-written suggestions | The wider design choices in 7.3 | No |
