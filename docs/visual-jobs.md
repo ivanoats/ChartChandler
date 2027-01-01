@@ -82,4 +82,8 @@ Four workers compete against one balance. For example, a $2 pool can cover only 
 
 For local simulations, `BudgetRehearsal(factory, total_usd)` sets the registry ceiling on first use. Use a disposable factory. Supply a positive planning decision and the original proposal digest to `reserve`, together with its role, exact model name, stable request digest, maximum cost in millionths of a dollar and any original design offer. Retain the same request digest when recovering the same attempt. Use `lookup` with the draft approval ID and request digest to recover the receipt. Call `settle` only with a simulated final amount. Inspect held, spent and available amounts with `status`.
 
+Save the exact planning decision before reserving. After a restart, reload that record. A second confirmation has a new timestamp and cannot recover the original decision.
+
+On `DuplicateRequest`, look up the existing receipt. Verify its decision digest, role, model and ceiling before using it. A changed request or decision is a refusal. On `BudgetBusy`, wait for the writer and look up the request before retrying. A committed reservation remains held. An interrupted transaction that never committed leaves no receipt. A `simulated-` receipt is a lookup key visible to any trusted caller.
+
 Do not use this simulation to dispatch a job or manage real funds. See [what would change on a server](architecture.md#what-would-change-on-a-server).

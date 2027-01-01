@@ -1,14 +1,16 @@
 """A6. Competing workers share a fixed rehearsal budget without dispatching a model."""
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 import json
 from pathlib import Path
+import sqlite3
 from tempfile import TemporaryDirectory
 from threading import Barrier
 from unittest import TestCase
 from unittest.mock import patch
 
 from chart_chandler.agents import budget
-from chart_chandler.agents.rehearsal import BudgetRehearsal
+from chart_chandler.agents.rehearsal import BudgetBusy, BudgetRehearsal, DuplicateRequest
 from chart_chandler.contracts import ROOT, digest
 from chart_chandler.intake import propose
 from chart_chandler.intake.bridge import drafts
@@ -56,6 +58,7 @@ class BudgetTests(TestCase):
     def check_balance(self, held, spent):
         state = self.pool.status()
         self.assertIs(state["live_calls"], False)
+        self.assertIs(state["simulated"], True)
         self.assertEqual(state["limit_microusd"], 2 * USD)
         self.assertEqual(state["held_microusd"], held)
         self.assertEqual(state["spent_microusd"], spent)
@@ -95,17 +98,21 @@ class BudgetTests(TestCase):
         self.assertIsNone(self.pool.lookup(other, request))
         self.assertIsNone(self.pool.lookup(approval, digest("other request")))
         recovered = self.pool.lookup(approval, request)
+        self.assertIs(recovered["simulated"], True)
+        self.assertTrue(original.startswith("simulated-"))
         self.assertEqual(recovered["receipt"], original)
+        with self.assertRaises(ValueError):
+            self.pool.settle(original.encode(), 0)
         self.assertEqual(recovered["ceiling_microusd"], 750_001)
         self.assertIsNone(recovered["final_microusd"])
         self.assertEqual((recovered["role"], recovered["model"]), ("critic", CRITIC))
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DuplicateRequest):
             self.pool.reserve(*args)
         self.check_balance(750_001, 0)
         self.pool.settle(recovered["receipt"], 45_678)
         final = self.pool.lookup(approval, request)
         self.assertEqual((final["receipt"], final["final_microusd"]), (original, 45_678))
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DuplicateRequest):
             self.pool.reserve(*args)
         self.check_balance(0, 45_678)
 
@@ -142,6 +149,57 @@ class BudgetTests(TestCase):
         with self.assertRaises(ValueError):
             self.pool.reserve(*revised, "critic", CRITIC, digest(2), 1)
         self.check_balance(1, 0)
+
+    def test_reconfirmation_and_changed_request_are_not_idempotent_retries(self):
+        self.assertTrue(issubclass(DuplicateRequest, ValueError))
+        request = digest("same request")
+        self.pool.reserve(*self.first, "critic", CRITIC, request, 500)
+        self.pool = BudgetRehearsal(Factory(self.path), 2)
+        again = self.decision(self.first[0]["proposal"]["approval_id"])
+        self.assertEqual(self.first[1], again[1])
+        self.assertNotEqual(self.first[0]["confirmed_at"], again[0]["confirmed_at"])
+        for args in ((*self.first, "critic", CRITIC, request, 501),
+                     (*self.first, "repair", REPAIR, request, 500),
+                     (*again, "critic", CRITIC, digest("new request"), 500)):
+            with self.subTest(role=args[2], cap=args[-1]):
+                with self.assertRaises(ValueError) as raised:
+                    self.pool.reserve(*args)
+                self.assertNotIsInstance(raised.exception, DuplicateRequest)
+        self.check_balance(500, 0)
+
+    def test_busy_writer_does_not_consume_a_reservation(self):
+        self.assertTrue(issubclass(BudgetBusy, RuntimeError))
+        connect = sqlite3.connect
+
+        def impatient(path, **options):
+            return connect(path, **(options | {"timeout": 0}))
+
+        args = (*self.first, "critic", CRITIC, digest(1), USD)
+        with self.factory.store.connect() as other:
+            other.execute("BEGIN IMMEDIATE")
+            with patch.object(sqlite3, "connect", impatient), self.assertRaises(BudgetBusy):
+                self.pool.reserve(*args)
+        self.check_balance(0, 0)
+        self.pool.reserve(*args)
+        self.check_balance(USD, 0)
+
+    def test_interrupt_before_commit_rolls_back_an_insert(self):
+        connect = self.factory.store.connect
+
+        @contextmanager
+        def interrupted():
+            with connect() as db:
+                yield db
+                if db.in_transaction and db.total_changes:
+                    raise InterruptedError("before commit")
+
+        args = (*self.first, "critic", CRITIC, digest(1), USD)
+        with patch.object(self.factory.store, "connect", interrupted), self.assertRaises(InterruptedError):
+            self.pool.reserve(*args)
+        self.pool = BudgetRehearsal(Factory(self.path), 2)
+        self.check_balance(0, 0)
+        self.pool.reserve(*args)
+        self.check_balance(USD, 0)
 
     def test_bad_terms_never_reserve_and_replay_grants_stay_separate(self):
         decision, expected = self.first
