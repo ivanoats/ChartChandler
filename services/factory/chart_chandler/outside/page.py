@@ -315,6 +315,9 @@ def review_page(report, url, folder: Path):
         report.skip("Text and controls inside embedded frames")
     if any(v["truncated"] or (v["map"] or {}).get("truncated") for v in views):
         report.skip("Text after the first 1,500 pieces on the page or 800 labels on the map, in one view")
+    if generated := sum(v.get("generated", 0) for v in views):
+        report.skip(f"Size and contrast of {generated} pieces of text that page styles add before or after other content, "
+                    "counted across all views")
     if data["blocked"]:
         report.skip(f"{data['blocked']} requests that would have sent data from the page. They were held back, "
                     "which may hide a feature")

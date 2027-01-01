@@ -63,6 +63,9 @@ def printed(fault=None, *, rotate=0, cmyk=False, scale=1):
         c.setStrokeColor(HexColor(color))
         c.setLineWidth(size(.1 if fault == "line-width" else 2))
         c.line(*map(size, points))
+    c.setLineWidth(size(8))  # a heavy bar is not its own background
+    c.setStrokeColor(HexColor("#16222c"))
+    c.line(*map(size, (60, 60, 300, 60)))
     c.setFillColor(HexColor("#16222c"))
     c.setFont(font, size(4))
     c.drawString(size(330), size(100), "Covered note")  # the box drawn next hides it

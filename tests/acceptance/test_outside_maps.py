@@ -56,7 +56,7 @@ class PrintReview(Folder):
                 self.assertEqual(record["findings"], [])
                 self.assertIn("too fine to sample, 1 in all", " ".join(record["unchecked"]))
                 facts, = record["facts"]["pages"]
-                self.assertEqual((facts["smallest_text_pt"], facts["lowest_image_ppi"], facts["lines"]), (9, 300, 2))
+                self.assertEqual((facts["smallest_text_pt"], facts["lowest_image_ppi"], facts["lines"]), (9, 300, 3))
 
     def test_faults_survive_an_export_transform(self):
         for fault in ("text-size", "line-width", "image-resolution"):
@@ -187,6 +187,8 @@ class WebReview(Folder):
         self.assertIn("Smallest is 7.0 px", sizes["Map text is below 11 px on a desktop screen"])  # drawn at half size
         for words in ("Any beach", "Any town"):
             self.assertIn(words, " ".join(sizes.values()))
+        self.assertIn("text that page styles add", " ".join(shrunk["unchecked"]))
+        self.assertNotIn("text that page styles add", " ".join(clean["unchecked"]))
         self.assertIn("fades or recolors the whole map", " ".join(shrunk["unchecked"]))  # its planted colors are not judged
         self.assertIn("Text in layer district-name is hard to read against its background", reasons(first))
         for record in (first, second, clean, plain):

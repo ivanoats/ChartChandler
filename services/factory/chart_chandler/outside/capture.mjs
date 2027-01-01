@@ -105,6 +105,16 @@ function readPage() {
     range.selectNodeContents(node);
     keep(text, element, getComputedStyle(element), [...range.getClientRects()]); // one box for each line of wrapped text
   }
+  // Words that a style adds have no text node to measure. Count them so the report can say so.
+  let generated = 0;
+  for (const e of document.body.querySelectorAll("*")) {
+    for (const part of ["::before", "::after"]) {
+      const {content, display, visibility, opacity} = getComputedStyle(e, part);
+      if (content === "none" || content === "normal" || display === "none" || visibility !== "visible" || opacity === "0") continue;
+      const words = content.replace(/url\("[^"]*"\)|[\w-]+-gradient\(.*\)|(no-)?(open|close)-quote| \/ ".*$/g, "");
+      if (readable(words, e) && shown(e.getBoundingClientRect())) generated++;
+    }
+  }
   // The words shown inside a field are not in the document's text.
   const wordless = ["checkbox", "radio", "range", "color", "file", "image", "hidden"];
   for (const field of document.querySelectorAll("input,select,textarea")) {
@@ -145,7 +155,7 @@ function readPage() {
   const body = document.body.innerText;
   const line = body.split("\n").find(t => /©|\(c\)\s|copyright|attribution|openstreetmap|(data|map|tiles|imagery)\s*(from|by|source|:)|\bsources?\s*[:·–—-]/i.test(t));
   return {
-    texts, truncated, unnamed, markers: stuck, credit: credit || line?.trim().slice(0, 200) || "", body: body.slice(0, 200000),
+    texts, truncated, generated, unnamed, markers: stuck, credit: credit || line?.trim().slice(0, 200) || "", body: body.slice(0, 200000),
     frames: document.querySelectorAll("iframe").length, lang: document.documentElement.lang, title: document.title,
   };
 }
