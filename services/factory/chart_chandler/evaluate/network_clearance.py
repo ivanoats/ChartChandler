@@ -160,14 +160,20 @@ def _water(sheet, control):
     """Union the projected fills and actual PDF polygons, including their shores.
 
     A clipped source may contain an isolated vertex or line with no fill.
-    A malformed printed ring is a registration failure, never a clear label.
+    V3 requires valid printed rings. Earlier proofs only registered the
+    shorelines, so omit malformed rings from their optional area metrics.
     """
     fills = [part for kind, geometry in control["objects"].values() if kind == "water"
              for part in get_parts(geometry) if part.area > 0]
+    strict = sheet.get("road_clearance") == "3"
     for coords in sheet.get("layers", {}).get("water", []):
-        require(len(coords) >= 4 and coords[0] == coords[-1], "Unclosed open water fill")
+        if len(coords) < 4 or coords[0] != coords[-1]:
+            require(not strict, "Unclosed open water fill")
+            continue
         polygon = Polygon(coords)
-        require(polygon.is_valid and polygon.area > 0, "Invalid open water fill")
+        if not polygon.is_valid or polygon.area <= 0:
+            require(not strict, "Invalid open water fill")
+            continue
         fills.append(polygon)
     return union_all(fills)
 
@@ -186,7 +192,7 @@ def associations(sheet, control):
     masks = _backgrounds(sheet)
     links = _links(sheet, masks, anchors)
     layers = {k: union_all([g for role, g in control["objects"].values() if role == k]) for k in HALF_WIDTH}
-    water = union_all([g for role, g in control["objects"].values() if role == "water"])
+    water = _water(sheet, control)
     labels = {label["name"]: label for label in sheet["labels"]}
 
     def margin(shape, name):

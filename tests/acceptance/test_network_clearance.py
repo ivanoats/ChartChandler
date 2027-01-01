@@ -118,6 +118,27 @@ class NetworkClearance(TestCase):
             with self.assertRaisesRegex(ValueError, "open water fill"):
                 network.inspect(dict(sheet, road_clearance="3", layers={"water": [bad]}), dict(objects={}), anchors)
 
+    def test_historical_proofs_ignore_invalid_pdf_rings_but_keep_other_water(self):
+        # A valid printed lake covers the leader and a projected one covers
+        # the text. Neither malformed ring can supply area evidence.
+        rings = [[(2, 20), (4, 22), (6, 20)], [(20, 14), (50, 26), (20, 26), (50, 14), (20, 14)],
+                 list(box(10, 18, 12, 22).exterior.coords)]
+        sheet = dict(page=1, labels=[dict(name="Rise", size=11, box=(20, 14, 50, 26))],
+                     backings=[(18, 13, 52, 27)], layers={"water": rings}, leaders=[[(8, 20), (18, 20)]],
+                     symbols=[dict(box=(4, 16, 12, 24))])
+        control = dict(stops={"rise": ("Rise", (8, 20))}, objects={"pond": ("water", box(25, 18, 29, 22))})
+        for version in (None, "1", "2"):
+            s = dict(sheet, road_clearance=version)
+            self.assertFalse(network.inspect(s, control, {"Rise": (8, 20)})[1])
+            m = network.measure(s, control)
+            self.assertEqual((m["water_hits"], m["water_backings"], m["water_leaders"]), (1, 1, 1))
+            row = network.associations(s, control)["Rise"]
+            self.assertEqual((row["water_text_pt2"], row["water_backing_pt2"], row["water_pt"]), (16, 16, 2))
+        for bad in rings[:2]:
+            for evaluate in (network.associations, network.measure):
+                with self.assertRaisesRegex(ValueError, "open water fill"):
+                    evaluate(dict(sheet, road_clearance="3", layers={"water": [bad]}), control)
+
     def test_stepped_backing_requires_adjacent_fills_and_measured_aligned_rows(self):
         a = dict(name="Beech", size=11, font="LiberationSans-Bold", color=23,
                  box=(20, 17.675, 50, 29.675), baseline=27.475)
@@ -442,6 +463,20 @@ class NetworkClearance(TestCase):
                         sheet, = atlas.print_sheets(art, spec, 1)
                         self.assertEqual(len(sheet["layers"]["water"]), 2)
 
+    def test_v3_rejects_water_straddling_any_map_frame_edge(self):
+        task = agent_screen.protocol(True)[0]["maps"]["fork"]
+        spec, = drafts(propose(dict(task, road_clearance=True)), version="0.2")
+        art = Path(self.enterContext(TemporaryDirectory()))
+        save(art/"run.json", dict(versions=dict(road_clearance="3")))
+        # PDF coordinates run from (63, 106) to (405, 574) on this sheet.
+        for x, y in ((100, 570), (100, 100), (60, 300), (400, 300)):
+            canvas = Canvas(str(art/"atlas.pdf"), pagesize=(450, 666))
+            canvas.setFillColor(spec["style"]["palette"]["water"])
+            canvas.rect(x, y, 15, 20, stroke=0, fill=1)
+            canvas.save()
+            with self.subTest(x=x, y=y), self.assertRaisesRegex(ValueError, "water fill crosses map frame"):
+                atlas.print_sheets(art, spec, 1)
+
     def test_sub_tolerance_pdf_shore_shift_counts_once_and_excludes_the_key(self):
         task = agent_screen.protocol(True)[0]["maps"]["fork"]
         spec, = drafts(propose(dict(task, road_clearance=True)), version="0.2")
@@ -460,13 +495,17 @@ class NetworkClearance(TestCase):
         lake = Polygon([(52.04, 15), (60, 20), (52.04, 25)])
         backing = (18, 13, 52, 27)
         self.assertFalse(lake.intersects(box(*backing)))
-        control = dict(objects={"pond": ("water", lake)})
+        control = dict(stops={"rise": ("Rise", (8, 20))}, objects={"pond": ("water", lake)})
         for version in ("1", "2", "3"):
             save(art/"run.json", dict(versions=dict(road_clearance=version)))
             sheet, = atlas.print_sheets(art, spec, 1)
             ring, = sheet["layers"]["water"]
             self.assertAlmostEqual(Polygon(ring).hausdorff_distance(lake), .08)
-            sheet.update(labels=[dict(name="Rise", size=11, box=(20, 14, 50, 26))], backings=[backing])
+            sheet.update(labels=[dict(name="Rise", size=11, box=(20, 14, 50, 26))], backings=[backing],
+                         symbols=[dict(box=(4, 16, 12, 24))])
+            row = network.associations(sheet, control)["Rise"]
+            self.assertGreater(row["water_backing_pt2"], 0)
+            self.assertAlmostEqual(row["water_backing_pt2"], box(*backing).intersection(Polygon(ring)).area)
             m = network.measure(sheet, control)
             self.assertEqual((m["water_hits"], m["water_backings"]), (0, 1))
             issues = network.inspect(sheet, control, {"Rise": (8, 20)})[1]
