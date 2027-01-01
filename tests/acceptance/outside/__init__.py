@@ -108,7 +108,8 @@ def website():
         def do_GET(self):
             path = urlsplit(self.path).path
             seen.append(("GET", path))
-            target = {"/": page, "/wide": page, "/plain": page.with_name("plain.html")}.get(path)
+            target = {"/": page, "/wide": page, "/plain": page.with_name("plain.html"),
+                      "/scroll": page.with_name("scroll.html")}.get(path)
             if path.startswith("/lib/"):
                 target = library / Path(path).name
             if not target or not target.is_file():

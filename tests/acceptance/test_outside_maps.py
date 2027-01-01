@@ -164,6 +164,7 @@ class WebReview(Folder):
                               permission="Synthetic")
             first, second, clean, plain = pool.map(run, ["?fault=" + ",".join(groups[0]), "wide?fault=" + ",".join(groups[1]), "", "plain"])
             shrunk = run("?fault=shrunk,field,faded,text-contrast,color-vision")
+            scroll = run("scroll")
             with self.assertRaisesRegex(ValueError, "404"):
                 run("missing")
         self.assertEqual(clean["findings"], [])
@@ -195,6 +196,10 @@ class WebReview(Folder):
             self.assertIn("coordinates are right", record["unchecked"][0])
         self.assertNotIn("POST", [method for method, _ in requests])
         self.assertIn("held back", " ".join(first["unchecked"]))
+
+        # Arrow keys scroll this page and leave its map alone. Its 4 px words are transparent.
+        self.assertEqual(found(scroll), {("keyboard", "serious")})
+        self.assertIn("It takes focus", reasons(scroll)["The map cannot be moved or zoomed from the keyboard"])
 
         # This page never sets a phone viewport, so the browser shrinks its 14 px label to about 6 px.
         self.assertEqual(found(plain), {("attribution", "moderate"), ("text-size", "serious")})

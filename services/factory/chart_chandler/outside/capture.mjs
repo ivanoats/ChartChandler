@@ -70,10 +70,11 @@ function readPage() {
     if (texts.length + boxes.length > 1500) { truncated = true; return; }
     const svg = element instanceof SVGElement;
     // A transform changes the painted size but not the font size the browser reports.
-    let opacity = 1, matrix = new DOMMatrix(), painted = false, grouped = false;
+    let opacity = 1, matrix = new DOMMatrix(), painted = false, grouped = false, cutout = parseFloat(style.webkitTextStrokeWidth) > 0;
     for (let e = element; e; e = e.parentElement) {
-      const {opacity: own, transform, scale: resize, display, backgroundColor, backgroundImage, filter, mixBlendMode} = getComputedStyle(e);
+      const {opacity: own, transform, scale: resize, display, backgroundColor, backgroundImage, backgroundClip, filter, mixBlendMode} = getComputedStyle(e);
       opacity *= Number(own);
+      cutout ||= backgroundClip.includes("text"); // the letters show a background or an outline, not their own color
       // See-through text fades together with anything painted behind it in the same element.
       painted ||= backgroundImage !== "none" || !/^transparent$|[,/] ?0\)$/.test(backgroundColor);
       grouped ||= Number(own) < 1 && (painted || !!e.querySelector("img,svg,canvas,video"))
@@ -85,7 +86,7 @@ function readPage() {
     const drawn = svg ? element.getScreenCTM?.() ?? matrix : matrix;
     const unit = Math.hypot(drawn.c, drawn.d) * (svg ? 1 : element.currentCSSZoom ?? 1);
     const entry = {
-      text: text.slice(0, 80), at: describe(element), opacity, grouped,
+      text: text.slice(0, 80), at: describe(element), opacity, grouped, cutout,
       size: parseFloat(style.fontSize) * unit * scale, weight: Number(style.fontWeight),
       color: svg ? style.fill : style.webkitTextFillColor || style.color,
       shadow: style.textShadow !== "none",
@@ -269,8 +270,14 @@ async function visitKeyboard(page) {
     ?? (await page.screenshot()).toString("base64");
   const moves = async key => {
     const before = await look();
+    await page.evaluate(() => {
+      window.__outsideScroll = [];
+      for (let e = document.activeElement; e; e = e.parentElement) window.__outsideScroll.push([e, e.scrollLeft, e.scrollTop]);
+    });
     await page.keyboard.press(key);
     await page.waitForTimeout(700);
+    // A key the map ignores can scroll the page, which is not the map moving.
+    await page.evaluate(() => window.__outsideScroll.forEach(([e, left, top]) => e.scrollTo({left, top, behavior: "instant"})));
     return await look() !== before;
   };
   for (let i = 0; i < 300; i++) {

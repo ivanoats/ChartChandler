@@ -128,13 +128,16 @@ def _review_text(report, folder, views):
                 unread["map labels whose position could not be read"] += 1
         for row in rows:
             page = row["place"] == "page"
+            color = parse_color(row["color"])
+            if page and color and color[1] * row["opacity"] * row["inkOpacity"] <= 0 and not (
+                    row["shadow"] or row["cutout"] or row["halo"]):
+                continue  # nothing is painted
             pixels = _crop(ground, row["box"]) if page else _label_ground(row, shot, ground)
             floor = LIMITS["text_moderate_px" if page else "map_text_moderate_px"]
             if row["size"] < floor - .05:
                 sizes.add((row["place"], view["size"]), -row["size"], view, row)
-            color = parse_color(row["color"])
-            if color is None or row.get("shadow"):
-                unread["text with a shadow or an unusual color format"] += 1
+            if color is None or row.get("shadow") or row.get("cutout"):
+                unread["text with a shadow, outline, background fill or unusual color format"] += 1
                 continue
             if row.get("grouped"):
                 unread["text that a page style fades or recolors together with its background"] += 1
