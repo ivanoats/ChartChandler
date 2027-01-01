@@ -33,6 +33,10 @@ class NetworkPlacement(TestCase):
                 for stop in first.stops:
                     label = first.labels[stop["id"]]
                     mask = box(*label.bounds)
+                    self.assertTrue(mask.disjoint(policy.blocked))
+                    if label.stepped:
+                        top, bottom = label.backings
+                        mask = box(*top).union(box(*bottom))
                     self.assertFalse(policy.protected.intersects(mask))
                     self.assertTrue(label.attached(stop, first.stops))
                     if label.leader:
@@ -92,11 +96,83 @@ class NetworkPlacement(TestCase):
         pond = NetworkClearance(
             [stop], (160, 160), LineString(), LineString(), LineString(), box(50, 25, 70, 40)
         )
-        self.assertLess(clear, pond._leaders(stop, [labels[0]])[0][0])
+        self.assertEqual(pond._leaders(stop, [labels[0]]), [])
         self.assertLess(clear, distant)
         self.assertLess(distant, crossing)
         self.assertLess(distant, parallel)
         self.assertEqual(policy._leaders(stop, [Label(30, 30, 20, ((60, 60), (30, 30)))]), [])
+
+    def test_leader_casing_and_caps_keep_a_dry_gap(self):
+        stop = dict(id="marker", point=(60, 60))
+        leader = Label(60, 13, 20, ((60, 60), (60, 20)))
+        for water in (box(61, 25, 80, 40), box(58, 10, 62, 19), box(58, 61, 62, 80)):
+            self.assertTrue(LineString(leader.leader).disjoint(water))
+            policy = NetworkClearance([stop], (160, 160), LineString(), LineString(), LineString(), water)
+            self.assertEqual(policy._leaders(stop, [leader]), [])
+
+    def test_stepped_shapes_trim_only_the_shorter_row(self):
+        for widths, corner, common in (
+            ((40, 20), box(81, 62, 87, 66), 0),
+            ((20, 40), box(53, 54, 60, 58), 2),
+        ):
+            rows = (("Top", widths[0]), ("Bottom", widths[1]))
+            label = Label(50, 60, 40, rows=rows, stepped=True)
+            top, bottom = label.backings
+            self.assertEqual(top[3], bottom[1])
+            self.assertEqual(top[common], bottom[common])
+            for rect, width in zip(label.backings, widths, strict=True):
+                self.assertAlmostEqual(rect[0] + label.pad, label.row_x(width))
+                self.assertAlmostEqual(rect[2] - rect[0], width + 2 * label.pad)
+                self.assertTrue(box(*rect).disjoint(corner))
+            # The notched region can contain shoreline, but must still
+            # protect the trail and the full stop symbol.
+            anchor = dict(id="marker", point=(70, 110))
+            for obstacle in ("water", "stop", "trail"):
+                stops = [anchor]
+                if obstacle == "stop":
+                    stops.append(dict(id="nearby", point=corner.centroid.coords[0]))
+                route = corner.exterior if obstacle == "trail" else LineString()
+                policy = NetworkClearance(stops, (160, 160), route, LineString(), LineString(), corner)
+                full, free = policy._fit([(50, 60)], label, 110)
+                self.assertFalse(full[0])
+                self.assertEqual(free[0], obstacle == "water")
+                self.assertFalse(policy._fit([(50, 60)], label, 60)[1][0])
+
+    def test_shore_placements_keep_leaders_on_the_actual_backings(self):
+        for source, large in (("alder-fork", False), ("basalt-brook", True)):
+            _, data = plan(source, large)
+            plate = Plate(data["features"], data["pages"][0], typeface("Strong"), "preferred",
+                          size=data["proposal"]["label_pt"], stream_clearance=True, road_clearance=True)
+            policy = plate.clearance
+            self.assertFalse(policy.fallbacks)
+            self.assertTrue(any(label.stepped for label in plate.labels.values()))
+            for stop in plate.stops:
+                label = plate.labels[stop["id"]]
+                for rect in label.backings:
+                    self.assertTrue(box(*rect).disjoint(policy.compact))
+                if label.leader:
+                    line = LineString(label.leader)
+                    self.assertGreater(line.distance(policy.water), 1.125)
+                    self.assertTrue(line.disjoint(policy.network))
+                    self.assertTrue(any(box(*rect).covers(Point(label.leader[1])) for rect in label.backings))
+                if label.stepped:
+                    for mode in ("alternates", "leaders"):
+                        pool = policy._pool(stop, label, mode, targeted=True)
+                        for _, candidate in pool:
+                            if candidate.stepped:
+                                self.assertEqual(len(candidate.rows), 2)
+                            if candidate.leader:
+                                tip = Point(candidate.leader[1])
+                                self.assertTrue(any(box(*rect).covers(tip) for rect in candidate.backings))
+
+    def test_no_dry_fit_reports_fallback_without_dropping_the_name(self):
+        stop = dict(id="marker", point=(80, 80))
+        policy = NetworkClearance(
+            [stop], (160, 160), LineString(), LineString(), LineString(), box(0, 0, 160, 160)
+        )
+        preferred = {"marker": Label(90, 50, 40)}
+        self.assertEqual(policy.layout(preferred, "preferred"), preferred)
+        self.assertEqual(policy.fallbacks, ["preferred:no-fit:retained"])
 
     def test_choose_lowest_sheet_cost_even_when_first_complete_layout_fits(self):
         a, b, c = (Label(x, 10, 20) for x in (10, 60, 110))

@@ -67,6 +67,7 @@ class Label:
     leader: tuple = ()
     size: int = LABEL_SIZE
     rows: tuple[tuple[str, float], ...] = ()
+    stepped: bool = False
 
     @property
     def spread(self):
@@ -88,6 +89,21 @@ class Label:
     def bounds(self):
         half = self.half_height
         return self.x - self.pad, self.y - half, self.x + self.width + self.pad, self.y + half
+
+    def row_x(self, width):
+        """Center a pair, or align the shorter row to the longer row's outer edge."""
+        if self.stepped:
+            return self.x if self.rows[0][1] == self.width else self.x + self.width - width
+        return self.x + (self.width - width) / 2
+
+    @property
+    def backings(self):
+        a, b, c, d = self.bounds
+        if self.stepped:
+            w0, w1 = (width for _, width in self.rows)
+            return ((self.row_x(w0)-self.pad, b+1, c, self.y),
+                    (a, self.y, self.x+w1+self.pad, d-1))
+        return ((a, b+1, c, d-1),)
 
     def attached(self, stop, stops):
         """A direct name must be nearer its own marker across the supported faces."""
@@ -568,14 +584,20 @@ class Paper:
     def stop(self, stop, label):
         self.marker(self.offset(stop["point"]))
         # A translucent backing preserves contrast across all palette treatments.
-        a, b, c, d = label.bounds
-        self.page.draw_rect((*self.offset((a, b+1)), *self.offset((c, d-1))),
-                            color=self.palette["ink"] if self.edition == "transit" else None,
-                            width=.45, fill=self.palette["paper"],
-                            fill_opacity=1 if self.edition == "transit" else .86)
+        if isinstance(label, Label):
+            backings = label.backings
+        else:
+            a, b, c, d = label.bounds
+            backings = ((a, b+1, c, d-1),)
+        for x, y, u, v in backings:
+            self.page.draw_rect((*self.offset((x, y)), *self.offset((u, v))),
+                                color=self.palette["ink"] if self.edition == "transit" else None,
+                                width=.45, fill=self.palette["paper"],
+                                fill_opacity=1 if self.edition == "transit" else .86)
         if isinstance(label, Label) and label.rows:
             for (text, width), shift in zip(label.rows, (-label.spread, label.spread), strict=True):
-                self.text(label.x+(label.width-width)/2, self.top+label.baseline+shift, text,
+                x = label.row_x(width)
+                self.text(x, self.top+label.baseline+shift, text,
                           size=label.size, font="Strong")
         else:
             self.text(label.x, self.top+label.baseline, stop["name"], size=label.size, font="Strong")
@@ -856,7 +878,7 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
     if clearance:
         tools["stream_clearance"] = "1"
         if roads:
-            tools["road_clearance"] = "2"
+            tools["road_clearance"] = "3"
         fallbacks = [f"{i}:{note}" for i, plate in enumerate(plates, 1) for note in plate.clearance.fallbacks]
         if fallbacks:
             tools["stream_clearance_fallback"] = ",".join(fallbacks)

@@ -63,17 +63,17 @@ def _preview(png):
 
 
 def _stepped_names(rows):
-    """Read a flush-left pair only when both backgrounds fit and meet at the seam."""
+    """Match two fitted, adjoining rows with the shorter line inset to the left or right."""
     for top, first in rows:
         size = first["size"]
         for lower, last in rows:
-            if (first["fontname"] == last["fontname"] and size == last["size"]
-                    and top["width"] > lower["width"]
-                    and abs(top["x0"] - lower["x0"]) <= .05
-                    and abs(top["bottom"] - lower["top"]) <= .05
+            left = top["width"] > lower["width"] + .05 and abs(top["x0"] - lower["x0"]) < .001
+            right = lower["width"] > top["width"] + .05 and abs(top["x1"] - lower["x1"]) < .001
+            if ((left or right) and first["fontname"] == last["fontname"] and size == last["size"]
+                    and abs(top["bottom"] - lower["top"]) < .001
                     and abs(last["top"] - first["top"] - 1.15*size) <= .05):
                 yield dict(text=first["text"] + " " + last["text"], top=first["top"], bottom=last["bottom"],
-                           x0=first["x0"], x1=first["x1"])
+                           x0=min(first["x0"], last["x0"]), x1=max(first["x1"], last["x1"]))
 
 
 def _backed_names(page, words, *, stepped):
