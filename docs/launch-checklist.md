@@ -11,10 +11,10 @@
 - [x] Run the synthetic field guide through both media, verify the printed scale bars, compare the shared profile and test recovery.
 - [x] Fit two registered synthetic routes to different sheet counts and render three treatments per route in both media.
 - [x] Measure stop label collisions, retain every attempt, recheck bounded repairs and compare interrupted runs against clean runs.
-- [ ] Complete independent human review and owner decision for the synthetic pair.
+- [ ] Complete independent human review and owner decision for the synthetic pair. This is the Juniper Wash workshop, not the San Juan maps. The [candidate review record](progress.md#planned-candidate-review--2026-12-30-pacific) shows no owner decision. An owner receipt for [each medium](human-review.md#confirm-locally) would close it.
 - [ ] Calibrate the rubric with accountable reader feedback.
 - [x] Obtain permission for the [San Juan subset](salish-sources.md) and build a local pair.
-- [x] Record the owner’s decision on the revised San Juan print and web pair.
+- [x] Record the owner’s decision on the revised San Juan print and web pair. See [ADR-044](adr/044-san-juan-proof.md).
 - [ ] Complete synthetic acceptance before considering benchmark promotion.
 - [ ] Revisit licensing, model provider, nonzero budgets or expansion beyond loopback only with owner direction.
 
