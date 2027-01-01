@@ -225,8 +225,25 @@ function hideText(hide) {
   }
 }
 
+// Other map libraries do not say when they are ready, so wait until no picture or data is on its way.
+// Something still unfinished after 10 seconds, such as a live feed, is noted once and then ignored.
+const waiting = new WeakMap();
+
+async function quiet(page) {
+  const requests = waiting.get(page);
+  for (let calm = 0; calm < 4; calm = requests.size ? 0 : calm + 1) {
+    await page.waitForTimeout(100);
+    for (const [request, started] of requests) {
+      if (Date.now() - started < 10000) continue;
+      requests.delete(request);
+      out.notes.push("Pictures or data that took longer than 10 seconds to load");
+    }
+  }
+}
+
 async function settle(page) {
   await page.waitForFunction(settled, null, {timeout: 15000}).catch(() => out.notes.push("The map was still loading after 15 seconds"));
+  await quiet(page);
   await page.waitForTimeout(600); // label fades and CSS transitions
 }
 
@@ -337,6 +354,11 @@ async function open(browser, size, scheme) {
   await context.addInitScript(findMaps);
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
+  const requests = new Map();
+  waiting.set(page, requests);
+  page.on("request", r => { if (["image", "fetch", "xhr"].includes(r.resourceType())) requests.set(r, Date.now()); });
+  page.on("requestfinished", r => requests.delete(r));
+  page.on("requestfailed", r => requests.delete(r));
   let loaded = false;
   context.on("page", extra => { if (extra !== page) extra.close().catch(() => {}); });
   page.on("dialog", dialog => dialog.dismiss().catch(() => {}));

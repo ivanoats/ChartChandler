@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import numpy as np
+from PIL import Image
 
 from chart_chandler import cli
 from chart_chandler.contracts import ROOT, WORKSPACE
@@ -200,6 +201,11 @@ class WebReview(Folder):
         # Arrow keys scroll this page and leave its map alone. Its 4 px words are transparent.
         self.assertEqual(found(scroll), {("keyboard", "serious")})
         self.assertIn("It takes focus", reasons(scroll)["The map cannot be moved or zoomed from the keyboard"])
+
+        for size in ("desktop", "phone"):  # the picture waits for the slow tile
+            with Image.open(self.folder / f"scroll/{size}-in.png") as picture:
+                colors = {color for _, color in picture.convert("RGB").getcolors(1 << 24)}
+            self.assertTrue((122, 59, 143) in colors, size)
 
         # This page never sets a phone viewport, so the browser shrinks its 14 px label to about 6 px.
         self.assertEqual(found(plain), {("attribution", "moderate"), ("text-size", "serious")})

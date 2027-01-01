@@ -168,7 +168,7 @@ def _review_text(report, folder, views):
         worst = min(here, key=lambda r: r["ground"] == r["ink"])
         report.finding("text-contrast", "serious" if serious else "moderate", "legibility_and_label_placement", view["where"],
                        f"Text in {at} is hard to read against its background",
-                       f"Lowest contrast is {-low:.1f} to 1, {ink} on about {worst['ground']}. "
+                       f"Lowest contrast is {-low:.2f} to 1, {ink} on about {worst['ground']}. "
                        f"{_sample([r['text'] for r in rows])}." + _in(seen),
                        "Change the text color or add a solid halo to reach 4.5 to 1. Large text needs 3 to 1.",
                        _boxes(here))

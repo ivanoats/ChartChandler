@@ -429,8 +429,18 @@ Forty-four focused offline tests passed across both protocols, including the pac
 
 Review added an even-pair requirement, source checks for the printer and verifier, and an exact raster comparison for the route and key. The evaluator passed 100 additional synthetic hierarchy pairs. Independent tests now reject a wrong pixel on the route and a locally hidden section.
 
+## Competition along the walk · 2027-01-01
+
+The [new screen](route-competition.md) tests two layers, four leg positions and two spacing treatments. An early practice control failed because crossing lines made the expected answer ambiguous. The printer now keeps close groups of roads and streams on two legs in each control, set back from the trail. Moving a group closer preserves the symbols, terrain, names and legend.
+
+The print agent checked 1,000 synthetic layouts and the independent evaluator verified 128 rendered development pairs. The two older practice sets reproduced with their existing pins. The new public practice maps were inspected at 144 dpi. [ADR-061](adr/061-route-competition.md) limits the result to recognition of local visual competition. Keep assignments, answers and findings private.
+
+Review added an explicit one-route check with missing and overprinted route regressions. Version 2 verifies printed gap and duration, the other network and changes outside the target leg. It rejects skewed combinations and reports hits by leg and spacing. The evaluator checked 4,096 development layouts and 160 rendered pairs. All 72 focused tests passed. Use the original source revision when replaying a saved version 1 assignment.
+
 ## Measured review of outside maps · 2027-01-01
 
 Seven planted print faults and seven planted web faults were each found with the spec and source withheld. Clean copies raised no finding, including rotated, scaled and CMYK PDFs. The [tests](../tests/acceptance/test_outside_maps.py) hold the faults and expected findings.
 
 The San Juan print and web maps were then reviewed as if they came from someone else. The first pass raised false alarms on both: a white casing read as a faint line, a "Source ·" credit was missed, and the keyboard check ignored the page's own zoom buttons. After those fixes the print map had no findings. The web map kept two moderate ones, island names at 11.2 px and a scale label at 11.6 px on a phone. No person has compared a review with their own yet.
+
+The owner then named their own OpenLayers trail site for a trial. It raised one true but marginal finding, three green links at 4.46 to 1. The report rounded that to 4.5, which read as a pass, and one picture was taken before a tile arrived. Both are fixed. OpenLayers styles still can't be read, so the map's own labels and colors stayed unchecked.

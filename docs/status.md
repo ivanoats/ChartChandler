@@ -13,6 +13,7 @@ Map review is the one exception. It reads real maps that you name.
 | Compare local visual critique and repair with rules | Opt-in local CLI with a separately approved installed Ollama model | [Paired trials](local-agent-trials.md) |
 | Prepare a blinded critic evaluation and score isolated local replies | Synthetic maps and a separately approved local model | [Critic screen](critic-holdout.md#capture-a-local-critic) |
 | Test stop association and route hierarchy on matched walking maps | Local PDF checks and offline scoring of saved decisions | [Visual screen](visual-holdout.md) |
+| Locate roads and streams crowding a route with one fixed legend | Offline on paired fictional guides | [Route competition](route-competition.md) |
 | Simulate a shared model budget across concurrent workers | Local registry with synthetic decisions and no dispatch | [Budget rehearsal](visual-jobs.md#rehearse-concurrent-reservations) |
 | Compare local critics with PDF checks on the same faulty and clean maps | Offline replay of completed synthetic captures | [Matched comparison](critic-holdout.md#compare-completed-trials) |
 | Keep names clear of roads and streams, highlight their stops and inspect leader crossings | Studio and local print worker | [Placement comparison](intake.md#keep-names-off-roads-and-streams) |

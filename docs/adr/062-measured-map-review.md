@@ -1,4 +1,4 @@
-# ADR-061 · Measure outside maps without a spec
+# ADR-062 · Measure outside maps without a spec
 
 2027-01-01 · Proposed · Implements the measured part of [step 8.1](../implementation-plan.md#81-review-a-map-the-factory-did-not-make) under [ADR-060](060-outside-maps.md)
 

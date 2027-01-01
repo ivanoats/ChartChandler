@@ -219,14 +219,14 @@ def _review_text_contrast(report, where, texts):
     for row in texts:
         ratio, ink, ground = row["contrast"]
         large = row["size"] >= LIMITS["large_text_pt"] or row["bold"] and row["size"] >= 14
-        if ratio < (LIMITS["text_contrast_serious"] if large else LIMITS["text_contrast"]):
+        if ratio < (LIMITS["text_contrast_serious"] if large else LIMITS["text_contrast"]) - .005:
             serious = ratio < LIMITS["text_contrast_serious"] and not large
             weak[hex_color(row["ink"][:3]), serious].append((ratio, row, ink, ground))
     for (_, serious), rows in weak.items():
         ratio, row, ink, ground = min(rows, key=lambda r: r[0])
         report.finding("text-contrast", "serious" if serious else "moderate", "legibility_and_label_placement", where,
                        f"Text in {hex_color(row['ink'][:3])} is hard to read against its background",
-                       f"Lowest contrast is {ratio:.1f} to 1, {hex_color(ink)} on {hex_color(ground)}. "
+                       f"Lowest contrast is {ratio:.2f} to 1, {hex_color(ink)} on {hex_color(ground)}. "
                        + _sample([r[1]["text"] for r in rows]),
                        "Darken or lighten the text, or add a halo, to reach 4.5 to 1. "
                        "Large text needs 3 to 1.", [r[1]["box"] for r in rows])

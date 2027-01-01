@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from pathlib import Path
 from threading import Thread
+from time import sleep
 from urllib.parse import urlsplit
 
 from PIL import Image, ImageDraw
@@ -108,13 +109,16 @@ def website():
         def do_GET(self):
             path = urlsplit(self.path).path
             seen.append(("GET", path))
+            if path == "/tile.svg":
+                sleep(3)
             target = {"/": page, "/wide": page, "/plain": page.with_name("plain.html"),
-                      "/scroll": page.with_name("scroll.html")}.get(path)
+                      "/scroll": page.with_name("scroll.html"), "/tile.svg": page.with_name("tile.svg")}.get(path)
             if path.startswith("/lib/"):
                 target = library / Path(path).name
             if not target or not target.is_file():
                 return self.send_error(404)
-            kind = {".html": "text/html", ".css": "text/css", ".mjs": "text/javascript"}.get(target.suffix, "text/plain")
+            kind = {".html": "text/html", ".css": "text/css", ".mjs": "text/javascript",
+                    ".svg": "image/svg+xml"}.get(target.suffix, "text/plain")
             self.send_response(200)
             self.send_header("Content-Type", kind)
             self.end_headers()
