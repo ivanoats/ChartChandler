@@ -24,6 +24,10 @@ def found(record):
     return {(f["check"], f["severity"]) for f in record["findings"]}
 
 
+def reasons(record):
+    return {f["check"]: f["evidence"] for f in record["findings"]}
+
+
 class Folder(unittest.TestCase):
     def setUp(self):
         tmp = TemporaryDirectory()
@@ -141,7 +145,7 @@ class WebReview(Folder):
         self.assertTrue(clean["facts"]["dark_mode"])
         for group, record in zip(groups, (first, second)):
             self.assertEqual(found(record), {WEB_FAULTS[f] for f in group if f != "send"})
-        evidence = {f["check"]: f["evidence"] for f in second["findings"]}
+        evidence = reasons(second)
         self.assertIn("Smallest is 8.0 px", evidence["text-size"])
         self.assertEqual(evidence["names"], "select, input")
         for record in (first, second, clean, plain):
