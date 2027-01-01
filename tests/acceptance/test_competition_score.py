@@ -13,7 +13,8 @@ def _packets(n=8):
             for kind in (layer, None):
                 target = names[leg % 4] if kind else None
                 packet = dict(id=str(len(key)), sha256=f"{len(key):064x}", kind=kind)
-                key.append(dict(packet, pair=f"{layer}-{leg}", names=names.copy(), target=target))
+                key.append(dict(packet, pair=f"{layer}-{leg}", names=names.copy(), target=target,
+                                leg=leg % 4, spacing="closer" if leg < 4 else "wider"))
                 answers.append(dict(packet, feature=target, verdict="concern" if kind else "clear"))
     return key, answers
 
@@ -29,10 +30,49 @@ class CompetitionScore(TestCase):
         self.assertEqual(result["pairs"], dict(total=16, correct=16, accuracy=1))
         self.assertEqual(result["controls"]["clear"], 16)
         self.assertEqual(result["by_kind"]["stream"]["hits"], 8)
-        self.assertFalse(score(*_packets(7))["screen"]["criteria_met"])
-        subset = score(key[:16], answers[:16])
-        self.assertIsNone(subset["by_kind"]["stream"]["recall"])
-        self.assertFalse(subset["screen"]["criteria_met"])
+
+    def test_practice_reports_empty_groups_without_admitting_partial_sets(self):
+        practice = score(*_packets(1))
+        self.assertIsNone(practice["by_leg"]["4"]["recall"])
+        self.assertIsNone(practice["by_spacing"]["wider"]["recall"])
+        self.assertFalse(practice["screen"]["criteria_met"])
+        key, _ = _packets()
+        for subset in (key[:2], key[:4], key[:16], key[:-2]):
+            with self.assertRaises(ValueError):
+                score(subset, [])
+
+    def test_one_blind_leg_shows_up_even_when_each_layer_passes(self):
+        key, answers = _packets()
+        for case, answer in zip(key, answers, strict=True):
+            if case["leg"] == 2 and case["kind"]:
+                answer.update(verdict="clear", feature=None, kind=None)
+        result = score(key, answers)
+        self.assertTrue(result["screen"]["criteria_met"])
+        self.assertEqual({n: row["hits"] for n, row in result["by_leg"].items()},
+                         {"1": 4, "2": 4, "3": 0, "4": 4})
+        self.assertEqual(result["by_leg"]["3"]["clear"], 4)
+        for spacing in ("closer", "wider"):
+            row = result["by_spacing"][spacing]
+            self.assertEqual((row["detected"], row["total"]), (6, 8))
+
+    def test_balanced_margins_cannot_hide_a_missing_layer_leg_spacing_combination(self):
+        key, _ = _packets()
+        # Exchange spacings on two different road legs. Each still appears twice.
+        for index in (0, 1):
+            key[index]["spacing"] = "wider"
+            key[index + 10]["spacing"] = "closer"
+        with self.assertRaisesRegex(ValueError, "one pair per layer"):
+            score(key, [])
+
+    def test_pair_measurements_are_required_and_must_agree(self):
+        key, _ = _packets(1)
+        for edit in (dict(leg=-1), dict(leg=4), dict(leg=0.0), dict(leg=False), dict(leg=1),
+                     dict(spacing="wider"), dict(spacing="near"), dict(spacing=[])):
+            with self.subTest(edit=edit), self.assertRaises(ValueError):
+                score([key[0] | edit, *key[1:]], [])
+        del key[0]["spacing"]
+        with self.assertRaises(ValueError):
+            score(key, [])
 
     def test_location_and_layer_report_separately_but_only_exact_answers_pass(self):
         key, answers = _packets()
@@ -46,6 +86,8 @@ class CompetitionScore(TestCase):
         self.assertEqual((road["detected"], road["localized"], road["layer_correct"]), (8, 6, 6))
         self.assertEqual((road["wrong_feature"], road["wrong_kind"], road["wrong_both"]), (2, 2, 1))
         self.assertEqual((road["hits"], road["misses"], road["total"]), (5, 3, 8))
+        self.assertEqual(result["by_spacing"]["closer"]["wrong_both"], 1)
+        self.assertEqual(result["by_spacing"]["wider"]["hits"], 8)
         self.assertEqual(result["faults"]["localized"], 14)
         self.assertEqual(result["faults"]["recall"], 13/16)
         self.assertEqual(result["pairs"]["correct"], 13)

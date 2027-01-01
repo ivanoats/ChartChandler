@@ -1,13 +1,41 @@
 """A6. Distinguish spotting a crowded leg from locating and diagnosing it."""
 from collections import Counter
+from itertools import product
 
-from .holdout_score import ANSWER_FIELDS, _assignment, _faults, _index, _outcome
+from .holdout_score import ANSWER_FIELDS, KEY_FIELDS, _assignment, _faults, _index, _outcome
 from .visual_score import _controls
 
 
 KINDS = ("road", "stream")
-MIN_PAIRS = 8
+LEGS = range(4)
+SPACINGS = ("closer", "wider")
+MIN_PAIRS = len(LEGS) * len(SPACINGS)
 MIN_RECALL = .75
+
+
+def _validate(key):
+    cases = _index(key, KEY_FIELDS | {"leg", "spacing"})
+    # Apply the original packet and companion checks without changing that protocol.
+    _assignment([{field: row[field] for field in KEY_FIELDS} for row in key])
+    positions = {}
+    layers = {}
+    for case in key:
+        pair, kind = case["pair"], case["kind"]
+        leg, spacing = case["leg"], case["spacing"]
+        if len(case["names"]) != 5 or kind not in (*KINDS, None):
+            raise ValueError("Expected five printed names and a road, stream or control")
+        if type(leg) is not int or leg not in LEGS or spacing not in SPACINGS:
+            raise ValueError("Expected a leg index and a spacing class")
+        if positions.setdefault(pair, (leg, spacing)) != (leg, spacing):
+            raise ValueError("Mismatched leg or spacing within a pair")
+        if kind is not None:
+            layers[pair] = kind
+
+    practice = Counter(layers.values()) == Counter(KINDS)
+    cells = Counter((kind, *positions[pair]) for pair, kind in layers.items())
+    if not practice and cells != Counter(product(KINDS, LEGS, SPACINGS)):
+        raise ValueError("Expected one pair per layer, leg and spacing or one practice pair per layer")
+    return cases, layers
 
 
 def _classify(case, answer):
@@ -43,15 +71,13 @@ def _screen(by_kind, counts):
 
 def score(key, answers):
     """Score every assigned sheet, including unanswered packets and clear companions."""
-    cases = _assignment(key)
-    if any(len(c["names"]) != 5 or c["kind"] not in (*KINDS, None) for c in cases.values()):
-        raise ValueError("Expected five printed names and a road, stream or control")
+    cases, layers = _validate(key)
     replies = _index(answers, ANSWER_FIELDS)
     if replies.keys() - cases.keys():
         raise ValueError("Answer for unassigned packet")
 
-    # Recover the layer for each control from its companion, irrespective of list order.
-    layers = {c["pair"]: c["kind"] for c in cases.values() if c["kind"] is not None}
+    legs = {leg: Counter() for leg in LEGS}
+    spacings = {spacing: Counter() for spacing in SPACINGS}
     faults = {kind: Counter() for kind in KINDS}
     controls = {kind: Counter() for kind in KINDS}
     correct = Counter()
@@ -60,8 +86,12 @@ def score(key, answers):
         decision = _classify(case, replies.get(packet))
         pair = case["pair"]
         altered = case["kind"] is not None
-        group = faults if altered else controls
-        group[layers[pair]][decision] += 1
+        if altered:
+            faults[layers[pair]][decision] += 1
+            legs[case["leg"]][decision] += 1
+            spacings[case["spacing"]][decision] += 1
+        else:
+            controls[layers[pair]][decision] += 1
         correct[pair] += decision == ("hit" if altered else "clear")
         outcomes.append(dict(id=packet, outcome=decision))
 
@@ -73,4 +103,6 @@ def score(key, answers):
     return dict(faults=_diagnostics(altered_counts), controls=_controls(control_counts),
                 pairs=dict(total=total, correct=matched, accuracy=matched / total),
                 by_kind=by_kind, controls_by_kind={kind: _controls(counts) for kind, counts in controls.items()},
+                by_leg={str(leg + 1): _diagnostics(counts) for leg, counts in legs.items()},
+                by_spacing={spacing: _diagnostics(counts) for spacing, counts in spacings.items()},
                 cases=outcomes, screen=_screen(by_kind, altered_counts + control_counts))

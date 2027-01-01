@@ -62,7 +62,7 @@ class Screen:
 
 
 def schedule(secret, practice, *, screen=None):
-    """Balance each fault class between two sessions without putting twins together."""
+    """Use the screen’s assignment plan or split each fault class evenly across lists."""
     screen = screen or OBSTRUCTION
     if screen.plan is not None:
         yield from screen.plan(secret, practice)
@@ -214,10 +214,13 @@ def _generate(root, secret, screen):
     cases = sorted(_cases(secret, practice, screen), key=lambda case: case[1]["id"])
     if len({case[2]["image_sha256"] for case in cases}) != len(cases):
         raise ValueError("Repeated critic image")
-    if screen.verify_set is not None:
-        screen.verify_set(cases, practice)
+    details = screen.verify_set(cases, practice, secret) if screen.verify_set else None
     for side, row, packet, png, pdf in cases:
-        key.append(row)
+        # Optional strata belong to the private key only. Never rewrite a packet binding.
+        extra = details[row["pair"]] if details is not None else {}
+        if row.keys() & extra.keys():
+            raise ValueError("Set details cannot replace a key field")
+        key.append({**row, **extra})
         baseline.append(_automatic(row, pdf, screen))
         folder = root / side / row["id"]
         folder.mkdir(parents=True)

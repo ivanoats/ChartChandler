@@ -65,27 +65,31 @@ def footer(png):
         return digest_bytes(image.crop((0, 786, 1240, 898)).convert("RGB").tobytes())
 
 
-def verify_set(cases, practice):
+def verify_set(cases, practice, secret):
     """Check delivered images and observed positions independently of the draw order."""
     if len({footer(png) for _, _, _, png, _ in cases}) != 1:
         raise ValueError("The legend must be identical across the whole assignment")
     prompts = {}
     lists = Counter()
-    observed = Counter()
+    observed = {}
     for side, row, packet, _, pdf in cases:
         lists[row["pair"], side] += 1
         if prompts.setdefault(row["pair"], packet["request"]) != packet["request"]:
             raise ValueError("Paired questions differ")
         if row["kind"] is not None:
-            leg = competition_ink.names(pdf).index(row["target"])
-            observed[side, row["kind"], leg] += 1
+            measurement = competition_ink.measure(pdf)
+            observed[row["pair"]] = (side, row["kind"], measurement["leg"], measurement["spacing"])
     if lists != {(pair, side): 1 for pair in prompts for side in ("A", "B")}:
         raise ValueError("Split each pair between the two lists")
-    if not practice:
-        expected = {(side, kind, leg): 1 for side in ("A", "B")
-                    for kind in competition_score.KINDS for leg in range(4)}
-        if observed != expected:
-            raise ValueError("Unbalanced printed leg positions")
+
+    # Infer leg and spacing from the page first, then compare with the reserved slots.
+    expected = {}
+    for seed, kind, side in plan(secret, practice):
+        slot = int(seed, 16) % 8
+        expected[digest([seed, "pair"])[:24]] = (side, kind, slot % 4, "closer" if slot >= 4 else "wider")
+    if observed != expected or prompts.keys() != expected.keys():
+        raise ValueError("Unbalanced printed leg positions or spacing treatments")
+    return {pair: dict(leg=leg, spacing=spacing) for pair, (_, _, leg, spacing) in observed.items()}
 
 
 def _gallery(root, key):
@@ -101,7 +105,7 @@ def _gallery(root, key):
 
 
 COMPETITION = packets.Screen(
-    "critic-competition-1", competition.render_pair, competition_ink, competition_score, question, _gallery,
+    "critic-competition-2", competition.render_pair, competition_ink, competition_score, question, _gallery,
     protocol_dependencies=(holdout_score, visual_score, competition_ink, holdout_ink, visual_ink,
                            competition, challenge, visual_challenge, pdf_support),
     plan=plan, verify_set=verify_set,

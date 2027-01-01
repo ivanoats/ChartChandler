@@ -52,10 +52,14 @@ class CompetitionPackets(TestCase):
                     self.assertEqual(prompts.setdefault(row["pair"], request), request)
                     self.assertEqual(set(request), {"input", "instructions", "schema"})
                     self.assertEqual(request["input"], {"task": screen.TASK})
+                    self.assertNotIn("spacing", request["schema"]["properties"])
                     schema = request["schema"]["properties"]
                     self.assertCountEqual(schema["feature"]["enum"], [None, *row["names"]])
                     self.assertCountEqual(schema["kind"]["enum"], [None, "road", "stream"])
             self.assertEqual(len(footers), 1)
+            groups = Counter((r["kind"], r["leg"], r["spacing"]) for r in rows if r["kind"])
+            self.assertEqual(groups, {(k, i, s): 1 for k in ("road", "stream")
+                                      for i in range(4) for s in ("closer", "wider")})
             answers = packets.read(root / "private/automatic.json")
             self.assertEqual(packets.grade(root, pin, answers, screen=PROTOCOL)["report"], baseline)
 
@@ -72,6 +76,22 @@ class CompetitionPackets(TestCase):
             dest = root.parent / "one-side"
             packets.export(root, pin, "A", dest, screen=PROTOCOL)
             self.assertCountEqual([p.name for p in dest.glob("*/*")], ["map.png", "question.json"] * 2)
+
+    def test_spacing_must_match_the_printed_page(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / "mismatch"
+            measure = PROTOCOL.inspector.measure
+
+            def swapped(pdf):
+                row = measure(pdf)
+                return dict(row, spacing="closer" if row["spacing"] == "wider" else "wider")
+
+            with (
+                patch.object(PROTOCOL.inspector, "measure", side_effect=swapped),
+                self.assertRaisesRegex(ValueError, "spacing"),
+            ):
+                packets.build(root, practice=True, screen=PROTOCOL)
+            self.assertFalse(root.exists())
 
     def test_set_checks_across_pairs_and_sessions(self):
         def picture(width=1240, color="white"):
@@ -92,6 +112,6 @@ class CompetitionPackets(TestCase):
             (("A", row, packet, png, pdf), "Split"),
         ):
             with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
-                screen.verify_set([*cases[:-1], change], True)
+                screen.verify_set([*cases[:-1], change], True, PROTOCOL.practice_seed)
         with self.assertRaisesRegex(ValueError, "Unbalanced"):
-            screen.verify_set(cases, False)
+            screen.verify_set(cases, False, "sample")

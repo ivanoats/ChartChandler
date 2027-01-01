@@ -9,7 +9,9 @@ from pypdf import PdfWriter
 from pypdf.generic import FloatObject
 from shapely import LineString, Point
 
-from chart_chandler.evaluate.competition_ink import Plate, _movement, _visible_competition, detect, names, verify
+from chart_chandler.evaluate.competition_ink import (
+    Plate, _movement, _spacing, _visible_competition, detect, measure, names, verify,
+)
 from chart_chandler.pdf_support import raster
 from chart_chandler.renderers.print.competition import render_pair
 
@@ -45,6 +47,18 @@ class CompetitionInk(TestCase):
                 self.assertEqual(detect(clean), [])
                 self.assertEqual(detect(altered), [(target, kind)])
                 self.assertEqual(verify(clean, altered, kind), target)
+                result = measure(altered)
+                self.assertEqual(result["leg"], index % 4)
+                self.assertEqual(result["spacing"], "wider" if index < 4 else "closer")
+                self.assertEqual(result["run"] >= 57, index >= 4)
+                self.assertEqual(result["gap"] < 5.4, index >= 4)
+
+    def test_reject_unknown_or_contradictory_spacing(self):
+        for gap, run in ((4.9, 56), (5.8, 57), (5.3, 50), (5.8, 39), (4.9, 80)):
+            with self.assertRaisesRegex(ValueError, "inconsistent"):
+                _spacing(gap, run)
+        with self.assertRaisesRegex(ValueError, "one crowded leg"):
+            measure(_pair(0, "stream")[0])
 
     def test_sustained_parallel_paths_not_isolated_crossings(self):
         samples = [Point(i, 0) for i in range(101)]
@@ -72,6 +86,32 @@ class CompetitionInk(TestCase):
             with self.assertRaises(ValueError):
                 verify(a, b, role)
 
+    def test_missing_or_duplicated_walking_route_with_unchanged_swatch(self):
+        clean, altered = _pair(1, "road")
+        writer = PdfWriter(clone_from=BytesIO(altered))
+        page = writer.pages[0]
+        content = page.get_contents()
+        ops = content.operations
+        start = ops.index(([.75, .17, .13], b"RG"))
+        end = ops.index(([], b"S"), start) + 1
+        for count in (0, 2):
+            content.operations = ops[:start] + ops[start:end] * count + ops[end:]
+            page.replace_contents(content)
+            output = BytesIO()
+            writer.write(output)
+            with self.subTest(count=count), self.assertRaisesRegex(ValueError, "Expected exactly one walking route"):
+                verify(clean, output.getvalue(), "road")
+
+    def test_other_network_must_be_unchanged(self):
+        clean, altered = _pair(1, "road")
+        page = PdfWriter(clone_from=BytesIO(altered)).pages[0]
+        ops = page.get_contents().operations
+        start = ops.index(([.12, .46, .68], b"RG"))
+        positions = [args for args, op in ops[start:] if op == b"l"]
+        x, y = positions[0]
+        with self.assertRaisesRegex(ValueError, "Other network changed"):
+            verify(clean, _edit(altered, b"l", positions[0], [x, y + .05]), "road")
+
     def test_fixed_walk_and_legend_cannot_be_restyled_in_either_twin(self):
         clean, altered = _pair(4, "stream")
         for last in (False, True):
@@ -93,6 +133,11 @@ class CompetitionInk(TestCase):
         with self.assertRaisesRegex(ValueError, "outside the target leg"):
             _movement(lines, new, samples)
 
+    def test_moved_crossing_paths_cannot_substitute_for_banks(self):
+        paths = [LineString([(40, 78), (60, 388)]), LineString([(70, 78), (80, 388)])]
+        with self.assertRaisesRegex(ValueError, "west-east banks"):
+            _movement(paths, paths[::-1], [Point(30, 10), Point(85, 10)])
+
     def test_route_and_competitors_must_be_visible(self):
         from PIL import Image
         points = [Point(i + 1, 10) for i in range(101)]
@@ -104,7 +149,8 @@ class CompetitionInk(TestCase):
     def test_pixel_change_in_legend_or_map_is_rejected(self):
         clean, altered = _pair(2, "road")
         before, after = [raster(pdf, 0, 144) for pdf in (clean, altered)]
-        for pixel, reason in (((84, 828), "Changed legend"), ((300, 350), "Unexpected pixels")):
+        for pixel, reason in (((84, 828), "Changed legend"), ((300, 350), "outside the target leg"),
+                              ((740, 350), "Unexpected pixels")):
             changed = after.copy()
             changed.putpixel(pixel, (0, 0, 0))
             with (
