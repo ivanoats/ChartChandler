@@ -75,10 +75,13 @@ function readPage() {
     if (texts.length + boxes.length > 1500) { truncated = true; break; }
     const style = getComputedStyle(element), svg = element instanceof SVGElement;
     // A transform changes the painted size but not the font size the browser reports.
-    let opacity = 1, matrix = new DOMMatrix();
+    let opacity = 1, matrix = new DOMMatrix(), painted = false, grouped = false;
     for (let e = element; e; e = e.parentElement) {
-      const {opacity: own, transform, scale: resize, display} = getComputedStyle(e);
+      const {opacity: own, transform, scale: resize, display, backgroundColor, backgroundImage} = getComputedStyle(e);
       opacity *= Number(own);
+      // See-through text fades together with anything painted behind it in the same element.
+      painted ||= backgroundImage !== "none" || !/^transparent$|[,/] ?0\)$/.test(backgroundColor);
+      grouped ||= Number(own) < 1 && (painted || !!e.querySelector("img,svg,canvas,video"));
       if (svg || display === "inline") continue;
       if (transform !== "none") matrix = new DOMMatrix(transform).multiply(matrix);
       if (resize !== "none") matrix = new DOMMatrix().scale(...resize.split(" ").map(Number)).multiply(matrix);
@@ -86,7 +89,7 @@ function readPage() {
     const drawn = svg ? element.getScreenCTM?.() ?? matrix : matrix;
     const unit = Math.hypot(drawn.c, drawn.d) * (svg ? 1 : element.currentCSSZoom ?? 1);
     const entry = {
-      text: text.slice(0, 80), at: describe(element), opacity,
+      text: text.slice(0, 80), at: describe(element), opacity, grouped,
       size: parseFloat(style.fontSize) * unit * scale, weight: Number(style.fontWeight),
       color: svg ? style.fill : style.webkitTextFillColor || style.color,
       shadow: style.textShadow !== "none",
@@ -215,8 +218,16 @@ async function record(page, size, name, zoom, dark) {
 }
 
 async function visitKeyboard(page) {
-  const result = {stops: [], map: false, zoom: false, changed: false};
-  await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
+  const result = {stops: [], map: false, zoom: false, changed: false, finished: false};
+  await page.evaluate(() => {
+    // Tab continues from the last thing clicked, so start again from the top of the page.
+    const top = document.createElement("span");
+    top.tabIndex = -1;
+    document.body.prepend(top);
+    top.focus();
+    top.remove();
+    window.scrollTo(0, 0);
+  });
   let focused = null;
   const look = async () => await page.evaluate(() => window.__outsideMap
     ? JSON.stringify([window.__outsideMap.getZoom(), window.__outsideMap.getCenter()]) : null)
@@ -227,19 +238,23 @@ async function visitKeyboard(page) {
     await page.waitForTimeout(700);
     return await look() !== before;
   };
-  for (let i = 0; i < 80; i++) {
+  for (let i = 0; i < 300; i++) {
     await page.keyboard.press("Tab");
     const stop = await page.evaluate(() => {
       const e = document.activeElement;
-      if (!e || e === document.body || e.__outsideSeen) return null;
+      if (!e || e === document.body) return null;
+      // A frame or a web component keeps the focus here while Tab moves through what is inside it.
+      if (e.__outsideSeen) return e === window.__outsideLast && (e.tagName === "IFRAME" || e.tagName.includes("-")) ? {inside: true} : null;
       e.__outsideSeen = true;
+      window.__outsideLast = e;
       const box = e.closest(".maplibregl-map,.mapboxgl-map,.leaflet-container,.ol-viewport,.gm-style");
       const label = (e.getAttribute("aria-label") || e.title || e.innerText || e.tagName).trim().slice(0, 60);
       return {label, map: !!box || e.tagName === "CANVAS",
         surface: e.tagName === "CANVAS" || e === box || !!e.querySelector("canvas,.leaflet-pane"),
         zoom: /zoom (in|out)|^[+−-]$/i.test(label)};
     });
-    if (!stop) break;
+    if (!stop) { result.finished = true; break; }
+    if (stop.inside) continue;
     result.stops.push(stop.label);
     result.map ||= stop.map;
     if (stop.zoom && !result.zoom) result.zoom = await moves("Enter");

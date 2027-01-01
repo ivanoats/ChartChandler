@@ -9,14 +9,14 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import numpy as np
 
 from chart_chandler import cli
 from chart_chandler.contracts import ROOT, WORKSPACE
 from chart_chandler.outside.color import contrast
-from chart_chandler.outside.page import _behind, _worst, parse_color
+from chart_chandler.outside.page import _behind, _review_keyboard, _worst, parse_color
 from chart_chandler.outside.report import output_folder, paper_size, review
 
 from acceptance.outside import PRINT_FAULTS, SIZE, WEB_FAULTS, picture, printed, website
@@ -131,6 +131,14 @@ class Boundary(unittest.TestCase):
         self.assertAlmostEqual(_worst([102] * 3, 1, _behind(halo, np.zeros((4, 3)))), 2.72, places=1)
         self.assertIsNone(parse_color("color(display-p3 1 0 0)"))
 
+    def test_keyboard_visit_that_ran_out(self):
+        keys = dict(stops=["Link"] * 300, map=False, zoom=False, changed=False)
+        for finished, findings, skips in ((True, 1, 0), (False, 0, 1)):
+            report = Mock()
+            _review_keyboard(report, dict(library="maplibre", keyboard=dict(keys, finished=finished)),
+                             dict(where={}, markers=[], unnamed=[]))
+            self.assertEqual((report.finding.call_count, report.skip.call_count), (findings, skips))
+
 
 @unittest.skipUnless(os.environ.get("CHART_BROWSER_TESTS") or os.environ.get("CHART_CHANDLER_NATIVE"),
                      "Set CHART_BROWSER_TESTS=1 with Chromium installed")
@@ -147,6 +155,7 @@ class WebReview(Folder):
         self.assertEqual(clean["findings"], [])
         self.assertEqual(len(clean["facts"]["views"]), 8)
         self.assertTrue(clean["facts"]["dark_mode"])
+        self.assertIn("see-through text", " ".join(clean["unchecked"]))
         for group, record in zip(groups, (first, second)):
             self.assertEqual(found(record), {WEB_FAULTS[f] for f in group if f != "send"})
         self.assertIn("Smallest is 8.0 px", reasons(second)["Page text is below 12 px on a desktop screen"])

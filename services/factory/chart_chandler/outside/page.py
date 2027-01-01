@@ -121,6 +121,9 @@ def _review_text(report, folder, views):
             if color is None or row.get("shadow"):
                 unread["text with a shadow or an unusual color format"] += 1
                 continue
+            if row.get("grouped"):
+                unread["see-through text with its own background"] += 1
+                continue
             ink, alpha = color[0], color[1] * row["opacity"]
             pixels = _behind(row, pixels)
             if not pixels.size or alpha <= 0:
@@ -188,6 +191,8 @@ def _review_keyboard(report, data, start):
     if data["library"] in ("unknown", "none") and not keys["zoom"]:
         # It may be a still picture, which needs no keyboard handling.
         report.skip("Whether the map works from the keyboard. This review does not recognize how it was built")
+    elif not (keys["finished"] or keys["changed"] or keys["zoom"]):
+        report.skip(f"Whether the map works from the keyboard. The page has more than {len(keys['stops'])} controls to step through")
     elif not keys["map"] and not keys["zoom"]:
         report.finding("keyboard", "serious", "accessibility_and_audience_fit", start["where"],
                        "The map cannot be reached from the keyboard",
