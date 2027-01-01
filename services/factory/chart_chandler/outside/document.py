@@ -36,6 +36,11 @@ def _box(page, size, left, bottom, right, top):
     return [min(a, c), min(b, d), max(a, c), max(b, d)]
 
 
+def _off_page(box, size):
+    """Whether something was left in the file beyond the page edge, so it never prints."""
+    return box[2] < 0 or box[3] < 0 or box[0] > size[0] or box[1] > size[1]
+
+
 def _texts(page, size, unit):
     """One row per text object: its characters, printed size, ink and pixel bounds."""
     textpage = page.get_textpage()
@@ -69,7 +74,8 @@ def _texts(page, size, unit):
         row["text"] = " ".join(row["text"].split())
         if row["text"] and row["painted"] and row["ink"][3]:
             row["box"] = _box(page, size, *row["box"])
-            rows.append(row)
+            if not _off_page(row["box"], size):
+                rows.append(row)
     return rows
 
 
@@ -104,10 +110,13 @@ def _objects(page, size, unit):
         if count > MAX_OBJECTS:
             break
         try:
+            box = _box(page, size, *_bounds(obj))
+            if _off_page(box, size):
+                continue
             if obj.type == raw_pdf.FPDF_PAGEOBJ_IMAGE:
                 m = _placement(obj)
                 shown = [math.hypot(m.a, m.b) * unit / 72, math.hypot(m.c, m.d) * unit / 72]
-                images.append(dict(pixels=obj.get_px_size(), inches=shown, box=_box(page, size, *_bounds(obj))))
+                images.append(dict(pixels=obj.get_px_size(), inches=shown, box=box))
             elif obj.type == raw_pdf.FPDF_PAGEOBJ_TEXT:
                 if raw_pdf.FPDFTextObj_GetTextRenderMode(obj) not in (3, 7):
                     font = obj.get_font()
@@ -121,7 +130,7 @@ def _objects(page, size, unit):
                     raw_pdf.FPDFPageObj_GetStrokeWidth(obj, byref(width))
                     m = _placement(obj)
                     lines.append(dict(width=width.value * math.sqrt(abs(m.a*m.d - m.b*m.c)) * unit,
-                                      ink=ink, box=_box(page, size, *_bounds(obj)), outline=bool(fill.value)))
+                                      ink=ink, box=box, outline=bool(fill.value)))
                 ink = fill.value and _color(raw_pdf.FPDFPageObj_GetFillColor, obj)
                 if ink and ink[3]:
                     fills.append(ink)
@@ -132,7 +141,7 @@ def _objects(page, size, unit):
 
 def _patch(pixels, box, margin):
     left, top, right, bottom = box
-    return pixels[max(0, top-margin):bottom+margin+1, max(0, left-margin):right+margin+1].reshape(-1, 3)
+    return pixels[max(0, top-margin):max(0, bottom+margin+1), max(0, left-margin):max(0, right+margin+1)].reshape(-1, 3)
 
 
 def _casings(lines):

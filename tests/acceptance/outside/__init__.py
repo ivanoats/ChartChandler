@@ -52,6 +52,12 @@ def printed(fault=None, *, rotate=0, cmyk=False, scale=1):
     pixels = 150 if fault == "image-resolution" else 900
     relief = Image.linear_gradient("L").resize((pixels, pixels)).point(lambda v: 205 + v // 8).convert("RGB")
     c.drawImage(ImageReader(relief), size(72), size(300), size(216), size(216))
+    # Artwork cropped away but still in the file
+    c.drawImage(ImageReader(relief.resize((40, 40))), size(-400), size(300), size(216), size(216))
+    c.setLineWidth(size(.05))
+    c.line(size(700), size(100), size(900), size(100))
+    c.setFont("Courier", size(3))
+    c.drawString(size(700), size(300), "Beyond the edge")
     for color, points in (("#c8553d" if fault == "color-vision" else "#0b5cad", (60, 120, 500, 520)),
                           ("#7f8a1f" if fault == "color-vision" else "#e07b00", (60, 520, 500, 140))):
         c.setStrokeColor(HexColor(color))
