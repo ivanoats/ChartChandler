@@ -129,9 +129,18 @@ function readPage() {
       filled ? 1 : Number(getComputedStyle(field, "::placeholder").opacity));
   }
   // What a person typed or chose is the control's value, not its name.
+  const spoken = e => !e.closest("[aria-hidden=true]");
+  const inside = e => {
+    const nodes = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), parts = [];
+    while (nodes.nextNode()) {
+      const holder = nodes.currentNode.parentElement;
+      if (spoken(holder) && holder.checkVisibility({visibilityProperty: true})) parts.push(nodes.currentNode.data);
+    }
+    return parts.join("").trim();
+  };
   const own = e => e.matches("input[type=button],input[type=submit],input[type=reset]")
     ? e.value || (e.type === "button" ? "" : e.type)
-    : e.matches("input[type=image]") ? e.alt : e.matches("input,select,textarea") ? e.placeholder : e.innerText;
+    : e.matches("input[type=image]") ? e.alt : e.matches("input,select,textarea") ? e.placeholder : inside(e);
   const words = label => {
     const copy = label.cloneNode(true);
     copy.querySelectorAll("select,textarea").forEach(control => control.remove());
@@ -140,7 +149,8 @@ function readPage() {
   const name = e => (e.getAttribute("aria-label") || e.title || own(e)
     || (e.getAttribute("aria-labelledby") ?? "").split(/\s+/).map(id => document.getElementById(id)?.textContent ?? "").join("")
     || [...e.labels ?? []].map(words).join("")
-    || [...e.querySelectorAll("img[alt],svg title")].map(i => i.alt ?? i.textContent).join("")).trim();
+    || [...e.querySelectorAll("img[alt],svg title,[aria-label]")].filter(spoken)
+      .map(i => i.getAttribute("aria-label") ?? i.alt ?? i.textContent).join("")).trim();
   const unnamed = [...document.querySelectorAll("button,a[href],input:not([type=hidden]),select,textarea,[role=button]")]
     .filter(e => visible(e) && shown(e.getBoundingClientRect()) && !name(e))
     .map(e => ({at: describe(e), box: place(e.getBoundingClientRect())}));
