@@ -8,7 +8,8 @@ const browser = await chromium.launch({executablePath:process.env.CHART_CHROMIUM
 const url = pathToFileURL(process.argv[2]).href;
 const errors = [];
 async function open(temporary = false) {
-  const page = await browser.newPage({viewport:{width:1280, height:800}, offline:true});
+  const context = await browser.newContext({viewport:{width:1280, height:800}, offline:true});
+  const page = await context.newPage();
   page.setDefaultTimeout(5000);
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", m => {if (m.type() === "error") errors.push(m.text());});
@@ -33,7 +34,8 @@ async function restore(page, data) {
 try {
   const page = await open();
   const get = selector => page.locator(selector);
-  const pick = value => get('input[value="' + value + '"]');
+  const pick = value => get(`input[value="${value}"]`);
+  assert(await page.getByText("Results require an answer for every pair. Choose Unsure if undecided.").isVisible());
   assert.equal(await get("#task").textContent(), "Compare </script><img src=x>");
   assert.equal(await get("img").count(), 2);
   assert(await pick("left").isDisabled());
@@ -58,8 +60,23 @@ try {
   const note = "More legible.\n🌲";
   await pick("left").check();
   await get("#note").fill(note);
+  const storageKey = `preference-1:${"d".repeat(64)}`;
+  // Simulate a phone suspending the page between the regular one-second saves.
+  const elapsed = await page.evaluate(key => {
+    const saved = () => JSON.parse(localStorage.getItem(key)).data.responses[0].active_ms;
+    const before = saved();
+    const now = performance.now();
+    performance.now = () => now + 250;
+    Object.defineProperty(document, "hidden", {value:true, configurable:true});
+    document.dispatchEvent(new Event("visibilitychange"));
+    delete document.hidden;
+    delete performance.now;
+    return saved() - before;
+  }, storageKey);
+  assert(elapsed >= 250);
   await page.reload();
   await page.getByText("Choose one answer", {exact:false}).waitFor();
+  assert.match(await get("#notice").textContent(), /Resumed .*1 of 2 answered/);
   assert(await pick("left").isChecked());
   assert.equal(await get("#sheet").textContent(), "Sheet 2 of 2");
   assert.equal(await get("#note").inputValue(), note);
@@ -87,6 +104,36 @@ try {
   page.once("dialog", dialog => dialog.dismiss());
   await restore(page, partial);
   assert.equal((await download(page)).responses[1].choice, "tie");
+  page.once("dialog", dialog => dialog.dismiss());
+  await get("#reset").click();
+  assert(await pick("left").isChecked());
+  assert.equal(await get("#note").inputValue(), note);
+
+  // Hold the first tab in the background while a second tab edits the same study.
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", {value:true, configurable:true});
+    document.dispatchEvent(new Event("visibilitychange"));
+    localStorage.setItem("unrelated", "untouched");
+  });
+  const secondTab = await page.context().newPage();
+  await secondTab.goto(url);
+  await secondTab.locator('input[value="right"]').check();
+  page.once("dialog", dialog => dialog.accept());
+  await get("#reset").click();
+  assert(await get("#reset").isDisabled());
+  assert.match(await get("#notice").textContent(), /Another tab/);
+  const stored = () => secondTab.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
+  assert.equal((await stored()).data.responses[0].choice, "right");
+  secondTab.once("dialog", dialog => dialog.accept());
+  await secondTab.locator("#reset").click();
+  await secondTab.getByText("Check each sheet", {exact:false}).waitFor();
+  assert.equal(await secondTab.locator("input:checked").count(), 0);
+  assert.equal(await secondTab.locator("#note").inputValue(), "");
+  assert.equal(await stored(), null);
+  assert.equal(await secondTab.evaluate(() => localStorage.getItem("unrelated")), "untouched");
+  await secondTab.locator("#note").fill("Starting fresh");
+  assert.equal((await stored()).data.responses[0].note, "Starting fresh");
+  assert.equal((await stored()).data.responses[1].choice, null);
 
   const fresh = await open(true);
   await fresh.getByText("Progress only lasts", {exact:false}).waitFor();

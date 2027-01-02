@@ -39,7 +39,8 @@ class Workflow(unittest.TestCase):
         self.key = self.folder / "private/key.json"
         self.export = self.root / "responses.json"
 
-    def cli(self, *args):
+    @staticmethod
+    def cli(*args):
         out = StringIO()
         with redirect_stdout(out):
             preference.main(list(map(str, args)))
@@ -108,8 +109,31 @@ class Workflow(unittest.TestCase):
             with self.assertRaises(ValueError):
                 preference.inspect_packet(self.folder, pin, self.export)
 
+    def test_misbound_reader_even_with_a_fresh_pin(self):
+        self.create()
+        key = json.loads(self.key.read_text())
+        page = self.reader.read_text()
+        packet = json.loads(page.split('<script id="packet" type="application/json">')[1].split("</script>")[0])
+        first = packet["pairs"][0]
+        first["left"] = first["right"]
+        self.reader.write_text(preference.preference_reader.html(packet))
+        pin = preference._pin(self.key.read_bytes(), self.reader.read_bytes())
+        for export in (None, self.export):
+            with self.assertRaisesRegex(ValueError, "contents"):
+                preference.inspect_packet(self.folder, pin, export)
+        for bad in (None, 12, dict(left=[1])):
+            packet["pairs"][0] = bad
+            with self.assertRaises(ValueError):
+                preference._audit(key, preference.preference_reader.html(packet).encode())
+        for bad_html in (b"", preference.preference_reader.html([]).encode()):
+            with self.assertRaises(ValueError):
+                preference._audit(key, bad_html)
+
     def test_bad_inputs_never_publish(self):
         values = _pairs(2)
+        values[0]["baseline"]["metrics"]["labels"] += 1
+        with self.assertRaisesRegex(ValueError, "label counts"):
+            preference._deck(values.copy(), "design")
         values[0]["baseline"] = _arm(10, 12)
         with self.assertRaisesRegex(ValueError, "dimensions"):
             preference._deck(values, "design")

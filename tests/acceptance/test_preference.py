@@ -64,6 +64,30 @@ class Preference(TestCase):
         first["baseline"]["pages"].clear()
         self.assertEqual(score(key, export)["counts"], report["counts"])
 
+    def test_complete_reports_explain_the_comparison_and_limits(self):
+        for mode, phrases in (("clearance", ("final proofs", "already include repairs")),
+                              ("design", ("first offer for each brief", "never compared directly")),
+                              ("repair", ("first proof flagged for repair", "final proof"))):
+            with self.subTest(mode=mode):
+                key, export = _assignment("right")
+                report = score(dict(key, mode=mode), export)
+                for phrase in phrases:
+                    self.assertIn(phrase, report["mode_note"])
+                self.assertIn("approximate per pair", report["timing_note"])
+                self.assertIn("note taking", report["timing_note"])
+                self.assertIn("only this reader's decisive choices", report["share_note"])
+                self.assertIn("not independent", report["share_note"])
+
+    def test_round_only_the_difference_in_leader_length(self):
+        key, export = _assignment("left")
+        pair = key["pairs"][0]
+        pair["baseline"]["metrics"]["leader_total_pt"] = 22.511249
+        pair["alternative"]["metrics"]["leader_total_pt"] = 21.111151
+        detail = score(key, export)["pairs"][0]
+        self.assertEqual(detail["delta"]["leader_total_pt"], -1.4001)
+        self.assertEqual(detail["baseline"]["metrics"]["leader_total_pt"], 22.511249)
+        self.assertEqual(detail["alternative"]["metrics"]["leader_total_pt"], 21.111151)
+
     def test_non_choices_have_no_decisive_share(self):
         key, export = _assignment("unsure", "tie", "neither")
         key["mode"] = "design"
@@ -127,7 +151,9 @@ class Preference(TestCase):
 
     def test_unbalanced_or_repeated_pair_rejected_even_with_fresh_digest(self):
         key, export = _assignment("left", "right")
-        a, b = key["pairs"]
+        self.assertEqual(len(key["pairs"]), 2)
+        a = key["pairs"][0]
+        b = key["pairs"][1]
         b["baseline"] = a["baseline"]
         _pin(key, export)
         self.assertTrue(score(key, export)["complete"])  # Reusing a single map is fine.
@@ -157,7 +183,9 @@ class Preference(TestCase):
                 score(key, export)
         for change in ("same_content", "same_candidate", "sheet_count", "invalid_hash", "duplicate_id"):
             key, export = _assignment(None, None)
-            a, b = key["pairs"]
+            self.assertEqual(len(key["pairs"]), 2)
+            a = key["pairs"][0]
+            b = key["pairs"][1]
             if change == "same_content":
                 a["alternative"]["pages"] = a["baseline"]["pages"]
             elif change == "same_candidate":

@@ -50,6 +50,8 @@ def _deck(pairs, mode):
     rng.shuffle(sides)
     public, private, shown = [], [], []
     for pair, side in zip(pairs, sides, strict=True):
+        if pair["baseline"]["metrics"]["labels"] != pair["alternative"]["metrics"]["labels"]:
+            raise ValueError("Cannot pair proofs with different label counts")
         common = dict(id=secrets.token_hex(12), task=pair["task"], audience=pair["audience"])
         base, sizes, first = _arm(pair["baseline"])
         alt, other, second = _arm(pair["alternative"])
@@ -69,7 +71,32 @@ def _pin(key_bytes, reader_bytes):
     return digest(dict(key_sha256=digest_bytes(key_bytes), reader_sha256=digest_bytes(reader_bytes)))
 
 
-def _receipt(key, pin):
+def _check_pages(pages):
+    if not isinstance(pages, list) or not all(isinstance(page, str) for page in pages):
+        raise ValueError("Expected a list of encoded proof sheets")
+    return [digest_bytes(base64.b64decode(page, validate=True)) for page in pages]
+
+
+def _audit(key, reader):
+    # Check what the HTML actually carries, independently of the private assignment.
+    start = b'<script id="packet" type="application/json">'
+    if reader.count(start) != 1:
+        raise ValueError("Expected one embedded packet")
+    data, end, _ = reader.partition(start)[2].partition(b"</script>")
+    packet = _decode(data)
+    if not end or not isinstance(packet, dict) or not isinstance(packet.get("pairs"), list):
+        raise ValueError("Invalid embedded packet")
+    for pair in packet["pairs"]:
+        if not isinstance(pair, dict):
+            raise ValueError("Invalid embedded pair")
+        for side in ("left", "right"):
+            pair[side] = _check_pages(pair.get(side))
+    if packet.pop("study", None) != key["study"] or digest(packet) != key["study"]:
+        raise ValueError("Reader contents do not match the private study")
+
+
+def _receipt(key, pin, reader):
+    _audit(key, reader)
     blank = [dict(id=p["id"], choice=None, note="", pages=[], active_ms=0) for p in key["pairs"]]
     score(key, dict(version=_VERSION, study=key["study"], responses=blank))
     return dict(study=key["study"], assigned=len(blank), sha256=pin)
@@ -81,7 +108,7 @@ def prepare(root, mode, output):
     data = canonical(key) + b"\n"
     if len(data) > _JSON_LIMIT or len(reader) > _HTML_LIMIT:
         raise ValueError("Packet exceeds verification limits")
-    receipt = _receipt(key, _pin(data, reader))
+    receipt = _receipt(key, _pin(data, reader), reader)
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
     (output / "private").mkdir()
     (output / _KEY).write_bytes(data)
@@ -122,7 +149,8 @@ def inspect_packet(folder, sha256, responses=None):
         raise ValueError("Packet does not match the saved receipt")
     key = _decode(data)
     if responses is None:
-        return _receipt(key, sha256)
+        return _receipt(key, sha256, reader)
+    _audit(key, reader)
     return score(key, _decode(_read(responses, _JSON_LIMIT)))
 
 

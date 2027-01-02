@@ -13,6 +13,13 @@ from ..contracts import digest
 
 
 _VERSION = "preference-1"
+_MODE_NOTES = {
+    "clearance": "Compares final proofs from the ordinary and joint road and stream clearance workflows. "
+                 "The ordinary proof may already include repairs.",
+    "repair": "Compares the first proof flagged for repair with the final proof of the same job.",
+    "design": "Reuses the first offer for each brief as the baseline against each other offer. "
+              "The other offers are never compared directly.",
+}
 _SIDES = ("left", "right")
 _OTHER = ("tie", "neither", "unsure")
 _COUNTS = ("labels", "stream_hits", "road_hits", "water_hits", "leaders",
@@ -70,7 +77,7 @@ def _presentation(pair):
 
 def _study(key):
     _fields(key, "version", "study", "mode", "pairs")
-    if key["version"] != _VERSION or key["mode"] not in ("clearance", "repair", "design"):
+    if key["version"] != _VERSION or key["mode"] not in tuple(_MODE_NOTES):
         raise ValueError("Unknown preference protocol or mode")
     pairs = key["pairs"]
     if not isinstance(pairs, list) or not pairs:
@@ -120,6 +127,7 @@ def _detail(pair, row):
     baseline, alternative = pair["baseline"], pair["alternative"]
     delta = {name: value - baseline["metrics"][name]
              for name, value in alternative["metrics"].items()}
+    delta["leader_total_pt"] = round(delta["leader_total_pt"], 4)
     return dict(id=pair["id"], task=pair["task"], audience=pair["audience"],
                 choice=row["choice"], outcome=outcome, alternative_position=pair["challenger"],
                 active_ms=row["active_ms"], note=row["note"], baseline=deepcopy(baseline),
@@ -149,7 +157,11 @@ def score(key: dict, export: dict) -> dict:
     details = [_detail(pair, row) for pair, row in zip(pairs, rows, strict=True)]
     outcomes = Counter(item["outcome"] for item in details)
     decisive = outcomes["alternative"] + outcomes["baseline"]
-    report.update(mode=key["mode"], positions={s: answers[s] for s in _SIDES},
+    report.update(mode=key["mode"], mode_note=_MODE_NOTES[key["mode"]],
+                  timing_note="Active time is approximate per pair and includes note taking.",
+                  share_note="The share describes only this reader's decisive choices. "
+                             "Choices from one reader are not independent observations.",
+                  positions={s: answers[s] for s in _SIDES},
                   counts={k: outcomes[k] for k in ("baseline", "alternative", *_OTHER)},
                   decisive=decisive, median_active_ms=median(times), pairs=details,
                   alternative_share_of_decisive=outcomes["alternative"] / decisive if decisive else None)

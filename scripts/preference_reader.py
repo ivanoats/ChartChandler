@@ -51,6 +51,7 @@ h1{font:normal clamp(23px,2vw,32px)/1.14 Georgia,serif;margin:6px 0 18px}
 fieldset{border:0;padding:0;margin:0;min-width:0}
 legend{padding:0;font-weight:650;text-wrap:balance}
 #instruction{margin:5px 0 10px;font-size:14px}
+fieldset small{display:block;margin-bottom:10px}
 .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .choice{display:flex;gap:7px;align-items:center;padding:9px 10px}
 .choice:last-child{grid-column:1/-1}
@@ -62,6 +63,8 @@ textarea{width:100%;display:block;resize:vertical;font-size:16px}
 .actions{justify-content:space-between;margin:12px 0}
 #message{color:var(--accent)}
 #status{border-top:1px solid var(--line);padding-top:12px}
+#reset{display:block;margin-top:12px;background:transparent}
+#notice:not(:empty){padding:8px 2vw;background:var(--wash);font-size:14px;font-weight:600}
 @media(min-width:901px) and (max-height:850px){
  aside{padding-block:12px}h1,progress{margin-bottom:12px}
  .reason{margin-top:10px}#status{margin:8px 0;padding-top:8px}
@@ -85,6 +88,7 @@ textarea{width:100%;display:block;resize:vertical;font-size:16px}
     <button id="save" class="primary">Save responses</button>
   </div>
 </header>
+<div id="notice" role="status"></div>
 <main>
 <section aria-label="Map sheets">
   <div class="tools">
@@ -116,6 +120,7 @@ textarea{width:100%;display:block;resize:vertical;font-size:16px}
   <fieldset id="decision" disabled>
     <legend>Which map works better for this task?</legend>
     <p id="instruction" role="status"></p>
+    <small>Results require an answer for every pair. Choose Unsure if undecided.</small>
     <div class="choices">
       <label class="choice"><input type="radio" name="vote" value="left">Map A</label>
       <label class="choice"><input type="radio" name="vote" value="right">Map B</label>
@@ -129,6 +134,7 @@ textarea{width:100%;display:block;resize:vertical;font-size:16px}
   <div class="actions"><button id="clear">Clear choice</button><button id="continue" class="primary">Next pair →</button></div>
   <p id="message" role="status"></p><p id="status"></p>
   <small>This records your preference and active time per pair. It does not approve a map or send your responses anywhere.</small>
+  <button id="reset">Clear all responses</button>
 </aside>
 </main>
 <noscript>Open this file in a browser with JavaScript enabled to compare maps.</noscript>
@@ -141,9 +147,10 @@ const key = version + ":" + study;
 const choices = [...document.querySelectorAll('input[name="vote"]')];
 const images = [el("left"), el("right")];
 const limit = 86400000;
-let responses = pairs.map(({id}) => ({id, choice:null, note:"", active_ms:0, pages:[]}));
+const blank = () => pairs.map(({id}) => ({id, choice:null, note:"", active_ms:0, pages:[]}));
+let responses = blank();
 let pos = 0, sheet = 0, generation = 0, loaded = false, ready = false;
-let persist = true, lastSaved = null;
+let persist = true, lastSaved = null, cleared = false;
 const current = () => responses[pos];
 const pages = () => pairs[pos].left.length;
 const packet = () => ({version, study, responses});
@@ -165,14 +172,21 @@ function checked(data) {
   }
   return data.responses;
 }
+function unchanged() {
+  if (localStorage.getItem(key) === lastSaved) return true;
+  persist = false;
+  el("reset").disabled = true;
+  el("notice").textContent = "Another tab changed the saved copy. Save responses before reloading.";
+  return false;
+}
 function save() {
+  if (cleared) return;
   if (persist) {
     try {
-      // A different tab may have continued from the same saved copy.
-      if (localStorage.getItem(key) !== lastSaved) persist = false;
-      else {
-        lastSaved = JSON.stringify({pos, sheet, data:packet()});
-        localStorage.setItem(key, lastSaved);
+      if (unchanged()) {
+        const value = JSON.stringify({pos, sheet, data:packet()});
+        localStorage.setItem(key, value);
+        lastSaved = value;
       }
     }
     catch { persist = false; }
@@ -186,6 +200,8 @@ function resume() {
     if (lastSaved === null) return;
     const value = JSON.parse(lastSaved);
     responses = checked(value.data);
+    const done = responses.filter(row => row.choice).length;
+    el("notice").textContent = `Resumed saved responses from this browser with ${done} of ${pairs.length} answered.`;
     if (Number.isInteger(value.pos) && pairs[value.pos]) pos = value.pos;
     if (Number.isInteger(value.sheet) && value.sheet >= 0 && value.sheet < pages()) sheet = value.sheet;
   } catch { persist = false; }
@@ -237,7 +253,7 @@ let last = performance.now(), activeUntil = 0;
 function tick() {
   const now = performance.now();
   const ms = Math.round(Math.min(now,activeUntil)) - Math.round(last);
-  if (ready && ms > 0 && now-last < 5000)
+  if (ready && !cleared && ms > 0 && now-last < 5000)
     current().active_ms = Math.min(limit, current().active_ms + ms);
   last = now;
 }
@@ -248,7 +264,10 @@ function activity() {
 }
 for (const name of ["pointerdown","pointermove","keydown","wheel","focus","blur","pageshow"])
   window.addEventListener(name, activity);
-document.addEventListener("visibilitychange", activity);
+document.addEventListener("visibilitychange", () => {
+  activity();
+  if (document.hidden) save();
+});
 window.addEventListener("pagehide", () => { tick(); save(); });
 setInterval(() => { tick(); if (ready && last < activeUntil) save(); }, 1000);
 
@@ -312,6 +331,37 @@ function openPair(index, number=0) {
 }
 for (const c of choices) c.onchange = () => { current().choice = c.value; progress(); save(); };
 el("clear").onclick = () => { current().choice = null; progress(); save(); };
+el("reset").onclick = () => {
+  if (!confirm("Clear all answers, notes and times for this comparison in this browser? Downloaded files will remain.")) return;
+  try {
+    if (!unchanged()) return;
+    localStorage.removeItem(key);
+    lastSaved = null;
+    persist = true;
+  } catch {
+    if (lastSaved !== null) {
+      el("notice").textContent = "Could not clear the saved copy. Your answers are unchanged.";
+      return;
+    }
+    persist = false;
+  }
+  cleared = true;
+  loaded = ready = false;
+  responses = blank();
+  openPair(0);
+  el("notice").textContent = "Responses cleared. You can close this tab or begin again.";
+  el("status").textContent = "Progress will resume with your next action.";
+  window.scrollTo(0,0);
+};
+// Closing the tab after clearing must leave no saved record.
+for (const name of ["click", "input"]) document.querySelector("main").addEventListener(name, () => {
+  if (cleared) {
+    tick();
+    cleared = false;
+    el("notice").textContent = "";
+    save();
+  }
+}, true);
 el("note").oninput = e => { current().note = e.target.value; save(); };
 el("prev").onclick = () => openPair(pos-1);
 el("next").onclick = () => openPair(pos+1);
@@ -337,6 +387,8 @@ el("file").onchange = async e => {
     if (responses.some(r => r.choice || r.note) && !confirm("Replace your current answers with this saved copy?")) return;
     tick();
     responses = incoming;
+    cleared = false;
+    if (!el("reset").disabled) el("notice").textContent = "";
     openPair(Math.max(0,responses.findIndex(r => !r.choice)));
     el("message").textContent = "Saved responses loaded.";
   } catch { el("message").textContent = "Could not load responses. Use a saved copy from this comparison."; }
