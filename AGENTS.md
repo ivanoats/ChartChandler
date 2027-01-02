@@ -17,19 +17,23 @@ Read [PRODUCT.md](PRODUCT.md), the [architecture](docs/architecture.md), the [cu
 
 Run the [local checks](CONTRIBUTING.md) before opening a pull request, and say which ones you skipped.
 
+## Cartographic work
+
+Use the [local skill catalog](docs/cartographic-skills.md) for relevant map tasks. Select design, typography, terrain or color as needed. Give an independent critic only the task, audience, viewing conditions and neutral proof for the first pass. Keep preferences separate from critique and approval. These guides grant no authority to start a model trial or change an approved design.
+
 ## Owned paths
 
 One agent may take several roles, except that A6 stays independent of the code it judges. Agree with A0 before editing outside your paths.
 
 | Role | Owns | Evidence to hand over |
 |---|---|---|
-| A0 Foundation | `spec/`, root manifests and locks, `scripts/`, `.github/`, `docs/ADL.md`, and the `chart_chandler` API, CLI, contracts, approval, store and workflow modules | Schema parity, types and distribution checks |
+| A0 Foundation | `spec/`, root manifests and locks, `scripts/`, `.github/`, `docs/ADL.md`, `.agents/skills/catalog.json`, and the `chart_chandler` API, CLI, skills, contracts, approval, store and workflow modules | Schema parity, types and distribution checks |
 | A1 Intake | `chart_chandler/intake/`, `tests/intake/` | Script cases, with ambiguous briefs blocked and nothing approved automatically |
 | A2 Data | `chart_chandler/data/`, source files in `fixtures/` | License, hash, CRS and geometry checks. Unknown rights and path escapes refused |
-| A3 Cartography | `chart_chandler/design/`, `tests/design/` | Design plans that keep the required features and explain choices |
+| A3 Cartography | `chart_chandler/design/`, `tests/design/`, design, typography, terrain and color guides in `.agents/skills/` | Design plans that keep the required features and explain choices |
 | A4 Print and GIS | `chart_chandler/renderers/`, `assets/fonts/`, `adapters/qgis/`, `tests/renderers/` except `web/` | PDF, PNG, QGZ and GeoPackage with measured dimensions |
 | A5 Web | `apps/`, `tests/renderers/web/` | Build, browser, offline and accessibility checks |
-| A6 Independent evaluator | `chart_chandler/evaluate/`, `tests/acceptance/`, `fixtures/oracles/` | Rejection of seeded faults, separate from renderer evidence |
+| A6 Independent evaluator | `chart_chandler/evaluate/`, `tests/acceptance/`, `fixtures/oracles/`, critique and preference guides in `.agents/skills/` | Rejection of seeded faults, separate from renderer evidence |
 | A7 Orchestration | `chart_chandler/runner/`, `chart_chandler/agents/`, `chart_chandler/agent_records.py`, `tests/runner/` | Interruption, retry, limit and cancellation tests |
 | A8 Research | `docs/research-*`, proposed decision records | Primary sources, versions and limits |
 

@@ -242,6 +242,10 @@ The owner confirmed the software user approves the proposed models and one combi
 
 [ADR-064](adr/064-geographic-context.md) proposes testing which point readers choose when an island or woodland visually groups one of two identical symbols with a name. Verify unchanged foreground ink and compare each choice with the same map without that grouping.
 
+## Cartographic skills · 2027-01-01
+
+[ADR-069](adr/069-cartographic-skills.md) proposes six versioned, locally readable guides for agent-assisted design, specialist checks, independent critique and reader preference. The worker and approval flow stay unchanged.
+
 ## Worker maintenance
 
 [ADR-065](adr/065-worker-maintenance.md) proposes versioned registries, private worker diagnostics, exclusive review export and confirmation of exact interrupted enqueue folders.
@@ -249,3 +253,7 @@ The owner confirmed the software user approves the proposed models and one combi
 ## Print alternatives and clearance · 2027-01-01
 
 [ADR-067](adr/067-press-clearance.md) proposes carrying explicit clearance requirements through print design, approval and repair. The evaluator checks painted label edges and actual casings. The owner confirmed the repair boundary. Type size, line weight, color and frame position stay fixed after approval. Suggest a new draft for those changes.
+
+## Reader preference · 2027-01-01
+
+[ADR-068](adr/068-print-preference.md) proposes a separate offline comparison of verified print proofs. Keep the key private, hold back results until completion and preserve every approval and QA gate.

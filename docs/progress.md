@@ -471,6 +471,12 @@ All 19 focused offline tests passed. The study reports paired transitions so unc
 
 Review added a second reference based on visible connections and bounded how far a patch can grow. Version 2 separates transitions to and from uncertainty, reports accuracy among left and right responses and identifies malformed replies containing a recognized choice. All 25 focused tests passed. The export test checks separate sheet folders and absence of PNG metadata.
 
+## Cartographic skills · 2027-01-01
+
+Added [six skills](cartographic-skills.md) to the checkout and core package. Each passed the skill format validator. An independent text-only walkthrough chose the intended guide for six synthetic requests. It distinguished a viewport from the actual plot and a reported preference from task performance. This was an instructional check, without live client trials or human feedback.
+
+The CLI example produced three detached two-sheet designs at 1:30,000. The conflicting one-sheet request remained unresolved. The offline practice builder produced six paired examples. The existing Larchwater guide passed the offline browser check across widths of 320 to 1,920 CSS pixels. The 43 color and network clearance tests passed. A clean installation read all six guides without starting a job. Discovery in a particular agent client and improvements to reader outcomes remain unmeasured.
+
 ## Phase 1 worker maintenance · 2027-01-01
 
 Based on the merge of #60 at `b2d654e`. A7 implemented private diagnostics and transactional registry upgrades in separate worktrees. A6 exercised the public interfaces in disposable registries and reproduced a late empty directory replacing a review destination. Export now holds the live decision read through a no-replace rename. A regression for the immutable guide ledger caught an assumption that historical events always carried a detail column.
@@ -501,3 +507,9 @@ Each row counts 11 printed names including backgrounds. With joint clearance non
 The scripted Copper Vale replay restored a planted overlap to a passing layout with alternate positions. A later leader changed just the targeted page. An unresolved concern preserved the earlier eligible proof and prompted a new draft. A repeat, a feature edit and a clearance change were refused. These checks used disposable approvals and no live models. They establish neither a human preference nor permission to release a map.
 
 PR #64 follow-up. A6 added seven stream-only placement faults and a control that keeps road and stream coverage advisory. Both press modes now reject detached names, overlapping backgrounds and obstructed leaders. Joint placement and independent evaluation include the painted shoreline beyond the water fill. Tests exercise both sides of the threshold for Folio, Classic Frieze and unoutlined Frieze. The six first prints retained the leader counts and lengths above with zero water contacts.
+
+## Blind print comparisons · 2027-01-01
+
+Reopened the closed Juniper Wash design run in private copies. Built and verified six clearance pairs, five repair pairs and four design pairs. Offline Chromium visited both sheets of all 15 pairs and exported disposable test responses. The independent scorer returned the expected tie counts and no decisive share. An altered first print in a test copy blocked extraction. No human preference, map approval, model call or time savings are claimed. See the [operator guide](preference.md).
+
+The follow-up verified every embedded image against the scoring key, including a deliberately mispaired reader with a fresh receipt. All 27 focused tests passed. Offline Chromium reopened the three revised packets. At 800% zoom, the four design pairs aligned the top edges of their map frames within one CSS pixel. The accessibility tree exposed each sheet description. Those descriptions communicate the intended route and label positions. They cannot measure whether the visual treatment itself conveys the same information.

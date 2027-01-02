@@ -1,0 +1,3 @@
+interface:
+  display_name: "Cartographic Preference"
+  short_description: "Plan blind comparisons and interpret reader choices"
