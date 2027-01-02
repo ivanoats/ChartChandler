@@ -247,7 +247,7 @@ export function watchLibraries() {
               const shape = style.getGeometryFunction()(feature)?.getType();
               if (!shape) continue; // a style without a shape draws nothing
               if (style.getRenderer()) { unread.add(`${name} (custom drawing)`); continue; }
-              const image = style.getImage(), dot = /Point|Collection/.test(shape) && image;
+              const image = style.getImage(), dot = /Point|Collection/.test(shape) && image?.getScaleArray().every(Boolean) && image;
               if (dot && !image.getFill) unread.add(`${name} (pictures)`);
               for (const [type, paint, fade] of [["line", !/Point/.test(shape) && style.getStroke(), 1],
                 ["fill", /Polygon|Circle|Collection/.test(shape) && style.getFill(), 1],
