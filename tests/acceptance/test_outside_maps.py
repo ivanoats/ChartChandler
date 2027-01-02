@@ -255,6 +255,9 @@ class WebReview(Folder):
         self.assertIn("own drawing (custom drawing)", unchecked["pale"])
         pairs = reasons(pale)["Line colors that some readers cannot tell apart"]
         self.assertIn("#000000 and #2c0000", pairs)  # OpenLayers draws a line black when its style gives no color
+        self.assertIn("washed (recolored by the page)", unchecked["pale"])
+        self.assertNotIn("#808000", pairs)
+        self.assertIn("#808000 and #c8553d", reasons(pale)["Point outline colors that some readers cannot tell apart"])
         self.assertNotIn("#7f8a1f", pairs)  # only in a style that draws itself
         self.assertRegex(unchecked["pale"], r"layer \d+ from 127\.0\.0\.1:\d+")  # picture tiles, in a layer with no name
         self.assertNotIn("cannot read", unchecked["opened"])  # the two layers cut off by their own limits are left out

@@ -296,7 +296,7 @@ def review_page(report, url, folder: Path):
     _review_errors(report, data, start)
     measured = set()
     for view in [start] + [v for v in views if v["dark"]][:1]:
-        for kind, label in (("line", "Line"), ("circle", "Point"), ("fill", "Area")):
+        for kind, label in (("line", "Line"), ("circle", "Point"), ("ring", "Point outline"), ("fill", "Area")):
             colors = [c for m in (view["map"] or {}).get("marks", ()) if m["type"] == kind and (c := parse_color(m["color"]))]
             colors = tuple(sorted({hex_color(c[0]) for c in colors}))[:12]
             if (label, colors) not in measured:

@@ -88,6 +88,7 @@ export function watchLibraries() {
           else if (!labels.has(key)) truncated = true;
         } else if (["line", "circle", "fill"].includes(f.layer.type) && !paint[f.layer.type + "-pattern"]) {
           add(f.layer.type, text(paint[f.layer.type + "-color"] ?? "#000"), paint[f.layer.type + "-opacity"] ?? 1, id);
+          if (paint["circle-stroke-width"] > 0) add("ring", text(paint["circle-stroke-color"] ?? "#000"), paint["circle-stroke-opacity"] ?? 1, id);
         }
       }
       const plain = ["background", "line", "circle", "fill", "symbol"];
@@ -234,6 +235,8 @@ export function watchLibraries() {
         const near = layer.getFeaturesInExtent ? layer : source;
         // A heat map takes a style function too, and ignores it.
         if (typeof layer.getStyleFunction !== "function" || layer.getBlur || !near?.getFeaturesInExtent) { unread.add(name); continue; }
+        const drawnBy = layer.getRenderer?.(), surface = drawnBy?.context?.canvas ?? drawnBy?.container;
+        if (!faded && surface && recolored(surface)) { unread.add(`${name} (recolored by the page)`); continue; }
         const features = near.getFeaturesInExtent(area);
         truncated ||= features.length > 5000;
         for (const feature of features.slice(0, 5000)) {
@@ -246,7 +249,8 @@ export function watchLibraries() {
             if (dot && !image.getFill) unread.add(`${name} (pictures)`);
             for (const [type, paint, fade] of [["line", !/Point/.test(shape) && style.getStroke(), 1],
               ["fill", /Polygon|Circle|Collection/.test(shape) && style.getFill(), 1],
-              ["circle", dot && image.getFill && (image.getFill() ?? image.getStroke()), dot ? image.getOpacity() : 1]]) {
+              ["circle", dot && image.getFill && (image.getFill() ?? image.getStroke()), dot ? image.getOpacity() : 1],
+              ["ring", dot && image.getFill?.() && image.getStroke(), dot ? image.getOpacity() : 1]]) {
               if (!paint) continue;
               const color = paints(paint.getColor()) ?? "#000"; // OpenLayers draws black when no color is given
               if (typeof color === "string") add(type, color, opacity * fade, name);
