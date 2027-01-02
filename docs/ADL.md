@@ -10,10 +10,10 @@ Date: 2026-12-27. Accepted means implementation direction for local prototype, n
 | [ADR-003](adr/003-orchestration.md) | SQLite durable worker; conditional LangGraph | Accepted baseline; LangGraph provisional | S3 |
 | [ADR-004](adr/004-renderers.md) | PyQGIS and MapLibre adapters, independent outputs | Provisional | S4/S5 |
 | [ADR-005](adr/005-quality.md) | Independent evaluator, artifact-level gates | Accepted | S6 |
-| [ADR-006](adr/006-local-security.md) | Local-only, zero-spend, no remote Git | Accepted | S7 |
+| [ADR-006](adr/006-local-security.md) | Local-only, zero-spend, no remote Git | Accepted; amended by ADR-045, ADR-060 and ADR-073 | S7 |
 | [ADR-007](adr/007-toolchain.md) | pnpm/uv, native GIS isolation, lock files | Provisional | S1/S4 |
 
-Supersedes the informal v0.1 decisions in archive/architecture-v0.1.md; independent QA, approval, adapter boundaries and no licensing decision retained. Record changes as new ADRs, never silently alter historical decisions. Owner still to decide licensing, model vendor, data permissions and expansion beyond loopback.
+Supersedes the informal v0.1 decisions in archive/architecture-v0.1.md; independent QA, approval, adapter boundaries and no licensing decision retained. Record changes as new ADRs, never silently alter historical decisions. Owner still to decide licensing, model vendor, data permissions and the details of hosting. [ADR-073](adr/073-hosted-target.md) settled on 2027-01-02 that a hosted version is a target.
 
 ## Prototype disposition on 2026-12-27
 
@@ -257,3 +257,7 @@ The owner confirmed the software user approves the proposed models and one combi
 ## Reader preference · 2027-01-01
 
 [ADR-068](adr/068-print-preference.md) proposes a separate offline comparison of verified print proofs. Keep the key private, hold back results until completion and preserve every approval and QA gate.
+
+## Hosted version · 2027-01-02
+
+[ADR-073](adr/073-hosted-target.md) makes hosting a product target beside the local version, on the owner's decision. Each build step, provider, monthly cost and deployment still needs the owner's approval.

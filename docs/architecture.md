@@ -2,7 +2,7 @@
 
 This page describes the code as it is now. Decisions and their history are in the [decision log](ADL.md), current capabilities in the [status page](status.md) and dated evidence in the [progress log](progress.md).
 
-ChartChandler runs on one computer for one trusted operator. Running it needs no hosted service, account or paid model. The [public website](../apps/site/README.md) is a separate static site and does not run the factory.
+ChartChandler runs on one computer for one trusted operator today. A [hosted version](implementation-plan.md#phase-9--offer-a-hosted-version) is a target and is not built yet. The local version needs no hosted service, account or paid model. The [public website](../apps/site/README.md) is a separate static site and does not run the factory.
 
 The next three sections follow the [C4 model](https://c4model.com/): the system and its surroundings, the programs inside it, then the parts of the Python package. Arrows point from the caller to what it uses. Dashed boxes are outside the system.
 
@@ -210,7 +210,7 @@ Approving, running, cancelling and reviewing a job are CLI commands. There is no
 - Schemas and deterministic checks decide what is valid. No model runs in a normal job. The opt-in [AI cartographer](ai-cartographer.md) makes separate advisory proofs and cannot approve or accept a map.
 - Sources must be registered synthetic files with matching hashes. Paths outside the allowed folders, symlinks and remote addresses are refused. Only `map-review` may open a file or web address the operator names, [outside any job](adr/060-outside-maps.md).
 - The evaluator and its expected values are maintained separately from the renderers. See the [ownership rules](../AGENTS.md).
-- The guarantees assume one machine, trusted local files and cooperating processes. A shared or hosted version would need authentication, isolation and a new decision record.
+- The guarantees assume one machine, trusted local files and cooperating processes. The planned hosted version needs authentication and isolation first. See [ADR-073](adr/073-hosted-target.md).
 
 ## What would change on a server
 

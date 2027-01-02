@@ -39,9 +39,9 @@ Keep safety and recovery fixes moving alongside A–C. Finish worker reliability
 | 6 · First real map | One licensed, pinned dataset through both media | 5, owner review and explicit dataset approval |
 | 7 · Agents | Agents that draft the brief, design the map, review it and repair it, while code draws the geography and a person decides | E4 for the record, E1 and E3 for measurement, and approval of a model and budget before any real call |
 | 8 · Maps made elsewhere | [Proposed](#phase-8--review-and-improve-maps-made-elsewhere) review of existing maps, style suggestions for a web map codebase and help with its pull requests | [Boundary](adr/060-outside-maps.md) set. The agent parts wait for 7.3 and 7.6 |
-| 9 · Hosted version | [Proposed](#phase-9--offer-a-hosted-version) invite-only map review on a server beside the local version, with map making later | The owner's approval of a new boundary, a provider and a monthly cost |
+| 9 · Hosted version | [A target](#phase-9--offer-a-hosted-version) since 2027-01-02: invite-only map review on a server beside the local version, with map making later | [Direction](adr/073-hosted-target.md) set. Each step waits for the owner's go-ahead, and the pilot for a provider and monthly cap |
 
-Use feature branches from current main, separate commits and pull requests for review. Keep proof files, private rosters and local records out of Git. No deployments, recruitment, human responses or publication of evidence. Before any real call the software user approves the proposed model and run budget. Offer clearly labeled Fibonacci presets from 3 through 144 USD per map job. CI and automated tests use replay only. Never rewrite historical evidence. Record each changed result with its baseline, reason, tests and limitations. Run the factory suite, type checks, builds and relevant acceptance tests under [CONTRIBUTING](../CONTRIBUTING.md). Treat unavailable coverage explicitly.
+Use feature branches from current main, separate commits and pull requests for review. Keep proof files, private rosters and local records out of Git. No recruitment, human responses or publication of evidence. Apart from the public website, deploy only the hosted version in Phase 9, after the owner approves its provider, cost and launch. Before any real call the software user approves the proposed model and run budget. Offer clearly labeled Fibonacci presets from 3 through 144 USD per map job. CI and automated tests use replay only. Never rewrite historical evidence. Record each changed result with its baseline, reason, tests and limitations. Run the factory suite, type checks, builds and relevant acceptance tests under [CONTRIBUTING](../CONTRIBUTING.md). Treat unavailable coverage explicitly.
 
 ## Phase 1 · Worker reliability
 
@@ -396,11 +396,11 @@ The project's own tests and maintainers keep the final say. Note in the pull req
 
 Use synthetic maps and small synthetic repositories for all tests. A6 writes the planted faults and expected answers. Compare each review with a person's review of the same map, and count missed faults and false alarms. Use the owner's own projects for the first real trial, with their approval.
 
-Out of scope: checking an outside map's geography without its data, copying a proprietary style, hosting reviews as a service (see [Phase 9](#phase-9--offer-a-hosted-version)), and unattended monitoring of repositories.
+Out of scope: checking an outside map's geography without its data, copying a proprietary style, and unattended monitoring of repositories. Hosting reviews as a service is [Phase 9](#phase-9--offer-a-hosted-version).
 
 ## Phase 9 · Offer a hosted version
 
-Proposed 2027-01-02 at the owner's request. This section is a plan only. Nothing here is approved to build, deploy or pay for.
+Hosting is a target as of 2027-01-02, on the owner's decision in [ADR-073](adr/073-hosted-target.md). The steps below are proposed. The owner approves each one before it is built, and approves the provider, monthly cap and deployment before anything is paid for or goes live.
 
 Keep one codebase with two modes. **Local** stays the default and works as it does today, free and without an account. **Hosted** adds sign-in, private storage and isolated jobs around the same review and drawing code. Someone who cannot send client maps to a server keeps using the local version.
 
@@ -414,9 +414,9 @@ Start with [map review](map-review.md). It is the one feature that already handl
 | Drafts, jobs and artifacts live in SQLite and local folders on one computer | Separate storage per account on one server for the pilot. A shared database and file store before a second server |
 | Approval happens at the command line, by the trusted local operator | A signed-in person approving the exact draft in the browser, for map making only |
 
-### 9.0 Set the boundary first
+### 9.0 Finish the boundary
 
-Write a decision record that amends [ADR-006](adr/006-local-security.md) and the hosting limit in [ADR-060](adr/060-outside-maps.md) for hosted mode only. The owner decides:
+[ADR-073](adr/073-hosted-target.md) sets the direction and amends [ADR-006](adr/006-local-security.md) and the hosting limit in [ADR-060](adr/060-outside-maps.md) for hosted mode only. Before the pilot, the owner decides the rest, recorded in the same place:
 
 - who may be invited, and whether the pilot is free
 - the hosting provider, region and monthly spending cap
@@ -499,15 +499,15 @@ The official image is about 5 GB unpacked and was built for Intel and AMD proces
 
 | Step | Waits for |
 | --- | --- |
-| 9.0 · Boundary | The owner's decision |
-| 9.1 and 9.2 · Modes and isolation | 9.0 |
+| 9.0 · Boundary | Direction set. The threat list comes before code, and the owner's remaining choices before the pilot |
+| 9.1 and 9.2 · Modes and isolation | The threat list in 9.0 and the owner's go-ahead |
 | 9.3 · Accounts and reports | 9.1 and 9.2 |
-| 9.4 · Pilot | 9.3, and approval of the deployment and its cost |
+| 9.4 · Pilot | 9.3, the choices in 9.0, and approval of the deployment and its cost |
 | 9.5 · Web addresses | Pilot feedback |
-| 9.6 · QGIS on Linux | The owner's approval only |
+| 9.6 · QGIS on Linux | Approved. In review in [PR #70](https://github.com/ivanoats/ChartChandler/pull/70) |
 | 9.6 · Hosted map making | The QGIS port for QGIS maps, customer data and browser approval |
 
-Use synthetic maps in tests. Out of scope: public sign-up, payments, team accounts, AI models in hosted jobs, and publishing customers' maps.
+Use synthetic maps in tests. Out of scope for the pilot: public sign-up, payments, team accounts, AI models in hosted jobs, and publishing customers' maps.
 
 ## Remaining owner decisions
 
@@ -523,8 +523,10 @@ The local AI experiment can proceed independently. The [launch checklist](launch
 - [ ] Review the proposed model and budget as the software user before any real Phase 7 run. A hosted model receives the request text and map images. The first step of Phase 7 does not need this.
 - [x] Approve the [Phase 8](#phase-8--review-and-improve-maps-made-elsewhere) boundary. Recorded in [ADR-060](adr/060-outside-maps.md).
 - [x] Let a model see real maps and source code in Phase 8 jobs, and let ChartChandler push to GitHub. Recorded in [ADR-060](adr/060-outside-maps.md), with approval of each run and each push.
-- [ ] Approve or change the [Phase 9](#phase-9--offer-a-hosted-version) boundary. Nothing hosted can be built before that.
-- [ ] Approve moving the [QGIS renderer to Linux](#96-make-maps), which can go ahead on its own.
+- [x] Make a hosted version a target. Recorded in [ADR-073](adr/073-hosted-target.md).
+- [ ] Approve the first [Phase 9](#phase-9--offer-a-hosted-version) build steps, 9.1 and 9.2. They run locally and cost nothing.
+- [ ] Choose who is invited, the provider, region and monthly cap, how long files and backups last, and the terms, before the [pilot](#94-run-an-invite-only-pilot).
+- [x] Approve moving the [QGIS renderer to Linux](#96-make-maps). The owner said yes on 2027-01-02. The work is in [PR #70](https://github.com/ivanoats/ChartChandler/pull/70), and the Linux maps still need a human review.
 
 ## What was checked
 

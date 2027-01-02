@@ -2,6 +2,8 @@
 
 2027-01-01 · Accepted on the owner's decision · Sets the boundary for [Phase 8](../implementation-plan.md#phase-8--review-and-improve-maps-made-elsewhere) · Amends [ADR-006](006-local-security.md) and [ADR-045](045-paid-model-access.md) for that phase only
 
+2027-01-02 amendment. [ADR-073](073-hosted-target.md) makes a hosted version of the measured map review a target. The "hosted service" limit below still covers local Phase 8 jobs, model runs and GitHub access.
+
 ## Context
 
 Phase 8 reviews maps the factory did not draw, suggests styles for a web map codebase and helps with its pull requests. Three rules blocked that. ADR-006 keeps the factory away from external data and remote repositories. ADR-045 limits models to synthetic inputs.
