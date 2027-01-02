@@ -24,7 +24,7 @@ async function open(path,blocked=false){
 async function download(page){
   const [file] = await Promise.all([page.waitForEvent("download"),page.click("#save")]);
   const data = JSON.parse(await readFile(await file.path(),"utf8"));
-  assert.equal(file.suggestedFilename(),"study-responses-"+data.study.slice(0,12)+".json");
+  assert.equal(file.suggestedFilename(),`study-responses-${data.study.slice(0,12)}.json`);
   return data;
 }
 async function load(page,data,success){
