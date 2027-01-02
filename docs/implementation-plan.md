@@ -343,7 +343,7 @@ Done in [ADR-060](adr/060-outside-maps.md). It amends [ADR-006](adr/006-local-se
 
 ### 8.1 Review a map the factory did not make
 
-The measured part is built. See [map review](map-review.md), [ADR-062](adr/062-measured-map-review.md) and [ADR-070](adr/070-map-library-readers.md). The review agent still waits for 7.6.
+The measured part is built. See [map review](map-review.md), [ADR-062](adr/062-measured-map-review.md) and [ADR-071](adr/071-map-library-readers.md). The review agent still waits for 7.6.
 
 Input is a PDF or image with its intended print size, or a web map at a local address or a public page the person names. The person also says who the map is for and what the reader must do with it. Without that, the report covers legibility only.
 

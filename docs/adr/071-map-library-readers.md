@@ -1,4 +1,4 @@
-# ADR-070 · Read each map library in its own way
+# ADR-071 · Read each map library in its own way
 
 2027-01-02 · Proposed · Extends [ADR-062](062-measured-map-review.md)
 
