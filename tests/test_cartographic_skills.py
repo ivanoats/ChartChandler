@@ -127,11 +127,9 @@ class Skills(TestCase):
     def test_distribution_catalog_must_include_all_guides(self):
         check_skill_catalog()
         with patch.object(skills, "catalog", return_value=skills.catalog()[:-1]):
-            with self.assertRaisesRegex(RuntimeError, "Installed skill catalog"):
-                check_skill_catalog()
+            self.assertRaisesRegex(RuntimeError, "Installed skill catalog", check_skill_catalog)
         with patch.object(skills, "catalog", side_effect=[skills.catalog(), {"markdown": ""}]):
-            with self.assertRaisesRegex(RuntimeError, "Empty installed guide"):
-                check_skill_catalog()
+            self.assertRaisesRegex(RuntimeError, "Empty installed guide", check_skill_catalog)
 
     def test_read_only_design_example_and_hard_constraint(self):
         request = self.command("propose", ROOT / "examples/agents/crossings.json")
