@@ -1,0 +1,3 @@
+interface:
+  display_name: "Cartographic Design"
+  short_description: "Choose a map hierarchy, scale and layout for the reader"

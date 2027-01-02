@@ -1,0 +1,3 @@
+interface:
+  display_name: "Cartographic Critique"
+  short_description: "Inspect a rendered map before seeing design notes"
