@@ -10,6 +10,8 @@ Explore the [interactive examples](https://chartchandler.netlify.app/#examples),
 
 Start with a [paragraph and a replayable print repair](docs/visual-jobs.md). The user reviews the design, models and combined USD cap per map job. The rehearsal uses fictional data and costs $0.
 
+For help with map design, lettering, terrain, color, independent critique or reader feedback, [choose a cartographic skill](docs/cartographic-skills.md). Run `chart-chandler skills` to list the six local guides.
+
 To compare an approved local vision model with rules on the same print maps, [prepare a paired trial](docs/local-agent-trials.md). The proposal step makes no model calls.
 
 Try the [AI cartographer and visual critic](docs/ai-cartographer.md) on a fictional trail map. The opt-in prototype can revise print label placement after independent checks.

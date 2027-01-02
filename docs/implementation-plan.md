@@ -237,6 +237,8 @@ Write a decision record that extends [ADR-003](adr/003-orchestration.md), then b
 
 **Done when** a job runs from request to review on saved answers, survives a crash at every agent stage without asking twice for a saved answer, and every existing output hash is unchanged.
 
+The [cartographic skills](cartographic-skills.md) support design and critique with worked examples and a separate preference workflow. The CLI exposes them locally. Any automatic inclusion in model prompts or change to worker behavior needs separate evaluation.
+
 ### 7.2 Brief agent
 
 Today a requester fills in a form, and the [planner](intake.md) deliberately does not interpret free text. This agent fills in that same form from a paragraph.

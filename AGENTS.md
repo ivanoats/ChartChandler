@@ -17,6 +17,10 @@ Read [PRODUCT.md](PRODUCT.md), the [architecture](docs/architecture.md), the [cu
 
 Run the [local checks](CONTRIBUTING.md) before opening a pull request, and say which ones you skipped.
 
+## Cartographic work
+
+Use the [local skill catalog](docs/cartographic-skills.md) for relevant map tasks. Select design, typography, terrain or color as needed. Give an independent critic only the task, audience, viewing conditions and neutral proof for the first pass. Keep preferences separate from critique and approval. These guides grant no authority to start a model trial or change an approved design.
+
 ## Owned paths
 
 One agent may take several roles, except that A6 stays independent of the code it judges. Agree with A0 before editing outside your paths.

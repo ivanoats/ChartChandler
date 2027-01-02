@@ -14,6 +14,7 @@ class Resources(BuildHookInterface):
         repo = Path(self.root).resolve().parents[1]
         paths = [
             "LICENSE",
+            ".agents/skills/catalog.json",
             "assets/fonts/liberation/LICENSE",
             "assets/fonts/liberation/LiberationSans-Bold.ttf",
             "assets/fonts/liberation/LiberationSans-Regular.ttf",
@@ -32,6 +33,17 @@ class Resources(BuildHookInterface):
             "tests/acceptance/guide.mjs",
             "tests/acceptance/web.mjs",
         ]
+        # Package reviewed entry points only. Never sweep up a developer's other skills.
+        index = repo / ".agents/skills/catalog.json"
+        if index.resolve(strict=True) != index or not index.is_file():
+            raise ValueError("Expected a regular skill catalog")
+        for name in json.loads(index.read_bytes()):
+            if not re.fullmatch(r"cartographic-[a-z]+", name):
+                raise ValueError("Invalid cartography skill name")
+            relative = f".agents/skills/{name}/SKILL.md"
+            if (repo / relative).resolve(strict=True) != repo / relative or not (repo / relative).is_file():
+                raise ValueError("Expected a regular skill file")
+            paths.append(relative)
         catalog = json.loads((repo / "spec/atlas-catalog.json").read_bytes())
         for slug, item in catalog["sources"].items():
             if not re.fullmatch(r"[a-z][a-z0-9-]*", slug) or item["file"] != f"{slug}.geojson":

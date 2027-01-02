@@ -1,0 +1,3 @@
+interface:
+  display_name: "Cartographic Color"
+  short_description: "Match map colors and symbols to the reader’s task"

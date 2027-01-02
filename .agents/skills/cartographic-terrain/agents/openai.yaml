@@ -1,0 +1,3 @@
+interface:
+  display_name: "Cartographic Terrain"
+  short_description: "Read relief and check elevation profile scales"

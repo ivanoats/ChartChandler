@@ -35,7 +35,13 @@ def build(folder, project, license_id):
         metadata, = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
         assert BytesParser().parsebytes(archive.read(metadata))["License-Expression"] == license_id
         assert archive.read(metadata.removesuffix("METADATA") + "licenses/LICENSE") == license_text
+        skills = json.loads((ROOT / ".agents/skills/catalog.json").read_bytes())
+        guides = {f"chart_chandler/resources/.agents/skills/{name}/SKILL.md" for name in skills}
+        guides.add("chart_chandler/resources/.agents/skills/catalog.json")
         for names in (set(files), set(archive.namelist())):
+            assert {path for path in names if "/.agents/" in path} == (
+                guides if license_id == "Apache-2.0" else set()
+            )
             if license_id == "Apache-2.0":
                 assert license_text == (ROOT / "LICENSE").read_bytes()
                 assert "chart_chandler/resources/spec/mapspec.schema.json" in names
@@ -68,6 +74,12 @@ def isolated_core(portable):
     for package in ("pymupdf", "fitz", "PyQt6", "qgis", "qgis_renderer"):
         assert find_spec(package) is None, package
     assert ROOT != WORKSPACE == Path.cwd()
+    from chart_chandler.skills import catalog
+    guides = catalog()
+    assert len(guides) == 6
+    for guide in guides:
+        assert catalog(guide["name"])["markdown"]
+    print("Read the six packaged cartography skills without a source checkout")
     factory = Factory(WORKSPACE / "runs")
     from chart_chandler.intake import propose
     from chart_chandler.intake.bridge import drafts

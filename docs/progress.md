@@ -469,6 +469,12 @@ All 19 focused offline tests passed. The study reports paired transitions so unc
 
 Review added a second reference based on visible connections and bounded how far a patch can grow. Version 2 separates transitions to and from uncertainty, reports accuracy among left and right responses and identifies malformed replies containing a recognized choice. All 25 focused tests passed. The export test checks separate sheet folders and absence of PNG metadata.
 
+## Cartographic skills · 2027-01-01
+
+Added [six skills](cartographic-skills.md) to the checkout and core package. Each passed the skill format validator. An independent text-only walkthrough chose the intended guide for six synthetic requests. It distinguished a viewport from the actual plot and a reported preference from task performance. This was an instructional check, without live client trials or human feedback.
+
+The CLI example produced three detached two-sheet designs at 1:30,000. The conflicting one-sheet request remained unresolved. The offline practice builder produced six paired examples. The existing Larchwater guide passed the offline browser check across widths of 320 to 1,920 CSS pixels. The 43 color and network clearance tests passed. A clean installation read all six guides without starting a job. Discovery in a particular agent client and improvements to reader outcomes remain unmeasured.
+
 ## Phase 1 worker maintenance · 2027-01-01
 
 Based on the merge of #60 at `b2d654e`. A7 implemented private diagnostics and transactional registry upgrades in separate worktrees. A6 exercised the public interfaces in disposable registries and reproduced a late empty directory replacing a review destination. Export now holds the live decision read through a no-replace rename. A regression for the immutable guide ledger caught an assumption that historical events always carried a detail column.
