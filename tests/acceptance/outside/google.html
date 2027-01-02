@@ -43,13 +43,14 @@ class GMap extends Values {
   setZoom(zoom) { this.zoom = zoom; setTimeout(() => this.idle.forEach(f => f()), 100); }
   addListener(name, f) { if (name === "idle") this.idle.push(f); }
 }
-window.google = {maps: {Map: GMap, LatLngBounds, Polygon, Rectangle: class extends Shape {}, Circle: class extends Shape {}}};
+window.google = {maps: {Map: GMap, LatLngBounds, Polygon, Rectangle: class extends Shape { getBounds() { return null; } }, Circle: class extends Shape {}}};
 const map = new google.maps.Map(document.querySelector("#map"), {zoom: 12});
 google.maps.Polyline = Polyline; // loaded after the map was made
 window.shapes = [
   new google.maps.Polyline({map, strokeColor: has("color-vision") ? "#c8553d" : "#0b5cad"}),
   new google.maps.Polyline({map, strokeColor: has("color-vision") ? "olive" : "#e07b00"}),
   new google.maps.Polyline({strokeColor: "#c8553d"}), // never put on the map
+  new google.maps.Rectangle({map, strokeColor: "#c8553d"}), // has no place yet
   new google.maps.Polyline({map, strokeColor: "#c8553d", path: [40, 41]}), // out of view
   new google.maps.Polyline({map, strokeColor: "olive", path: [40, 41]}),
   new google.maps.Polygon({map, strokeWeight: 0, fillColor: "#5a785a", fillOpacity: .4}),

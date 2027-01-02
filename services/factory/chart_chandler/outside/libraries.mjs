@@ -235,30 +235,32 @@ export function watchLibraries() {
         const near = layer.getFeaturesInExtent ? layer : source;
         // A heat map takes a style function too, and ignores it.
         if (typeof layer.getStyleFunction !== "function" || layer.getBlur || !near?.getFeaturesInExtent) { unread.add(name); continue; }
-        const drawnBy = layer.getRenderer?.(), surface = drawnBy?.context?.canvas ?? drawnBy?.container;
-        if (!faded && surface && recolored(surface)) { unread.add(`${name} (recolored by the page)`); continue; }
-        // The second question also finds features repeated from across the date line.
-        const features = unique([...near.getFeaturesInExtent(area), ...near.getFeaturesInExtent([...area], view.getProjection())]);
-        truncated ||= features.length > 5000;
-        for (const feature of features.slice(0, 5000)) {
-          const styles = (feature.getStyleFunction?.() ?? layer.getStyleFunction())?.(feature, resolution) ?? [];
-          for (const style of [styles].flat()) {
-            const shape = style.getGeometryFunction()(feature)?.getType();
-            if (!shape) continue; // a style without a shape draws nothing
-            if (style.getRenderer()) { unread.add(`${name} (custom drawing)`); continue; }
-            const image = style.getImage(), dot = /Point|Collection/.test(shape) && image;
-            if (dot && !image.getFill) unread.add(`${name} (pictures)`);
-            for (const [type, paint, fade] of [["line", !/Point/.test(shape) && style.getStroke(), 1],
-              ["fill", /Polygon|Circle|Collection/.test(shape) && style.getFill(), 1],
-              ["circle", dot && image.getFill && (image.getFill() ?? image.getStroke()), dot ? image.getOpacity() : 1],
-              ["ring", dot && image.getFill?.() && image.getStroke(), dot ? image.getOpacity() : 1]]) {
-              if (!paint) continue;
-              const color = paints(paint.getColor()) ?? "#000"; // OpenLayers draws black when no color is given
-              if (typeof color === "string") add(type, color, opacity * fade, name);
-              else unread.add(`${name} (patterns)`);
+        try {
+          const drawnBy = layer.getRenderer?.(), surface = drawnBy?.context?.canvas ?? drawnBy?.container;
+          if (!faded && surface && recolored(surface)) { unread.add(`${name} (recolored by the page)`); continue; }
+          // The second question also finds features repeated from across the date line.
+          const features = unique([...near.getFeaturesInExtent(area), ...near.getFeaturesInExtent([...area], view.getProjection())]);
+          truncated ||= features.length > 5000;
+          for (const feature of features.slice(0, 5000)) {
+            const styles = (feature.getStyleFunction?.() ?? layer.getStyleFunction())?.(feature, resolution) ?? [];
+            for (const style of [styles].flat()) {
+              const shape = style.getGeometryFunction()(feature)?.getType();
+              if (!shape) continue; // a style without a shape draws nothing
+              if (style.getRenderer()) { unread.add(`${name} (custom drawing)`); continue; }
+              const image = style.getImage(), dot = /Point|Collection/.test(shape) && image;
+              if (dot && !image.getFill) unread.add(`${name} (pictures)`);
+              for (const [type, paint, fade] of [["line", !/Point/.test(shape) && style.getStroke(), 1],
+                ["fill", /Polygon|Circle|Collection/.test(shape) && style.getFill(), 1],
+                ["circle", dot && image.getFill && (image.getFill() ?? image.getStroke()), dot ? image.getOpacity() : 1],
+                ["ring", dot && image.getFill?.() && image.getStroke(), dot ? image.getOpacity() : 1]]) {
+                if (!paint) continue;
+                const color = paints(paint.getColor()) ?? "#000"; // OpenLayers draws black when no color is given
+                if (typeof color === "string") add(type, color, opacity * fade, name);
+                else unread.add(`${name} (patterns)`);
+              }
             }
           }
-        }
+        } catch { unread.add(name); } // one odd layer should not end the review
       }
       Object.assign(ink, {drawn: new Map(), outlines: new Map(), pictures: false});
       map.renderSync();
@@ -295,6 +297,7 @@ export function watchLibraries() {
   const SHAPES = ["Polyline", "Polygon", "Rectangle", "Circle"], shapes = new Set(), wrapped = new WeakSet();
   const inView = (map, shape) => {
     let box = shape.getBounds?.();
+    if (!box && !shape.getPath) return false; // a circle or box that has no place yet
     if (!box) {
       box = new window.google.maps.LatLngBounds();
       for (const path of shape.getPaths?.().getArray() ?? [shape.getPath()]) path.forEach(point => box.extend(point));
@@ -319,14 +322,15 @@ export function watchLibraries() {
       const name = "shapes added by the page";
       if (SHAPES.some(kind => window.google.maps[kind] && !wrapped.has(window.google.maps[kind]))) unread.push(name);
       for (const shape of shapes) {
-        if (shape.getMap() !== map || shape.get("visible") === false || !inView(map, shape)) continue;
+        if (shape.getMap() !== map || shape.get("visible") === false) continue;
+        try { if (!inView(map, shape)) continue; } catch { unread.push(name); continue; }
         if (shape.get("strokeWeight") !== 0) add("line", shape.get("strokeColor") ?? "#000", shape.get("strokeOpacity") ?? 1, name);
         if (!shape.getPath || shape.getPaths) add("fill", shape.get("fillColor") ?? "#000", shape.get("fillOpacity") ?? .5, name);
       }
       let data = false;
       map.data?.forEach(() => { data = true; });
       if (data) unread.push("the page's data layer");
-      return {truncated: false, recolored: faded, clear: [...clear], labels: [], marks: faded ? [] : [...marks.values()], unread, credits: []};
+      return {truncated: false, recolored: faded, clear: [...clear], labels: [], marks: faded ? [] : [...marks.values()], unread: unique(unread), credits: []};
     },
     hideLabels() { /* Its labels are part of the picture. */ },
   };
