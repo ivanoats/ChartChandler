@@ -235,3 +235,7 @@ The owner confirmed the software user approves the proposed models and one combi
 ## Geographic grouping at a fixed offset · 2027-01-01
 
 [ADR-064](adr/064-geographic-context.md) proposes testing which point readers choose when an island or woodland visually groups one of two identical symbols with a name. Verify unchanged foreground ink and compare each choice with the same map without that grouping.
+
+## Worker maintenance
+
+[ADR-065](adr/065-worker-maintenance.md) proposes versioned registries, private worker diagnostics, exclusive review export and confirmation of exact interrupted enqueue folders.

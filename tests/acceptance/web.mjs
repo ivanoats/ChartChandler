@@ -75,7 +75,10 @@ try {
   result.verdict = "pass";
   result.observation = "Chromium " + browser.version() + " offline, rendered route and stops, legend, attribution, keyboard zoom and layer toggle";
 } catch (error) {
-  result.observation = error.message.split("\n")[0].slice(0, 200) || "Browser probe failed";
+  // Playwright launch errors can include the operator's executable path.
+  result.observation = browser
+    ? (error.message.split("\n")[0].slice(0, 200) || "Browser probe failed")
+    : "Chromium did not start. Check CHART_CHROMIUM or run pnpm exec playwright install chromium.";
 } finally {
   await browser?.close();
 }

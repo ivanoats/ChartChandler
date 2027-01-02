@@ -111,6 +111,11 @@ def web_features(path, oracle, tolerance):
     return "WGS84 route and both stops match"
 
 
+def browser_unavailable():
+    return dict(verdict="unverified", scale="unverified",
+                observation="Browser probe unavailable. Check Node, pnpm dependencies and Chromium setup.")
+
+
 def browser(artifacts):
     require_web_workspace()
     script = ROOT / "tests/acceptance/web.mjs"
@@ -121,7 +126,7 @@ def browser(artifacts):
                                 timeout=35, check=True, capture_output=True, text=True)
         return json.loads(result.stdout)
     except (OSError, subprocess.SubprocessError, ValueError):
-        return {"verdict": "unverified", "scale": "unverified", "observation": "Browser probe unavailable"}
+        return browser_unavailable()
 
 
 def evaluate(spec: dict, artifacts: Path, root: Path) -> dict:

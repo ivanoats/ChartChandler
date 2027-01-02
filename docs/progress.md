@@ -460,3 +460,13 @@ The [fixed-offset study](geographic-context.md) tests which point a reader assoc
 All 19 focused offline tests passed. The study reports paired transitions so uncertainty changing to an incorrect choice stays visible. [ADR-064](adr/064-geographic-context.md) records the limits. Retain the original revision for older assignments and keep model evidence private.
 
 Review added a second reference based on visible connections and bounded how far a patch can grow. Version 2 separates transitions to and from uncertainty, reports accuracy among left and right responses and identifies malformed replies containing a recognized choice. All 25 focused tests passed. The export test checks separate sheet folders and absence of PNG metadata.
+
+## Phase 1 worker maintenance · 2027-01-01
+
+Based on the merge of #60 at `b2d654e`. A7 implemented private diagnostics and transactional registry upgrades in separate worktrees. A6 exercised the public interfaces in disposable registries and reproduced a late empty directory replacing a review destination. Export now holds the live decision read through a no-replace rename. A regression for the immutable guide ledger caught an assumption that historical events always carried a detail column.
+
+The focused suite passed 20 tests across diagnostics, migration, pruning, independent maintenance and immutable guide reads. A simulated interrupted job resumed at design without running source again after upgrading. Empty copies of earlier pre-review table definitions also upgraded. Removal tests ran only in disposable registries. The public portability suite ran 921 tests with 34 expected skips and no failed files. Application builds, package checks and browser tests passed.
+
+[ADR-065](adr/065-worker-maintenance.md) explains the privacy, retention and single-host assumptions. The review tests use simulated decisions. They do not close the human review gate.
+
+Follow-up checks cover a competing opener at the draft WAL transition, a mixed pre-review ledger, an embedded NUL in a review folder name and the distinction between repair and later verification failures. All 30 focused migration, diagnostic and review tests passed. A missing receipt table still blocks any review-capable or unknown job version.

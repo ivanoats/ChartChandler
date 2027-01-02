@@ -13,7 +13,7 @@ from pyproj import CRS
 from shapely.geometry import LineString, Point
 
 from ..contracts import ROOT, digest as canonical_hash, require_web_workspace, validate
-from . import digest, local, paper, pdf as proof
+from . import browser_unavailable, digest, local, paper, pdf as proof
 
 # Frozen against the original engineering grid, before inspecting any book.
 BASIN = [0, 0, 16000, 10000]
@@ -315,7 +315,7 @@ def browser(art, revised=False):
                              timeout=30, capture_output=True, text=True)
         return json.loads(run.stdout)
     except (OSError, subprocess.SubprocessError, ValueError):
-        return dict(scale="unverified", verdict="unverified", observation="Browser unavailable")
+        return browser_unavailable()
 
 
 def inspect_guide(spec: dict, directory: Path, source: Path) -> dict:

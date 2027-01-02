@@ -1,10 +1,30 @@
 """Local draft registry. Reviewed draft bytes never change."""
+from . import migrations
 from .contracts import canonical, digest, validate, semantics
 import json
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
+from time import monotonic, sleep
 from uuid import uuid4
+
+
+def _enable_wal(db):
+    # An opener that saw version zero may hold a write reservation between
+    # our migration and this exclusive transition. SQLite can return BUSY
+    # immediately when upgrading the lock, even with a busy timeout.
+    deadline = monotonic() + 5
+    while True:
+        try:
+            mode = db.execute("PRAGMA journal_mode=WAL").fetchone()[0]
+        except sqlite3.OperationalError as error:
+            if error.sqlite_errorcode != sqlite3.SQLITE_BUSY or monotonic() >= deadline:
+                raise
+            sleep(.025)
+        else:
+            if mode != "wal":
+                raise sqlite3.OperationalError("Draft registry requires WAL")
+            return
 
 
 class DraftStore:
@@ -12,15 +32,11 @@ class DraftStore:
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as db:
-            db.execute("PRAGMA journal_mode=WAL")
-            db.execute("""CREATE TABLE IF NOT EXISTS drafts (
-                id TEXT PRIMARY KEY, spec_json TEXT NOT NULL,
-                spec_sha256 TEXT NOT NULL, state TEXT NOT NULL
-                CHECK (state = 'NEEDS_APPROVAL'))""")
-
-            db.execute("""CREATE TABLE IF NOT EXISTS revision_links (
-                parent_job TEXT PRIMARY KEY, draft_id TEXT UNIQUE NOT NULL REFERENCES drafts(id),
-                payload BLOB NOT NULL, sha256 TEXT NOT NULL)""")
+            if not migrations.current(db, migrations.DRAFTS):
+                with db:
+                    db.execute("BEGIN IMMEDIATE")
+                    migrations.migrate(db, migrations.DRAFTS)
+            _enable_wal(db)
 
     @contextmanager
     def connect(self):

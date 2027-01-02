@@ -28,7 +28,7 @@ Keep safety and recovery fixes moving alongside A–C. Finish worker reliability
 | Sequence | Result | Dependency |
 |---|---|---|
 | Baseline · S13 | Independently selectable geography, labels and rasterization with matched proofs, attachment checks and sealed replay | Synthetic inputs only, no recruitment |
-| 1 · Worker | Read isolation, bounded contention handling, recoverable diagnostics and versioned local storage | Finish the 1.1 follow-up and preserve race tests |
+| 1 · Worker | Read isolation, bounded contention handling, recoverable diagnostics and versioned local storage | Preserve contention, migration and late export tests |
 | E1 and E2 · Measurement | Rubric agreement landed in [PR #19](https://github.com/ivanoats/ChartChandler/pull/19) and the second color metric in [PR #20](https://github.com/ivanoats/ChartChandler/pull/20) | Independent tests, synthetic scores only |
 | E3 · Diversity | Within-brief comparisons in the operator report landed in [PR #21](https://github.com/ivanoats/ChartChandler/pull/21) | Built on E2 |
 | E4 · Provenance | Offline advisory record, approved 2026-12-31, landed in [PR #23](https://github.com/ivanoats/ChartChandler/pull/23) | No live model access |
@@ -44,7 +44,7 @@ Use feature branches from current main, separate commits and pull requests for r
 
 ## Phase 1 · Worker reliability
 
-The initial lock fix is merged. Most remaining work is in [runner/\_\_init\_\_.py](../services/factory/chart_chandler/runner/__init__.py) and [human\_review.py](../services/factory/chart_chandler/human_review.py).
+The worker now protects late export destinations, reports stage failures and supports [local registry maintenance](worker-maintenance.md). [ADR-065](adr/065-worker-maintenance.md) records the scope. The original regression cases follow.
 
 ### 1.1 Verify remaining ledger contention and recovery
 
@@ -57,17 +57,17 @@ The initial lock fix is merged. Most remaining work is in [runner/\_\_init\_\_.p
 
 ### 1.2 Record why a job failed (from code)
 
-The job history stores only the error type, such as `ValueError`. Save the message and stack trace in a private file in the job folder, and put a short safe message in the event. Redact credentials, file contents and identifying paths. Keep tracebacks outside user-facing artifacts. The browser check also reported only “unverified” when Chromium was missing.
+The event keeps a safe stage and reason. A private stack trace records where the failure occurred. Node and Chromium startup failures include setup guidance. See [diagnostics](worker-maintenance.md).
 
 **Done when** a forced failure in each stage can be diagnosed from `status` and that file alone.
 
 ### 1.3 Clean up and version local data (from code)
 
 - `enqueue` creates the job folder before the database row, so a crash between the two leaves an orphan folder.
-- Nothing removes old runs. Measure the current footprint before proposing cleanup. Preserve sealed rehearsals, review evidence and unresolved runs. Require explicit authorization before deletion.
-- The SQLite files have no schema version, so any future column change has no upgrade path.
+- Cleanup preserves all registered runs, sealed rehearsals, review evidence and unresolved jobs. It requires confirmation of a specific preview.
+- The two SQLite registries use version one and can open compatible version zero databases.
 
-Add a `prune` command that lists what it would delete by default and never touches reviewed or active jobs. Add a `user_version` check with small migrations.
+The `prune` command lists interrupted enqueues by default. It never initializes an absent ledger.
 
 **Done when** `prune` finds an orphan folder, and a database made by today’s code opens after an upgrade.
 
