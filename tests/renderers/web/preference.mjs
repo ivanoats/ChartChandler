@@ -137,6 +137,12 @@ try {
 
   const fresh = await open(true);
   await fresh.getByText("Progress only lasts", {exact:false}).waitFor();
+  // Advance the clock between callbacks so import cannot accidentally charge the
+  // currently displayed pair's time to a completed row in the restored file.
+  await fresh.evaluate(() => {
+    let now = performance.now();
+    performance.now = () => { now += 25; return now; };
+  });
   await restore(fresh, partial);
   await fresh.getByText("Saved responses loaded.").waitFor();
   assert.equal(await fresh.locator("#task").textContent(), "Locate the ford.");

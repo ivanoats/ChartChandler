@@ -385,7 +385,8 @@ el("file").onchange = async e => {
   try {
     const incoming = checked(JSON.parse(await file.text()));
     if (responses.some(r => r.choice || r.note) && !confirm("Replace your current answers with this saved copy?")) return;
-    tick();
+    // Stop the old sheet's clock before openPair ticks against the restored rows.
+    loaded = ready = false;
     responses = incoming;
     cleared = false;
     if (!el("reset").disabled) el("notice").textContent = "";
