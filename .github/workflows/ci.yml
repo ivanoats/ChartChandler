@@ -53,7 +53,7 @@ jobs:
   verify:
     name: Factory, web and packages
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       NEXT_TELEMETRY_DISABLED: "1"
       UV_CACHE_DIR: ${{ github.workspace }}/.uv-cache

@@ -236,6 +236,8 @@ The owner confirmed the software user approves the proposed models and one combi
 
 [ADR-062](adr/062-measured-map-review.md) proposes measuring a PDF, image or web map with no spec or source data. It uses its own package and record, lists everything it could not check, and never scores the rubric or supplies acceptance evidence.
 
+[ADR-071](adr/071-map-library-readers.md) proposes reading each map library in its own way. OpenLayers labels are recorded as the map draws them. Google's own map is never read, and only what the page added is checked.
+
 ## Geographic grouping at a fixed offset · 2027-01-01
 
 [ADR-064](adr/064-geographic-context.md) proposes testing which point readers choose when an island or woodland visually groups one of two identical symbols with a name. Verify unchanged foreground ink and compare each choice with the same map without that grouping.

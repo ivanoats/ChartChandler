@@ -119,9 +119,12 @@ def _review_text(report, folder, views):
     for view in views:
         with Image.open(folder / view["image"]) as image, Image.open(folder / view["ground"]) as under:
             shot, ground = np.asarray(image.convert("RGB")), np.asarray(under.convert("RGB"))
-        rows = [dict(row, place="page") for row in view["texts"] if not row["disabled"]]
+        rows = [dict(row, place="page") for row in view["texts"] if not row["disabled"] and not row["fixed"]]
         for row in (view["map"] or {}).get("labels", ()):
-            if row["points"]:
+            if row.get("box"):  # the library said where it drew the letters
+                box = [row["box"][0] - 3, row["box"][1] - 3, row["box"][2] + 3, row["box"][3] + 3]
+                rows.append(dict(row, place="map", at="the map's own labels", box=box, search=box, letters=row["box"]))
+            elif row["points"]:
                 box = _label_box(row)
                 rows.append(dict(row, place="map", at=f"layer {row['layer']}", box=box, search=box))
             else:
@@ -132,6 +135,9 @@ def _review_text(report, folder, views):
             if page and color and color[1] * row["opacity"] * row["inkOpacity"] <= 0 and not (
                     row["shadow"] or row["cutout"] or row["halo"]):
                 continue  # nothing is painted
+            if (own := row.get("letters")) and (_crop(shot, own) == _crop(ground, own)).all():
+                unread["map labels whose letters could not be isolated"] += 1  # drawn, then cut away by its layer's limits
+                continue
             pixels = _crop(ground, row["box"]) if page else _label_ground(row, shot, ground)
             floor = LIMITS["text_moderate_px" if page else "map_text_moderate_px"]
             if row["size"] < floor - .05:
@@ -180,13 +186,14 @@ def _boxes(rows):
     return [[v * SCALE for v in row["box"]] for row in rows]
 
 
-def _review_credit(report, data, views):
+def _review_credit(report, views):
     start = views[0]
-    declared = list(dict.fromkeys((data["map"] or {}).get("credits", ())))
-    lost = []
+    declared, lost = [], []
     for view in views:
+        asked = list(dict.fromkeys((view["map"] or {}).get("credits", ())))  # layers can come and go with zoom
+        declared += asked
         words = " ".join(f"{view['credit']} {view['body']}".split()).lower()
-        lost += [(view, credit) for credit in declared if " ".join(credit.split()).lower() not in words]
+        lost += [(view, credit) for credit in asked if " ".join(credit.split()).lower() not in words]
     if lost:
         report.finding("attribution", "serious", "typography_composition_marginalia", lost[0][0]["where"],
                        "A data credit the map's own sources ask for is not shown",
@@ -286,13 +293,13 @@ def review_page(report, url, folder: Path):
         report.simulate("desktop", image.convert("RGB"))
 
     _review_text(report, folder, views)
-    _review_credit(report, data, views)
+    _review_credit(report, views)
     _review_keyboard(report, data, start)
     _review_controls(report, views)
     _review_errors(report, data, start)
     measured = set()
     for view in [start] + [v for v in views if v["dark"]][:1]:
-        for kind, label in (("line", "Line"), ("circle", "Point"), ("fill", "Area")):
+        for kind, label in (("line", "Line"), ("circle", "Point"), ("ring", "Point outline"), ("fill", "Area")):
             colors = [c for m in (view["map"] or {}).get("marks", ()) if m["type"] == kind and (c := parse_color(m["color"]))]
             colors = tuple(sorted({hex_color(c[0]) for c in colors}))[:12]
             if (label, colors) not in measured:
@@ -301,16 +308,20 @@ def review_page(report, url, folder: Path):
 
     if any((v["map"] or {}).get("recolored") for v in views):
         report.skip("Line, point and area colors on the map. A page style fades or recolors the whole map")
+    if any((v["map"] or {}).get("lit") for v in views):
+        report.skip("Line, point and area colors on the map. Its lighting changes the colors its style names")
     clear = sorted({i for v in views for i in (v["map"] or {}).get("clear", ())})
     if clear:
         report.skip("Colors of partly transparent layers, which mix with what is under them: " + ", ".join(clear[:10]))
-    if data["library"] == "gl":
+    if data["map"]:
         unread = sorted({i for v in views for i in (v["map"] or {}).get("unread", ())})
         if unread:
-            report.skip("Labels and colors inside picture or custom layers: " + ", ".join(unread[:10]))
+            report.skip("Labels and colors inside pictures, imported styles or layers this review cannot read: " + ", ".join(unread[:10]))
     else:
         report.skip({"none": "The page shows no map this review recognizes"}.get(
             data["library"], f"Labels inside pictures, and map colors. The map library is {data['library']} and its style could not be read"))
+    if any(row["fixed"] for v in views for row in v["texts"]):
+        report.skip("Size and contrast of Google's own buttons and credit, which the page may not restyle")
     if data.get("fixed"):
         report.skip("Other zoom levels. No zoom button was found")
     if not offered:
@@ -333,7 +344,7 @@ def review_page(report, url, folder: Path):
     for view in views:
         (folder / view["ground"]).unlink()
     return dict(final_address=data["final"], page_sha256=data["sha256"], browser="Chromium " + data["browser"],
-                library="MapLibre or Mapbox GL" if data["library"] == "gl" else data["library"],
+                library=data["library"],
                 style_sha256=(data["map"] or {}).get("styleSha256"), hosts=sorted(data["hosts"]),
                 views=[v["label"] for v in views], dark_mode=offered, keyboard_stops=data["keyboard"]["stops"])
 

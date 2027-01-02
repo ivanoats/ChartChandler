@@ -112,12 +112,15 @@ def website():
             if path == "/tile.svg":
                 sleep(3)
             target = {"/": page, "/wide": page, "/plain": page.with_name("plain.html"),
+                      "/openlayers": page.with_name("openlayers.html"), "/google": page.with_name("google.html"),
                       "/scroll": page.with_name("scroll.html"), "/tile.svg": page.with_name("tile.svg")}.get(path)
+            if path.startswith("/ol/"):
+                target = ROOT / "node_modules/ol" / {"ol.js": "dist/ol.js"}.get(Path(path).name, "ol.css")
             if path.startswith("/lib/"):
                 target = library / Path(path).name
             if not target or not target.is_file():
                 return self.send_error(404)
-            kind = {".html": "text/html", ".css": "text/css", ".mjs": "text/javascript",
+            kind = {".html": "text/html", ".css": "text/css", ".mjs": "text/javascript", ".js": "text/javascript",
                     ".svg": "image/svg+xml"}.get(target.suffix, "text/plain")
             self.send_response(200)
             self.send_header("Content-Type", kind)
