@@ -13,7 +13,7 @@ Freeze the guide list, selector revision, settings, viewing conditions, assignme
 | Primary reading outcome | Proportion correct on first answer with guidance minus without. Each arm has 16 answers. Count unsure in the denominator and report it separately from errors. |
 | Secondary reading outcomes | Compare median active milliseconds for all answers and inspect correct-only medians alongside accuracy. Speed alone cannot establish improvement. |
 | Preference | Compare choices for guided and control selections among distinct maps. Report both counts and the guided share of decisive votes. Retain equal, neither and unsure. No decisive choices gives a null share. |
-| Checks | Report both raw side totals and responses to identical pairs. Inspect individual readers and cases for disagreement. Keep all cases, including unchanged designs, in the primary reading comparison. |
+| Checks | Report both raw side totals and responses to identical pairs. Inspect individual readers and cases for disagreement. Keep all cases, including unchanged designs, in the primary reading comparison. Inspect `reading.overall_nonidentical` separately for distinct selections only. It is null when every selection matches. |
 
 A positive accuracy difference favors guided selection on these tasks. A guided share above half favors it among decisive votes. Report each direction separately with the underlying counts. A gain in one cannot cancel a loss in the other. When both selections always match there is no visible intervention, even if two groups answer differently. No threshold here promotes a default. This small exercise has four design decisions in each arm and repeated measures per reader. It cannot support a population claim. A larger test needs new held-out cases, independent selection repetitions and a sample plan justified by the smallest useful change.
 
@@ -33,7 +33,7 @@ PIN=$("$PY" -c 'import json,sys; print(json.load(open(sys.argv[1]))["sha256"])' 
 "$PY" scripts/skill_study.py verify "$ROOT/study" --sha256 "$PIN" > "$ROOT/queue.json"
 ```
 
-Retain the two original receipts separately. The first pins both selector kits per case, the questions, answers and guide versions. The second pins the exact HTML pages, assignments, selected map digests and the plan digest. Use fresh directories. Do not regenerate packets to change the draw or substitute a newly calculated receipt. Only a trusted operator may inspect `private.json`. A receipt detects changes relative to a retained copy. It cannot prove who ran a selector or answered a question.
+Retain the two original receipts separately. The first pins both selector kits per case, the questions, answers and guide versions. The second pins the exact HTML pages, assignments, selected map digests and the plan digest. The browser hashes the embedded questions, choices and image data. Each export carries this packet digest. Keep downloads and notes outside the plan and study folders. Unexpected files or directories break verification. Use fresh directories. Do not regenerate packets to change the draw or substitute a newly calculated receipt. Only a trusted operator may inspect `private.json`. A receipt detects changes relative to a retained copy. It cannot prove who ran a selector or answered a question.
 
 ## Prepare a comparison with recorded selections
 
@@ -53,11 +53,11 @@ Hand over only the corresponding `study/readers/<token>/Reader.html` under a neu
 - **Eight readers see one map per question.** Each gets two guided and two control selections, one appearance per place. The first answer is final. Four orders and their complementary assignments balance places, positions and preceding places. There is no correctness feedback.
 - **Eight different readers see two maps per question.** The maps pan and zoom together. Each reader sees guided selections on the left twice and the right twice. Choose A or B, both equally, neither or unsure. Time on a pair is a separate measure.
 
-Ask readers to start when ready. Save between questions or at the end. Use one tab in a private profile. Resume there or load the saved `study-responses.json` in the same packet. A completed answer cannot be replaced through the reader. Time starts after image decoding, ignores hidden or unfocused intervals, gaps of five seconds or more and inactivity beyond a minute. Browser storage can fail. An export contains only completed answers. Switching profiles during a question can lose elapsed time. Timings and identity cannot be verified from the file. Close the private profile after saving.
+Ask readers to start when ready. Save between questions or at the end. Use one tab in a private profile. Resume there or load the saved `study-responses-<slot prefix>.json` in the same packet. If saved progress is unreadable, the reader blocks a fresh start. Restore the latest export or stop and tell the organizer. A completed answer cannot be replaced through the reader. Time starts after image decoding, ignores hidden or unfocused intervals, gaps of five seconds or more and inactivity beyond a minute. Browser storage can fail. An export contains only completed answers. Switching profiles during a question can lose elapsed time. Timings and identity cannot be verified from the file. Close the private profile after saving.
 
 ## Score privately
 
-Keep one agreed export per slot. Place only those JSON files in a separate folder, with unique filenames. Do not mix downloads from different studies.
+Keep one agreed export per slot. Store downloads in `$ROOT/returns`, alongside the plan and study directories. Place only those JSON files in a separate folder, with unique filenames. Do not mix downloads from different studies.
 
 ```sh
 "$PY" scripts/skill_study.py score "$ROOT/study" --sha256 "$PIN" "$ROOT"/returns/*.json

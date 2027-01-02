@@ -63,7 +63,8 @@ def _question(trial, mode):
 
 def _register_reader(roster, reader):
     """Check one reader's four tasks and within-reader balance."""
-    _fields(reader, "study", "mode", "trials")
+    _fields(reader, "study", "mode", "trials", "packet_sha256")
+    _hex(reader["packet_sha256"])
     study, mode, trials = reader["study"], reader["mode"], reader["trials"]
     _hex(study, 24)
     if study in roster or mode not in ("reading", "preference") or not isinstance(trials, list) or len(trials) != 4:
@@ -147,9 +148,13 @@ def _summarize(roster, responses, mode):
             rows.extend(answers)
             for trial, answer in answers:
                 cases[trial["case"]].append((trial, answer))
-    return dict(overall=summarize(rows), by_reader=readers,
-                by_case={case: dict(identical=items[0][0]["identical"], **summarize(items))
-                         for case, items in cases.items()})
+    by_case = {case: dict(identical=items[0][0]["identical"], **summarize(items))
+               for case, items in cases.items()}
+    result = dict(overall=summarize(rows), by_reader=readers, by_case=by_case)
+    if mode == "reading":
+        distinct = [(trial, answer) for trial, answer in rows if not trial["identical"]]
+        result["overall_nonidentical"] = _reading(distinct) if distinct else None
+    return result
 
 
 def score(key, responses):
@@ -159,11 +164,14 @@ def score(key, responses):
         raise ValueError("Expected a list of response files")
     files = {}
     for response in responses:
-        _fields(response, "version", "study", "answers")
+        _fields(response, "version", "study", "answers", "packet_sha256")
+        _hex(response["packet_sha256"])
         study = response["study"]
         _hex(study, 24)
         if response["version"] != _VERSION or study not in roster or study in files:
             raise ValueError("Foreign or duplicate response")
+        if response["packet_sha256"] != roster[study]["packet_sha256"]:
+            raise ValueError("Response does not match the assigned packet")
         _answers(roster[study], response["answers"])
         files[study] = response["answers"]
     answered = sum(map(len, files.values()))
@@ -175,6 +183,7 @@ def score(key, responses):
                       limitations=[
                           "Descriptive only. Slots do not prove distinct people. Rehearsals cannot show skill benefit.",
                           "Reading differences are guided minus control. Unsure counts against accuracy.",
+                          "Reading overall includes identical maps. The overall_nonidentical summary omits those cases.",
                           "Identical maps have no treatment difference even when reading scores vary.",
                           "Active time is approximate. Pair time cannot measure single-map reading speed.",
                           "Identical pairs check side bias. They count in raw choices but never in decisive votes.",

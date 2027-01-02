@@ -100,14 +100,16 @@ img{display:block;position:absolute;left:50%;top:50%;max-height:100%;max-width:1
 <script>
 "use strict";
 const el = id => document.getElementById(id);
-const {version,study,mode,trials} = JSON.parse(el("packet").textContent);
+const payload = el("packet").textContent;
+const {version,study,mode,trials} = JSON.parse(payload);
+let packetDigest, needsRestore = false;
 const paired = mode === "preference";
 const key = version + ":" + study;
 const limit = 86400000;
 const labels = [["left","Map A"],["right","Map B"],["equal","Both equally"],["neither","Neither"]];
 const options = trial => [...(paired ? labels : trial.choices.map(c => [c,c])),["unsure","Unsure"]];
 let answers = [], elapsed = 0, saved = null, storage = true, conflict = false;
-const response = () => ({version,study,answers});
+const response = () => ({version,study,packet_sha256:packetDigest,answers});
 const finished = () => answers.length === trials.length;
 const validTime = n => Number.isInteger(n) && n >= 0 && n <= limit;
 function valid(row,i){
@@ -115,7 +117,7 @@ function valid(row,i){
     validTime(row.ms) && options(trials[i]).some(([value]) => value === row.choice);
 }
 function checked(data){
-  if(!data || data.version !== version || data.study !== study || Object.keys(data).length !== 3 ||
+  if(!data || data.version !== version || data.study !== study || data.packet_sha256 !== packetDigest || Object.keys(data).length !== 4 ||
      !Array.isArray(data.answers) || data.answers.length > trials.length || !data.answers.every(valid))
     throw new Error("Wrong responses");
   return data.answers;
@@ -128,7 +130,11 @@ function resume(){
     if(!validTime(stored.elapsed)) throw new Error("Invalid duration");
     answers = checked(stored.data);
     elapsed = stored.elapsed;
-  }catch{storage = false;}
+  }catch{
+    if(saved === null){storage = false;return;}
+    needsRestore = true;
+    el("error").textContent = "Earlier answers could not be restored. Load your latest saved responses. If you have no copy, stop and tell the organizer.";
+  }
 }
 function persist(){
   if(!storage || conflict) return;
@@ -158,7 +164,7 @@ function showBreak(){
   el("instructions").textContent = finished() ? "Save your responses and keep your copy private. This file sends nothing automatically." :
     intro + " This is a visual task. Each choice is final, including Unsure. The timer starts when the map appears.";
   el("start").textContent = answers.length || elapsed ? "Continue" : "Start";
-  el("start").disabled = conflict;
+  el("start").disabled = conflict || needsRestore;
   el("start").hidden = finished();
   el("save").hidden = !answers.length;
   el("save").classList.toggle("primary", finished());
@@ -312,7 +318,7 @@ el("load").onclick = () => el("file").click();
 el("file").onchange = async event => {
   const file = event.target.files[0];
   event.target.value = "";
-  if(!file || running || el("start").disabled || conflict) return;
+  if(!file || running || el("load").disabled || conflict) return;
   el("start").disabled = el("load").disabled = true;
   el("message").textContent = "";
   try{
@@ -320,6 +326,11 @@ el("file").onchange = async event => {
     const incoming = checked(JSON.parse(await file.text()));
     if(!answers.every((a,i) => incoming[i]?.id === a.id && incoming[i].choice === a.choice && incoming[i].ms === a.ms))
       throw new Error("Would change a locked answer");
+    if(needsRestore && !incoming.length) throw new Error("Missing saved answers");
+    if(needsRestore){
+      needsRestore = false;
+      el("error").textContent = "";
+    }
     if(incoming.length > answers.length) elapsed = 0;
     answers = incoming;
     persist();
@@ -328,19 +339,32 @@ el("file").onchange = async event => {
   }catch{
     el("message").textContent = "Cannot load this file. Use a copy from this study that preserves every saved answer.";
   }finally{
-    el("start").disabled = el("load").disabled = conflict;
+    el("start").disabled = conflict || needsRestore;
+    el("load").disabled = conflict;
   }
 };
 el("save").onclick = () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(response(),null,2)],{type:"application/json"}));
-  a.download = "study-responses.json";
+  a.download = "study-responses-" + study.slice(0,12) + ".json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href),30000);
-  el("message").textContent = "Check your downloads for study-responses.json.";
+  el("message").textContent = "Check your downloads for " + a.download + ".";
 };
-el("progress").max = trials.length;
-resume();
-showBreak();
+async function initialize(){
+  el("save").hidden = el("load").disabled = true;
+  try{
+    const hash = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(payload));
+    packetDigest = Array.from(new Uint8Array(hash),b => b.toString(16).padStart(2,"0")).join("");
+  }catch{
+    el("error").textContent = "This browser cannot identify the local map packet. Open the original file in a current desktop browser.";
+    return;
+  }
+  el("progress").max = trials.length;
+  el("load").disabled = false;
+  resume();
+  showBreak();
+}
+initialize();
 </script>
 </html>"""

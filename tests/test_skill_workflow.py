@@ -55,7 +55,9 @@ class SkillWorkflow(TestCase):
             folder = self.study / "readers" / reader["study"]
             self.assertEqual([p.name for p in folder.iterdir()], ["Reader.html"])
             html = (folder / "Reader.html").read_text()
-            packet = json.loads(html.split('<script id="packet" type="application/json">')[1].split("</script>")[0])
+            payload = html.split('<script id="packet" type="application/json">')[1].split("</script>")[0]
+            self.assertEqual(digest_bytes(payload.encode()), reader["packet_sha256"])
+            packet = json.loads(payload)
             self.assertEqual(set(packet), {"version", "study", "mode", "trials"})
             for field in ("study", "mode"):
                 self.assertEqual(packet[field], reader[field])
@@ -112,6 +114,7 @@ class SkillWorkflow(TestCase):
         for reader in json.loads((self.study / "private.json").read_bytes())["key"]["readers"]:
             path = self.root / (reader["study"] + ".json")
             path.write_text(json.dumps(dict(version=study.VERSION, study=reader["study"],
+                                            packet_sha256=reader["packet_sha256"],
                                             answers=[dict(id=t["id"], choice="unsure", ms=50)
                                                      for t in reader["trials"]])))
             paths.append(path)
@@ -133,14 +136,19 @@ class SkillWorkflow(TestCase):
         self.assertRaises(FileExistsError, study.plan, self.plan, study.GUIDES)
         self.assertRaises(ValueError, study.inspect_study, self.study, "a"*64)
         self.assertRaises(ValueError, study._open, self.study, pin, "plan")
-        path = self.study / next(iter(record["files"]))
+        for extra in ("notes", "readers/unlisted"):
+            folder = self.study / extra
+            folder.mkdir()
+            self.assertRaises(ValueError, study.inspect_study, self.study, pin)
+            folder.rmdir()
+        path = self.study / "readers" / record["key"]["readers"][0]["study"] / "Reader.html"
         path.write_bytes(b"changed")
         self.assertRaises(ValueError, study.inspect_study, self.study, pin, [])
         path.rename(self.root / "elsewhere")
         path.symlink_to(self.root / "elsewhere")
         self.assertRaises(ValueError, study.inspect_study, self.study, pin)
         plan_pin = digest_bytes((self.plan / "private.json").read_bytes())
-        folder = next((self.plan / "selectors").iterdir())
+        folder = self.plan / "selectors" / cli("verify-plan", self.plan, "--sha256", plan_pin)["queue"][0]["folder"]
         (folder / "notes.txt").write_text("leak")
         self.assertRaises(ValueError, study.prepare, self.plan, plan_pin, self.root / "new")
         with patch.object(study.skill_reader, "render", return_value=b"invalid"):

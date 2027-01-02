@@ -44,8 +44,10 @@ def _fixture():
                 choice = "left"
             trials.append(trial)
             answers.append(dict(id=trial["id"], choice=choice, ms=400 if guided else 700))
-        key["readers"].append(dict(study=study, mode="reading" if reading else "preference", trials=trials))
-        exports.append(dict(version=key["version"], study=study, answers=answers))
+        packet = f"{100+i:064x}"
+        key["readers"].append(dict(study=study, mode="reading" if reading else "preference",
+                                   trials=trials, packet_sha256=packet))
+        exports.append(dict(version=key["version"], study=study, answers=answers, packet_sha256=packet))
     return key, exports
 
 
@@ -93,6 +95,11 @@ class SkillStudy(TestCase):
         self.assertIsNone(reading["control"]["median_correct_ms"])
         self.assertEqual((reading["accuracy_difference"], reading["median_ms_difference"]), (15/16, -300))
         self.assertEqual(report["reading"]["by_reader"][files[0]["study"]]["accuracy_difference"], .5)
+        distinct = report["reading"]["overall_nonidentical"]
+        self.assertEqual((distinct["guided"]["total"], distinct["control"]["total"]), (12, 12))
+        self.assertEqual(distinct["accuracy_difference"], 11/12)
+        self.assertEqual(distinct["median_ms_difference"], -300)
+        self.assertNotIn("overall_nonidentical", report["preference"])
         preference = report["preference"]["overall"]
         self.assertEqual((preference["left"], preference["right"], preference["identical_pairs"]["left"]), (32, 0, 8))
         self.assertEqual((preference["guided"], preference["control"], preference["decisive"]), (12, 12, 24))
@@ -113,9 +120,25 @@ class SkillStudy(TestCase):
                 trial["identical"] = True
         result = score(key, files)
         self.assertEqual(result["reading"]["overall"]["accuracy_difference"], 1)
+        self.assertIsNone(result["reading"]["overall_nonidentical"])
         self.assertTrue(all(case["identical"] for case in result["reading"]["by_case"].values()))
         self.assertTrue(any("no treatment difference" in note for note in result["limitations"]))
         self.assertEqual(result["preference"]["overall"]["decisive"], 0)
+
+    def test_require_the_assigned_packet_even_for_partial_responses(self):
+        key, files = _fixture()
+        files[0]["answers"] = []
+        wrong = dict(files[0], packet_sha256=files[1]["packet_sha256"])
+        self.assertRaisesRegex(ValueError, "assigned packet", score, key, [wrong])
+        for invalid in (None, [], "0"*63, "x"*64):
+            bad = deepcopy(key)
+            bad["readers"][0]["packet_sha256"] = invalid
+            self.assertRaises(ValueError, score, bad, [])
+            self.assertRaises(ValueError, score, key, [dict(files[0], packet_sha256=invalid)])
+        del files[0]["packet_sha256"]
+        self.assertRaises(ValueError, score, key, files)
+        del key["readers"][0]["packet_sha256"]
+        self.assertRaises(ValueError, score, key, [])
 
     def test_reject_invalid_exports_before_disclosure(self):
         key, files = _fixture()

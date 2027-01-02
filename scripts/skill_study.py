@@ -12,10 +12,10 @@ from chart_chandler.hashing import canonical, digest, digest_bytes
 from chart_chandler.renderers.print import skill_maps
 
 if __package__:
-    from scripts import preference, skill_reader
+    from scripts import skill_reader, study_io
 else:
-    import preference
     import skill_reader
+    import study_io
 
 VERSION = "skill-study-1"
 GUIDES = ("cartographic-design", "cartographic-typography", "cartographic-color", "cartographic-terrain")
@@ -46,10 +46,10 @@ def _write(folder, record, files):
 
 
 def _open(folder, pin, stage):
-    raw = preference._read(folder / "private.json", _LIMIT)
+    raw = study_io.read_file(folder / "private.json", _LIMIT)
     if digest_bytes(raw) != pin:
         raise ValueError("Use the original receipt for this folder")
-    record = preference._decode(raw)
+    record = study_io.decode_json(raw)
     if record["version"] != VERSION or record["stage"] != stage:
         raise ValueError("Unexpected protocol or stage")
     # Read only files in the pinned inventory. Keep verified bytes for preparation.
@@ -59,18 +59,20 @@ def _open(folder, pin, stage):
         path = folder / name
         if path.resolve() != root / name or not path.resolve().is_relative_to(root):
             raise ValueError("Unexpected file location")
-        data = preference._read(path, 32_000_000)
+        data = study_io.read_file(path, 32_000_000)
         if digest_bytes(data) != expected:
             raise ValueError("Study material changed after preparation")
         files[name] = data
-    for parent in {Path(name).parent for name in files}:
-        if any(path.relative_to(root).as_posix() not in files for path in (root / parent).iterdir()):
+    allowed = {Path("private.json"), *(Path(name) for name in files)}
+    parents = {parent for name in allowed for parent in name.parents}
+    for parent in parents:
+        if any(path.relative_to(root) not in allowed | parents for path in (root / parent).iterdir()):
             raise ValueError("Unexpected file in a handoff folder")
     return record, files
 
 
 def _images(scene):
-    images = [preference._sheet(skill_maps.render(scene, style)) for style in range(3)]
+    images = [study_io.normalized_sheet(skill_maps.render(scene, style)) for style in range(3)]
     if len({size for size, _ in images}) != 1 or len({raw for _, raw in images}) != 3:
         raise ValueError("Need three distinct, equally sized alternatives")
     RNG.shuffle(images)
@@ -183,9 +185,10 @@ def _trial(question, case, options, guided, pair, mode):
 def _document(packet):
     raw = skill_reader.render(packet)
     tag = b'<script id="packet" type="application/json">'
-    if raw.count(tag) != 1 or preference._decode(raw.partition(tag)[2].partition(b"</script>")[0]) != packet:
+    payload, end, _ = raw.partition(tag)[2].partition(b"</script>")
+    if raw.count(tag) != 1 or not end or study_io.decode_json(payload) != packet:
         raise ValueError("Reader differs from the assignment")
-    return raw
+    return raw, digest_bytes(payload)
 
 
 def prepare(folder, pin, output, selections=None):
@@ -206,8 +209,9 @@ def prepare(folder, pin, output, selections=None):
                 private, card = _trial(plan_record["questions"][case], case, options, guided, pairs[case], mode)
                 trials.append(private)
                 cards.append(card)
-            readers.append(dict(common, trials=trials))
-            documents[f"readers/{common['study']}/Reader.html"] = _document(dict(common, version=VERSION, trials=cards))
+            page, sha = _document(dict(common, version=VERSION, trials=cards))
+            readers.append(dict(common, trials=trials, packet_sha256=sha))
+            documents[f"readers/{common['study']}/Reader.html"] = page
     RNG.shuffle(readers)
     key = dict(version=VERSION, kind=plan_record["kind"], readers=readers)
     evaluator.score(key, [])
@@ -256,12 +260,12 @@ def main(argv=None):
                       queue=[dict(folder=token, request=record["files"][f"selectors/{token}/brief.json"])
                              for token in record["queue"]])
     elif args.command == "prepare":
-        selections = preference._decode(preference._read(args.selections, _LIMIT)) if args.selections else None
+        selections = study_io.decode_json(study_io.read_file(args.selections, _LIMIT)) if args.selections else None
         result = prepare(args.folder, args.sha256, args.output, selections)
     else:
         responses = None
         if args.command == "score":
-            responses = [preference._decode(preference._read(path, _LIMIT)) for path in args.responses]
+            responses = [study_io.decode_json(study_io.read_file(path, _LIMIT)) for path in args.responses]
         result = inspect_study(args.folder, args.sha256, responses)
     print(json.dumps(result, indent=2, allow_nan=False))
 

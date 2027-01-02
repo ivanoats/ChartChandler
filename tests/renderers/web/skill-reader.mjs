@@ -1,5 +1,6 @@
 // Both inputs are disposable synthetic packets. Never open an actual response.
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
 import {readFile} from "node:fs/promises";
 import {pathToFileURL} from "node:url";
 import {chromium} from "playwright";
@@ -16,13 +17,15 @@ async function open(path,blocked=false){
     Object.defineProperty(window,"localStorage",{get(){throw new Error("Blocked");}});
   });
   await page.goto(pathToFileURL(path).href);
+  await page.locator("#heading").filter({hasText:/./}).waitFor();
   assert.equal(await page.locator("img").count(),0);
   return page;
 }
 async function download(page){
   const [file] = await Promise.all([page.waitForEvent("download"),page.click("#save")]);
-  assert.equal(file.suggestedFilename(),"study-responses.json");
-  return JSON.parse(await readFile(await file.path(),"utf8"));
+  const data = JSON.parse(await readFile(await file.path(),"utf8"));
+  assert.equal(file.suggestedFilename(),"study-responses-"+data.study.slice(0,12)+".json");
+  return data;
 }
 async function load(page,data,success){
   await page.locator("#file").setInputFiles({
@@ -69,7 +72,9 @@ async function inspect(page,paired){
 
 async function exercise(path,mode){
   const page = await open(path);
-  const {study,trials} = JSON.parse(await page.textContent("#packet"));
+  const payload = await page.textContent("#packet");
+  const {study,trials} = JSON.parse(payload);
+  const packetDigest = createHash("sha256").update(payload).digest("hex");
   assert(trials.length >= 2);
   await task(page,trials[0]);
   await inspect(page,mode === "preference");
@@ -92,13 +97,13 @@ async function exercise(path,mode){
   const partial = await download(page);
   const first = partial.answers[0];
   assert.equal(first.ms,before);
-  assert.deepEqual(partial,{version:"skill-study-1",study,answers:[
+  assert.deepEqual(partial,{version:"skill-study-1",study,packet_sha256:packetDigest,answers:[
     {id:trials[0].id,choice:mode === "reading" ? trials[0].choices[0] : "left",ms:first.ms}
   ]});
   await page.reload();
   assert.deepEqual(await download(page),partial);
   for(const invalid of [
-    {...partial,study:"wrong"}, {...partial,answers:[]}, {...partial,extra:1},
+    {...partial,packet_sha256:"0".repeat(64)}, {...partial,study:"wrong"}, {...partial,answers:[]}, {...partial,extra:1},
     {...partial,answers:[{...first,choice:"unsure"}]}, {...partial,answers:[first,first]},
     {...partial,answers:[first,{id:trials[1].id,choice:"unknown",ms:20}]},
     {...partial,answers:[first,{id:trials[1].id,choice:"unsure",ms:-1}]}
@@ -106,8 +111,16 @@ async function exercise(path,mode){
     await load(page,invalid,false);
     assert.deepEqual(await download(page),partial);
   }
+  await page.evaluate(() => localStorage.setItem(localStorage.key(0),"{"));
+  await page.reload();
+  await page.getByText(/Earlier answers could not be restored/).waitFor();
+  assert(await page.locator("#start").isDisabled());
+  await load(page,{...partial,answers:[]},false);
+  assert(await page.locator("#start").isDisabled());
+  await load(page,partial,true);
+  assert.deepEqual(await download(page),partial);
   const fresh = await open(path,true);
-  assert.match(await fresh.textContent("#storage"),/unavailable/);
+  await fresh.getByText(/Browser storage unavailable/).waitFor();
   await load(fresh,partial,true);
   for(const next of trials.slice(1)){
     await task(fresh,next);
@@ -120,6 +133,7 @@ async function exercise(path,mode){
   assert(await fresh.locator("#start").isHidden());
   await load(page,complete,true);
   await page.reload();
+  await page.locator("#save").waitFor();
   assert(await page.locator("#start").isHidden());
   assert.deepEqual(await download(page),complete);
 }
