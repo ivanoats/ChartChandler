@@ -74,8 +74,9 @@ class ContextPackets(TestCase):
                 study.build(root)
             with self.assertRaisesRegex(ValueError, "separate"):
                 study.export(root, pin, root / "inside")
-            with patch.object(study.context_ink, "__file__", __file__), self.assertRaisesRegex(ValueError, "source"):
-                study.packets.check(root, pin, screen=study.Protocol())
+            for module in (study.context_ink, study.contracts):
+                with patch.object(module, "__file__", __file__), self.assertRaisesRegex(ValueError, "source"):
+                    study.packets.check(root, pin, screen=study.Protocol())
             next(root.glob("maps/*/map.png")).write_bytes(b"changed")
             with self.assertRaisesRegex(ValueError, "Set changed"):
                 study.grade(root, pin, rows)

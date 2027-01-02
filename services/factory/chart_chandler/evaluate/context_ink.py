@@ -179,7 +179,9 @@ def verify(pages: dict[str, bytes], family: str, target: str, control: bool, *, 
     layout, base = _read(pages["neutral"], family)
     chosen = SIDES.index(target)
     center, point = layout.mask.centroid, layout.dots[chosen]
-    require(layout.closest == chosen and isclose(abs(center.x - point.x), 0 if control else 28.5, abs_tol=.001)
+    toward_rival = 1 if target == "left" else -1
+    offset = 0 if control else toward_rival * 28.5
+    require(layout.closest == chosen and isclose(center.x - point.x, offset, abs_tol=.001)
             and isclose(abs(center.y - point.y), 23, abs_tol=.001) and (below is None or below == (center.y > point.y)),
             "Unexpected name offset")
     _mirror(*base, layout)

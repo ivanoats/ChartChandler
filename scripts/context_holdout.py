@@ -9,7 +9,7 @@ from shutil import copyfile
 import sys
 from tempfile import TemporaryDirectory
 
-from chart_chandler import pdf_support
+from chart_chandler import contracts, pdf_support
 from chart_chandler.agents import fields
 from chart_chandler.contracts import ContractValidator, digest, digest_bytes, save
 from chart_chandler.evaluate import atlas, context_ink, context_score, holdout_ink, holdout_score
@@ -39,7 +39,7 @@ class Protocol:
 
     @property
     def scorer_digest(self):
-        modules = (sys.modules[__name__], packets, context, vector, challenge, typefaces, pdf_support,
+        modules = (sys.modules[__name__], packets, contracts, context, vector, challenge, typefaces, pdf_support,
                    atlas, context_ink, holdout_ink, context_score, holdout_score)
         return digest([digest_bytes(Path(module.__file__).read_bytes()) for module in modules])
 

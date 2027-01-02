@@ -86,6 +86,9 @@ class ContextInk(TestCase):
     def test_declared_offsets_required_on_all_sheets(self):
         with self.assertRaisesRegex(ValueError, "offset"):
             verify(triplet(), "island", "left", False, below=False)
+        for target, x in (("left", 170.5), ("right", 289.5)):
+            with self.subTest(target=target), self.assertRaisesRegex(ValueError, "offset"):
+                verify(triplet(x=x), "island", target, False)
         for options in (dict(gap=61), dict(x=227.75), dict(x=199)):
             with self.assertRaises(ValueError):
                 verify(triplet(**options), "island", "left", False)
