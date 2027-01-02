@@ -13,7 +13,7 @@ Date: 2026-12-27. Accepted means implementation direction for local prototype, n
 | [ADR-006](adr/006-local-security.md) | Local-only, zero-spend, no remote Git | Accepted; amended by ADR-045, ADR-060 and ADR-073 | S7 |
 | [ADR-007](adr/007-toolchain.md) | pnpm/uv, native GIS isolation, lock files | Provisional | S1/S4 |
 
-Supersedes the informal v0.1 decisions in archive/architecture-v0.1.md; independent QA, approval, adapter boundaries and no licensing decision retained. Record changes as new ADRs, never silently alter historical decisions. Owner still to decide licensing, model vendor, data permissions and the details of hosting. [ADR-073](adr/073-hosted-target.md) settled on 2027-01-02 that a hosted version is a target.
+Supersedes the informal v0.1 decisions in archive/architecture-v0.1.md; independent QA, approval, adapter boundaries and no licensing decision retained. Record changes as new ADRs, never silently alter historical decisions. Owner still to decide licensing, data permissions and the details of hosting. [ADR-073](adr/073-hosted-target.md) settled on 2027-01-02 that a hosted version is a target.
 
 ## Prototype disposition on 2026-12-27
 

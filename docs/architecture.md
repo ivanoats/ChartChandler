@@ -2,7 +2,7 @@
 
 This page describes the code as it is now. Decisions and their history are in the [decision log](ADL.md), current capabilities in the [status page](status.md) and dated evidence in the [progress log](progress.md).
 
-ChartChandler runs on one computer for one trusted operator today. A [hosted version](implementation-plan.md#phase-9--offer-a-hosted-version) is a target and is not built yet. The local version runs today without a hosted service, account or paid model. The [public website](../apps/site/README.md) is a separate static site and does not run the factory.
+ChartChandler runs on one computer for one trusted operator today. A [hosted version](implementation-plan.md#phase-9--offer-a-hosted-version) is a target and is not built yet. The local version needs no hosted service or ChartChandler account. No model runs in a normal job today. The [public website](../apps/site/README.md) is a separate static site and does not run the factory.
 
 The next three sections follow the [C4 model](https://c4model.com/): the system and its surroundings, the programs inside it, then the parts of the Python package. Arrows point from the caller to what it uses. Dashed boxes are outside the system.
 
