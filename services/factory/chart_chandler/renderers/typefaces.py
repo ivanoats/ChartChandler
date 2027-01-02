@@ -1,4 +1,4 @@
-"""Pinned typefaces for the route atlas. No font comes from the operating system."""
+"""Pinned typefaces for the route atlas and Linux print maps. No font comes from the operating system."""
 from hashlib import sha256
 
 from ..contracts import ROOT
@@ -13,16 +13,22 @@ FACES = {
     "Sans": ("LiberationSans-Regular", "4659bc0c58c5028dd488ec928d41d9265db43d9b669fc14ca8b0832daca7b144"),
     "Strong": ("LiberationSans-Bold", "3973aa5054fb467dd5627245d3dc82e37bf16fe075756156a570455871351582"),
 }
+# The field guide book also sets italic and bold serif lines.
+BOOK = {
+    "roman": FACES["Title"], "sans": FACES["Sans"], "bold": FACES["Strong"],
+    "italic": ("LiberationSerif-Italic", "eaeaf7f2b12544ecde64290c1fa7ec403ff70fd58b313637b265400b20249242"),
+    "display": ("LiberationSerif-Bold", "9e66c25e20868756bf12eb24a520a4552727c9cd108f577f7ae33e3c0110e39c"),
+}
 
 
-def font_bytes(role):
-    name, expected = FACES[role]
+def font_bytes(role, faces=FACES):
+    name, expected = faces[role]
     data = (FOLDER / f"{name}.ttf").read_bytes()
     if sha256(data).hexdigest() != expected:
         raise ValueError(f"Changed typeface {name}")
     return data
 
 
-def typeface(role):
-    font_bytes(role)
-    return Font(FOLDER / f"{FACES[role][0]}.ttf")
+def typeface(role, faces=FACES):
+    font_bytes(role, faces)
+    return Font(FOLDER / f"{faces[role][0]}.ttf")

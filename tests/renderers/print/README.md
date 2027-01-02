@@ -8,6 +8,8 @@ CHART_CHANDLER_NATIVE=1 PYTHONPATH=services/factory \
   services/factory/.venv/bin/python -m unittest discover -s tests/renderers/print -v
 ```
 
+On Linux, use the [print container](../../../docs/portability.md#native-print-in-a-container). The dated results below are from the Mac runtime. Linux maps use other fonts, so their checksums differ.
+
 On 2026-12-27 (Pacific time), macOS 27.3 arm64, the three original grid tests passed in 28.195 seconds. The two guard tests also run without QGIS. The native tests require QGIS-final-4_4_1.app in `~/Applications` or `/Applications`. The grid integration test compares two exports of the overview and both facing sheets, checks the PDF font streams and relative project references, then interrupts the second subprocess of another run. The cancellation test left the output directory empty.
 
 The standalone QGIS process reported 4.4.1-Auckland with Python 3.12.11, Qt 6.11.3, GDAL 3.13.3 and PROJ 9.9.0. It uses a fresh local profile, offscreen Qt and disabled PROJ network access. The adapter pins the bundled PROJ database and macOS Avenir Next and Georgia font file checksums. Review replacements after OS or QGIS changes. No font files are bundled with the source. The PDF contains embedded fonts for this local test. No external redistribution decision was made.

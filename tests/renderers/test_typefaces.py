@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from chart_chandler import atlas_records
+from chart_chandler import atlas_records, records
 from chart_chandler.data import snapshot
 from chart_chandler.contracts import ROOT
 from chart_chandler.design.briefs import draft
@@ -24,6 +24,23 @@ class TypefaceTests(TestCase):
                 path.write_bytes(path.read_bytes()+b"\0")
                 with self.subTest(role=role), self.assertRaisesRegex(ValueError, "Changed typeface"):
                     typefaces.typeface(role)
+
+    def test_book_faces_match_their_pins(self):
+        for role, (name, digest) in typefaces.BOOK.items():
+            with self.subTest(role=role):
+                self.assertEqual(digest, sha256((typefaces.FOLDER/(name+".ttf")).read_bytes()).hexdigest())
+                typefaces.typeface(role, typefaces.BOOK)
+
+    def test_native_records_name_the_set_that_drew_the_sheet(self):
+        # Jobs finished before the Linux port declare no set and keep the Mac pair.
+        family, fonts = records._print_fonts(None)
+        self.assertEqual((family, [f["id"] for f in fonts]), ("Avenir Next", ["AvenirNext", "Georgia"]))
+        family, fonts = records._print_fonts("liberation-2.1.5")
+        self.assertEqual(family, "Liberation Sans")
+        self.assertEqual({f["id"]: f["revision"] for f in fonts},
+                         {name: "sha256:" + digest for name, digest in typefaces.FACES.values()})
+        with self.assertRaisesRegex(ValueError, "Unknown typeface set"):
+            records._print_fonts("liberation-3")
 
     def test_both_media_record_the_same_label_bytes(self):
         name, digest = typefaces.FACES["Strong"]

@@ -12,6 +12,8 @@ from qgis.core import (
     QgsProject, QgsRectangle, QgsTextFormat, QgsVectorLayer,
 )
 
+from typefaces import SANS, SERIF
+
 
 def project_geometry(spec, geometry):
     crs = osr.SpatialReference()
@@ -125,7 +127,7 @@ def compose(project, spec, geometry, sheet, scale):
     grid.setIntervalY(250)
     grid.setLineSymbol(QgsLineSymbol.createSimple({"line_color": "41,78,61,95", "line_width": "0.14"}))
 
-    def label(text, x, y, size=10, font="Avenir Next", bold=False, color=ink, width=103):
+    def label(text, x, y, size=10, font=SANS, bold=False, color=ink, width=103):
         if font not in QFontDatabase.families():
             raise RuntimeError(f"Missing required font {font}")
         item = QgsLayoutItemLabel(layout)
@@ -141,7 +143,7 @@ def compose(project, spec, geometry, sheet, scale):
 
     folio = {"left": "01 A", "right": "01 B"}.get(sheet, "01")
     label(f"CHART CHANDLER     /     FIELD TEST   {folio}", 0, -33, 9, bold=True, color=forest)
-    label(spec["title"], 0, -25, 23, font="Georgia", color=forest)
+    label(spec["title"], 0, -25, 23, font=SERIF, color=forest)
     grid_name = "World Mercator" if scale == 12500 else "Local metre grid"
     label(f"Fictional route   ·   {grid_name}", 0, -10)
     for name, (x, y) in geometry["required_features"].items():

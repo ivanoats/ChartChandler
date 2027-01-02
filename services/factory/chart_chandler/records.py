@@ -5,6 +5,7 @@ import json
 from .contracts import ROOT, digest, save, validate
 from .data.atlas import has_atlas_records, is_planned
 from .data import LICENSE, snapshot
+from .renderers.typefaces import FACES, FONT_SET
 from .s9 import INPUTS, CAPABILITIES, STAGES, check_selection, check_candidate
 
 
@@ -17,7 +18,18 @@ def _record(kind, job, spec, approval, records, stamp, **fields):
                 approved_spec_hash=digest(spec), upstream=refs, **fields)
 
 
-def select(spec, approval, job, references, stamp, *, historical=False):
+def _print_fonts(typefaces):
+    """Style family and exact files for a native sheet. Jobs without a declared set used the Mac pair."""
+    if typefaces is None:
+        return "Avenir Next", [
+            dict(id="AvenirNext", revision="sha256:e03834eefdb4164c2af2c35b985285eb4fd67ff8db54aaed3bdc6d9c8b7f3c3c"),
+            dict(id="Georgia", revision="sha256:4f54eb299fccea7f103edeb0d92437359bfd4441811d53222b82b335369f6218")]
+    if typefaces != FONT_SET:
+        raise ValueError(f"Unknown typeface set {typefaces}")
+    return "Liberation Sans", [dict(id=name, revision="sha256:" + value) for name, value in FACES.values()]
+
+
+def select(spec, approval, job, references, stamp, *, historical=False, typefaces=None):
     source, raw = snapshot(spec)
     medium = spec["medium"]
     print_map = medium == "print"
@@ -62,7 +74,7 @@ def select(spec, approval, job, references, stamp, *, historical=False):
     roles = dict(forest="focus", river="water", sage="land", charcoal="label", sandstone="context")
     palette = [dict(id=k, role=roles[k], color=v, order=i) for i, (k, v) in enumerate(sorted(spec["style"]["palette"].items()))]
     add("style-profile", profile_id=profile, revision=1, scales=[12500], media=[medium], genre="route",
-        palette=palette, encoding="nominal", typography=dict(family="Avenir Next" if print_map else "system-ui",
+        palette=palette, encoding="nominal", typography=dict(family=_print_fonts(typefaces)[0] if print_map else "system-ui",
         size=10 if print_map else 16, unit="pt" if print_map else "px"),
         symbols=[dict(id="trail", shape="line", color_id="forest"), dict(id="stop", shape="circle", color_id="forest")],
         layers=[dict(id="route", role="focus", priority=1, visible=True)], label_rule="required",
@@ -90,10 +102,12 @@ def candidate(spec, approval, job, records, stamp, *, references, art, render_ke
             or run["source_sha256"] != approval["source_sha256"] or "run.json" in run["sha256"]):
         raise ValueError("Render differs from approved inputs")
     tools = [dict(id=k, revision=v) for k, v in sorted(run["versions"].items())]
-    fonts = ([dict(id="AvenirNext", revision="sha256:e03834eefdb4164c2af2c35b985285eb4fd67ff8db54aaed3bdc6d9c8b7f3c3c"),
-              dict(id="Georgia", revision="sha256:4f54eb299fccea7f103edeb0d92437359bfd4441811d53222b82b335369f6218")]
-             if print_map else [dict(id="system-ui", revision="browser fallback, unpinned"),
-                                dict(id="Georgia", revision="browser fallback, unpinned")])
+    fonts = [dict(id="system-ui", revision="browser fallback, unpinned"),
+             dict(id="Georgia", revision="browser fallback, unpinned")]
+    if print_map and not has_atlas_records(spec):
+        family, fonts = _print_fonts(run["versions"].get("typefaces"))
+        if records["style-profile"]["typography"]["family"] != family:
+            raise ValueError("Rendered typefaces differ from the selected style")
     files = run["sha256"] | {"run.json": sha256(raw).hexdigest()}
     item = _record("candidate-manifest", job, spec, approval, records, stamp, run_id=job, attempt_id=render_key,
         selection=dict(design_id=records["design-plan"]["id"], reason="Only registered Meridian Reach treatment"),

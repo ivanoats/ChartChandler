@@ -14,6 +14,8 @@ from shapely import from_wkb, STRtree
 from shapely.affinity import affine_transform
 from shapely.geometry import Point, Polygon, box
 
+from typefaces import SANS, SERIF
+
 INK = "#163c35"
 PAPER = "#fffdf4"
 TRAIL = "#ce4227"
@@ -54,7 +56,7 @@ def points(seq):
 
 
 def text_path(name, size, bold, italic, tracking):
-    face = QFont("Georgia" if italic else "Avenir Next")
+    face = QFont(SERIF if italic else SANS)
     face.setBold(bold)
     face.setItalic(italic)
     face.setPixelSize(size)

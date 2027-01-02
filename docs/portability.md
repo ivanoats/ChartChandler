@@ -19,15 +19,28 @@ The [public dispatch tests](../tests/renderers/print/test_stage_dispatch.py) run
 
 Explicit Poppler requests require the pinned local macOS binary. Both painters must reject a missing binary before producing a file. The standard atlas needs neither Poppler nor the proprietary edition faces. See [ADR-032](adr/032-independent-stages.md).
 
+## Native print in a container
+
+[One image](../docker/print.Dockerfile) holds QGIS 4.4.1, the adapter, the factory and the bundled fonts. It needs Docker on an amd64 machine and about 6 GB of disk. Docker on an Apple silicon Mac would have to emulate amd64, which has not been tried.
+
+```sh
+docker build -f docker/print.Dockerfile -t chart-chandler-print .
+docker run --rm --network none chart-chandler-print python scripts/check_print.py
+```
+
+[check_print.py](../scripts/check_print.py) runs the adapter and native factory tests, then an interrupted and a clean job for the synthetic sheet, Meridian Reach and both print guides. The independent checks read each delivered map. It also draws the terrain study and measures its files. Any skipped native test fails the run. To keep the maps, add `--user "$(id -u):$(id -g)" -v "$PWD/runs:/work/runs"` after creating `runs/`.
+
+On 2027-01-02 the three terrain study plates were compared with the Mac originals. Away from the names, fewer than 1 pixel in 100,000 differed by more than 8 levels out of 255. The names use different fonts and need a person's review. See [ADR-071](adr/071-linux-print-container.md).
+
 ## What stays local
 
-GitHub runs these checks on Linux. The macOS checks run locally. CI has no coverage of the pinned Mac binary, proprietary edition faces or QGIS. Windows is outside the supported setup.
+GitHub runs these checks on Linux. The macOS checks run locally. CI has no coverage of the pinned Mac binaries or proprietary edition faces. Windows is outside the supported setup.
 
 The [strict runner](../scripts/run_tests.py) lists the exact optional cases. It checks the reason and prerequisite for each reported skip. A new test in the same file has no automatic exemption. The runner requires every listed test and the atlas delivery test to be present. It compares the discovered and executed counts in every test module. On an equipped Mac, use `--require-all` with the public trials and all optional inputs to fail on even one skip.
 
-- The [QGIS checks](../tests/renderers/print/README.md) require the separate renderer. The [benchmark instructions](../README.md) cover both media. The checkpoint tests additionally need clean and recovered `--pending` benchmark pairs in `CHART_PENDING_PRINT_RUNS` and `CHART_PENDING_WEB_RUNS`.
+- The [QGIS checks](../tests/renderers/print/README.md) require the separate renderer. CI runs the print ones in the [container](#native-print-in-a-container). The [benchmark instructions](../README.md) cover both media. The checkpoint tests additionally need clean and recovered `--pending` benchmark pairs in `CHART_PENDING_PRINT_RUNS` and `CHART_PENDING_WEB_RUNS`.
 - Masked tasks and practice examples require local rosters. The optional replay checks use a completed study, a revised attachment proof and a matched gallery. Keep their paths, logs and answers out of CI. See the [pilot guide](s13-pilot.md).
-- Keep the native checks on the equipped Mac. A scheduled runner would need the same pinned QGIS application, font files and PROJ database, a clean disposable profile and a trusted checkout. A general Linux or hosted macOS image does not establish those prerequisites. No scheduled host or new expense is authorized. Never execute unreviewed PR code on a machine holding private research material.
+- Keep the Mac runtime's checks on the equipped Mac. A scheduled runner would need the same pinned QGIS application, font files and PROJ database, a clean disposable profile and a trusted checkout. A general Linux or hosted macOS image does not establish those prerequisites. No scheduled host or new expense is authorized. Never execute unreviewed PR code on a machine holding private research material.
 
 ## Timing and audits
 

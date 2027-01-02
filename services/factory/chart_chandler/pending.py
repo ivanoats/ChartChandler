@@ -9,6 +9,7 @@ from .data import snapshot
 from .design import plan
 from .evaluate.pending import pending_report
 from .records import candidate, candidate_id, select
+from .renderers.batch import typefaces
 from .s9 import SELECTION, check_candidate, check_pending, check_selection
 
 
@@ -58,7 +59,9 @@ def adapters(job, decision, stages):
     def selection(spec, inputs, output):
         _inputs(spec, inputs)
         approval = decision["approval"]
-        records = select(spec, approval, job, output/"references", _stamp(approval))
+        native = spec["medium"] == "print" and not has_atlas_records(spec)
+        records = select(spec, approval, job, output/"references", _stamp(approval),
+                         typefaces=typefaces("sheet") if native else None)
         for name, record in records.items():
             save(output/(name + ".json"), record)
 

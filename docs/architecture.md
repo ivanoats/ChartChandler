@@ -14,7 +14,7 @@ flowchart TD
   reader(["<b>Map reader</b><br>Opens a PDF or an offline web map"])
   factory["<b>ChartChandler</b><br>Plans, draws, checks and reviews maps<br>on one computer"]
   outside["<b>Maps made elsewhere</b><br>A PDF, an image or a web address"]
-  qgis["<b>QGIS</b><br>macOS application<br>Draws native print sheets and plates"]
+  qgis["<b>QGIS</b><br>Mac application or Linux container<br>Draws native print sheets and plates"]
   ollama["<b>Ollama</b><br>Local model server<br>Advice in opt-in experiments"]
   hosted["<b>Codex and Claude Code</b><br>Signed-in command-line tools<br>One comparison on a fictional map"]
 
@@ -163,14 +163,15 @@ The ordinary and San Juan workers write run and evaluation records. San Juan use
 | `apps/studio/` | Next.js app for planning, drafts, job status and previews |
 | `apps/map-export/` | Vite and MapLibre web map, and the offline atlas and guide pages |
 | `apps/site/` | Public static website |
-| `assets/fonts/` | Pinned typefaces for the route atlas |
+| `assets/fonts/` | Pinned typefaces for the route atlas and Linux print maps |
+| `docker/` | Container recipe for QGIS print maps on Linux |
 | `runs/` | Local ledgers and generated maps. Never committed |
 
 ## Rendering
 
 - **Route atlas.** ReportLab draws the PDF and Python writes the SVG web page. Both use the same projected paths and [bundled typefaces](adr/027-bundled-typefaces.md), so it runs on macOS and Linux.
 - **Web map of Meridian Reach.** A static MapLibre bundle with GeoJSON.
-- **Meridian Reach print sheets, field guides and terrain study.** These use the [QGIS adapter](../adapters/qgis/README.md). The factory sends a `map-batch-1` job, then checks the declared files before accepting them. The adapter never sees approvals or the ledger. It needs the pinned QGIS application and fonts on macOS.
+- **Meridian Reach print sheets, field guides and terrain study.** These use the [QGIS adapter](../adapters/qgis/README.md). The factory sends a `map-batch-1` job, then checks the declared files before accepting them. The adapter never sees approvals or the ledger. It needs the pinned QGIS application and fonts on macOS, or the [print container](adr/071-linux-print-container.md) on Linux.
 
 [ADR-023](adr/023-apache-core-gpl-adapter.md) explains why the adapter is a separate program with its own license.
 

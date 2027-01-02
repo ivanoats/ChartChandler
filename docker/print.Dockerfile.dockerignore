@@ -1,0 +1,21 @@
+# Send only the public files that print maps and their checks read.
+*
+!docker/print-requirements.txt
+!LICENSE
+!.python-version
+!.agents/skills
+!adapters/qgis
+!apps/map-export
+!assets/fonts
+!examples
+!fixtures
+!scripts
+!services/factory
+!spec
+!tests
+**/__pycache__
+**/.venv
+**/node_modules
+**/dist
+fixtures/oracles/s13*.json
+tests/acceptance/test_pilot_oracle.py
