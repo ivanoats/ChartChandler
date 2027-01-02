@@ -461,6 +461,8 @@ The San Juan print and web maps were then reviewed as if they came from someone 
 
 The owner then named their own OpenLayers trail site for a trial. It raised one true but marginal finding, three green links at 4.46 to 1. The report rounded that to 4.5, which read as a pass, so contrast now shows two decimals. One phone picture mixed tiles from two zoom levels. All of them had loaded: OpenLayers sometimes stops drawing before old tiles are cleared, so a visitor can see the same seam. Checking it showed the review did not wait for slow tiles outside MapLibre and Mapbox, and now it does. OpenLayers styles still can't be read, so the map's own labels and colors stayed unchecked.
 
+The owner then asked for Mapbox, MapLibre, OpenLayers and Google Maps. OpenLayers labels and colors are now read, and [ADR-071](adr/071-map-library-readers.md) says how. Six more synthetic pages run in CI. Three checks were done by hand on 2027-01-02, all with small local pages. Mapbox GL 1.13.3 was measured in full. Mapbox GL 3.37.1 was recognized, but draws nothing without an access token, so its labels and colors are untested. Google Maps 3.67 without an API key showed a real map, and the review read its zoom, credit, keyboard handling, marker label and an added line. It also showed that holding back all POST requests left the map gray. Google sometimes refused map pictures to a page without a key. On the owner's trail site the review recognized OpenLayers, drew every view and repeated the one finding about green links. It listed the picture tiles and the see-through site markers as unchecked.
+
 ## Geographic context and point choice · 2027-01-01
 
 The [fixed-offset study](geographic-context.md) tests which point a reader associates with one name. It uses island and woodland triplets, mirrored extensions and aligned controls. The printer checked 10,000 development layouts. A6 verified 320 development sheets and added rejection tests for a shift away from the other point. The replay pin now includes the response validator.
@@ -468,6 +470,12 @@ The [fixed-offset study](geographic-context.md) tests which point a reader assoc
 All 19 focused offline tests passed. The study reports paired transitions so uncertainty changing to an incorrect choice stays visible. [ADR-064](adr/064-geographic-context.md) records the limits. Retain the original revision for older assignments and keep model evidence private.
 
 Review added a second reference based on visible connections and bounded how far a patch can grow. Version 2 separates transitions to and from uncertainty, reports accuracy among left and right responses and identifies malformed replies containing a recognized choice. All 25 focused tests passed. The export test checks separate sheet folders and absence of PNG metadata.
+
+## Cartographic skills · 2027-01-01
+
+Added [six skills](cartographic-skills.md) to the checkout and core package. Each passed the skill format validator. An independent text-only walkthrough chose the intended guide for six synthetic requests. It distinguished a viewport from the actual plot and a reported preference from task performance. This was an instructional check, without live client trials or human feedback.
+
+The CLI example produced three detached two-sheet designs at 1:30,000. The conflicting one-sheet request remained unresolved. The offline practice builder produced six paired examples. The existing Larchwater guide passed the offline browser check across widths of 320 to 1,920 CSS pixels. The 43 color and network clearance tests passed. A clean installation read all six guides without starting a job. Discovery in a particular agent client and improvements to reader outcomes remain unmeasured.
 
 ## Phase 1 worker maintenance · 2027-01-01
 
@@ -478,3 +486,30 @@ The focused suite passed 20 tests across diagnostics, migration, pruning, indepe
 [ADR-065](adr/065-worker-maintenance.md) explains the privacy, retention and single-host assumptions. The review tests use simulated decisions. They do not close the human review gate.
 
 Follow-up checks cover a competing opener at the draft WAL transition, a mixed pre-review ledger, an embedded NUL in a review folder name and the distinction between repair and later verification failures. All 30 focused migration, diagnostic and review tests passed. A missing receipt table still blocks any review-capable or unknown job version.
+
+## Phase 7.5 · Print alternatives and clearance · 2027-01-01
+
+After #61 and #62, [ADR-067](adr/067-press-clearance.md) connects the design offer to road and stream placement. A4 checked painted labels, A6 read the PDFs against independent source controls, and A7 exercised the worker. The first end-to-end run found that combining both sets of explanations exceeded a MapPlan assumption's 1,024-character limit. The new treatment now fits that limit. Replaying the two previous offers reproduced their design records, drafts and specimen PDFs byte for byte.
+
+The [offline comparison](visual-jobs.md#compare-print-designs) ran 12 Juniper Wash jobs for two tasks at 1:30,000 with two sheets per job. Both woodland requests included water. All six joint designs passed machine checks on the first rendering. All 12 jobs stopped for review. Each set of three had three effective designs under E3.
+
+| Task and edition | Names over streams, ordinary → joint | Joint leaders | Joint length in pt | Joint leader contacts with streams |
+| --- | --- | --- | --- | --- |
+| Crossings, Field | 4 → 0 | 4 | 86.9 | 0 |
+| Crossings, Classic | 7 → 0 | 2 | 70.2 | 0 |
+| Crossings, Transit | 5 → 0 | 4 | 190.1 | 1 |
+| Woodland, Alpine | 5 → 0 | 4 | 190.1 | 1 |
+| Woodland, Field | 10 → 0 | 4 | 190.1 | 1 |
+| Woodland, Classic | 5 → 0 | 4 | 185.1 | 1 |
+
+Each row counts 11 printed names including backgrounds. With joint clearance none touched roads, streams or open water. Leader contacts with streams rose from two to four. No joint leader crossed a road or touched open water. On the first Classic woodland sheet, the search reached its limit with a valid layout and retained it. Ordinary offers can use a different placement engine. A third arm held classic placement fixed across all six designs. On the first prints without clearance, 57 text boxes touched stream centerlines, one touched a road centerline and 25 touched water. All three counts fell to zero with clearance. These diagnostic first prints did not undergo repair or qualify as reviewed maps. Text box counts use different geometry and a different stage from the final stream reports above. The older 16-layout regression suite retained 16 centerline contacts across 28 sheets and 146 names.
+
+The scripted Copper Vale replay restored a planted overlap to a passing layout with alternate positions. A later leader changed just the targeted page. An unresolved concern preserved the earlier eligible proof and prompted a new draft. A repeat, a feature edit and a clearance change were refused. These checks used disposable approvals and no live models. They establish neither a human preference nor permission to release a map.
+
+PR #64 follow-up. A6 added seven stream-only placement faults and a control that keeps road and stream coverage advisory. Both press modes now reject detached names, overlapping backgrounds and obstructed leaders. Joint placement and independent evaluation include the painted shoreline beyond the water fill. Tests exercise both sides of the threshold for Folio, Classic Frieze and unoutlined Frieze. The six first prints retained the leader counts and lengths above with zero water contacts.
+
+## Blind print comparisons · 2027-01-01
+
+Reopened the closed Juniper Wash design run in private copies. Built and verified six clearance pairs, five repair pairs and four design pairs. Offline Chromium visited both sheets of all 15 pairs and exported disposable test responses. The independent scorer returned the expected tie counts and no decisive share. An altered first print in a test copy blocked extraction. No human preference, map approval, model call or time savings are claimed. See the [operator guide](preference.md).
+
+The follow-up verified every embedded image against the scoring key, including a deliberately mispaired reader with a fresh receipt. All 27 focused tests passed. Offline Chromium reopened the three revised packets. At 800% zoom, the four design pairs aligned the top edges of their map frames within one CSS pixel. The accessibility tree exposed each sheet description. Those descriptions communicate the intended route and label positions. They cannot measure whether the visual treatment itself conveys the same information.

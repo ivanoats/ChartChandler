@@ -176,11 +176,11 @@ The factory should coordinate agents to design, review and repair maps. Normal j
 
 Code keeps drawing the geography. An agent chooses how the map looks and what to fix, never where something is or what it is called.
 
-The [replay workflow](visual-jobs.md) implements a bounded first pass under [ADR-046](adr/046-visual-repair.md). The user approves the proposed models and a combined USD cap per map job. Only a $0 replay can run. Intake and design use local rules, critique and repair use saved answers. The [public screening protocol](../fixtures/oracles/agent-trials.md) defines controls before any live trial. Free-form design, repairs beyond labels and leaders, measured model benefit and human comparisons remain open.
+The [replay workflow](visual-jobs.md) implements a bounded first pass under [ADR-046](adr/046-visual-repair.md). The user approves the proposed models and a combined USD cap per map job. Only a $0 replay can run. Intake and design use local rules, critique and repair use saved answers. The [public screening protocol](../fixtures/oracles/agent-trials.md) defines controls before any live trial. Automatic repair stays within label placement and leaders. Free-form design, measured model benefit and human comparisons remain open.
 
 ### Phase 7 checkpoint · 2027-01-01
 
-Live model experiments in **7.6** are paused. The [7.3 print designs](visual-jobs.md#compare-print-designs) now give readers alternatives to compare offline. The [leader comparison](progress.md#shorter-leaders-on-juniper-wash--2026-12-31) improves the rules that a repair can use. An agent still has to beat this stronger baseline.
+Live model experiments in **7.6** are paused. The [offline reader](preference.md) now compares the [7.3 print designs](visual-jobs.md#compare-print-designs), clearance workflows and repairs without revealing their assignments. The [leader comparison](progress.md#shorter-leaders-on-juniper-wash--2026-12-31) improves the rules that a repair can use. An agent still has to beat this stronger baseline.
 
 | Step | Working on synthetic maps | Still open |
 | --- | --- | --- |
@@ -188,8 +188,8 @@ Live model experiments in **7.6** are paused. The [7.3 print designs](visual-job
 | 7.2 · Brief | Quoted requirements, questions, Studio confirmation and manual-entry parity on the [rehearsal](progress.md#phase-7--synthetic-print-rehearsal--2026-12-31) | Broader language, places and independent test cases |
 | 7.3 · Design | [Versioned print choices](adr/066-print-design-alternatives.md) with bounded design fields, PDF comparison and independent source checks | Reader preference and time savings belong to 7.6 |
 | 7.4 · Review | Replay of localized findings, a separate approved local capture path and stream interference reporting | Reliable detection on withheld faults and clean sheets |
-| 7.5 · Repair | Bounded label and leader moves with redraw, independent recheck and recovery | Approved changes to type, line weight, color and framing |
-| 7.6 · Evidence | Paired synthetic screens, per-stop comparisons and a [withheld critic set](critic-holdout.md) with a vector baseline and [local recorder](critic-holdout.md#capture-a-local-critic) | Model performance on withheld cases, blind preference and human time per map |
+| 7.5 · Repair | [Clearance-aware print alternatives](adr/067-press-clearance.md), alternate placement and leaders with independent recheck and fallback | Human preference and measured benefit belong to 7.6 |
+| 7.6 · Evidence | [Blind print comparisons](preference.md), paired synthetic screens, per-stop comparisons and a [withheld critic set](critic-holdout.md) with a vector baseline and [local recorder](critic-holdout.md#capture-a-local-critic) | Model performance on withheld cases, blind preference and human time per map |
 
 The [obstruction screen](critic-holdout.md) and [visual screen](visual-holdout.md) each pair 12 unseen maps containing known defects with clean controls. The second measures ambiguous stop association and weak route hierarchy without giving the critic coordinates. The [route competition screen](route-competition.md) adds 16 pairs with one fixed legend and a specific leg and competing layer to identify. The [open critique](open-map-judgment.md) asks for one priority across three route families without naming the defects. The [geographic context study](geographic-context.md) measures the actual point choice while holding label position fixed. Measure missed defects, wrong targets and false alarms before attempting repair. A separate repair comparison must check new faults and retained improvements. Each model needs its own approved proposal and USD cap. Keep the same assignment and prompts across models, with one isolated turn per map. Compare results only after both lists finish.
 
@@ -238,6 +238,8 @@ Write a decision record that extends [ADR-003](adr/003-orchestration.md), then b
 
 **Done when** a job runs from request to review on saved answers, survives a crash at every agent stage without asking twice for a saved answer, and every existing output hash is unchanged.
 
+The [cartographic skills](cartographic-skills.md) support design and critique with worked examples and a separate preference workflow. The CLI exposes them locally. Any automatic inclusion in model prompts or change to worker behavior needs separate evaluation.
+
 ### 7.2 Brief agent
 
 Today a requester fills in a form, and the [planner](intake.md) deliberately does not interpret free text. This agent fills in that same form from a paragraph.
@@ -251,7 +253,7 @@ Today a requester fills in a form, and the [planner](intake.md) deliberately doe
 
 ### 7.3 Design agent
 
-Implemented for standard synthetic print briefs with local rules. [Compare designs](visual-jobs.md#compare-print-designs) for two tasks at the same scale. The existing default stays available. The expanded policy preserves all names and layers, varies the trail casing and label strategy, and keeps the centerline fixed. Requests for experimental clearance stay on their separate path.
+Implemented for standard synthetic print briefs with local rules. [Compare designs](visual-jobs.md#compare-print-designs) for two tasks at the same scale. The existing default stays available. The expanded policy preserves all names and layers, varies the trail casing and label strategy, and keeps the centerline fixed. A print brief can require stream clearance or combined road and stream clearance in every alternative.
 
 - It fills in a design schema: page composition, palette, type sizes, line weights, symbols, emphasis and label priority. Each field has a permitted range. It cannot return coordinates, shapes, drawing code or new text for the map.
 - It gives a reason for each choice, tied to the reader's task.
@@ -277,9 +279,9 @@ Automate more of the review as the results in 7.6 justify it. A fault the agent 
 
 ### 7.5 Repair agent
 
-Today the worker can only move labels, using a fixed policy. This agent picks a fix for a failed check or a review finding.
+The replay worker can pick alternate positions or leaders after a failed placement check or a localized review finding. Both moves now work on print alternatives with [road and stream clearance](adr/067-press-clearance.md). An unresolved concern on the selected sheet can prompt a fresh draft. The owner confirmed that type size, line weight, color and frame position stay fixed. Changes to them require a new draft, approval and job.
 
-- It chooses from a fixed list of moves: reposition a label, add a leader, or change a text size, line weight, color or frame position within the approved range. It cannot delete a feature, rename it, move it or hide it.
+- It can reposition a label or add a leader. It cannot delete a feature, rename it, move it or hide it.
 - Only faults that a listed move can fix reach it. Missing data, wrong geography, rights problems and mislabeled leaders still block the job.
 - After each repair the code redraws the map and every independent check runs again. A repair that fixes one fault and causes another is not kept.
 - Repairs share the approved limits: two attempts per stage and five overall at most, plus the spending limit. It cannot repeat a failed attempt. When it runs out, the job stops and shows the best version that passed the checks, if there is one.
@@ -290,6 +292,8 @@ Today the worker can only move labels, using a fixed policy. This agent picks a 
 ### 7.6 Prove that each agent earns its place
 
 The [first paired screen](local-agent-trials.md) compares live visual review and label repair with rules for two synthetic print tasks. The software user approves a separate $0 local capture. The factory replays its answers. A [second screen](local-agent-trials.md#compare-stream-placement) compares ordinary and stream-aware lettering on two further routes. It measures feature identification separately from the change in stream visibility. A [rules-only comparison](intake.md#compare-the-two-placement-options) checks road and stream visibility alongside leader length and crossings. It also pairs each printed name with its stop and reports competing dots and open-water overlap under [ADR-050](adr/050-label-association.md). The [critic screen](critic-holdout.md) now generates independent test pairs for label obstruction. The [matched comparison](critic-holdout.md#compare-completed-trials) replays completed critic trials against one another and the automatic PDF checks. The full comparison below still needs repeated runs, other kinds of holdouts, human timing and broader agent conditions.
+
+The [preference workflow](preference.md) measures stated choices and active time per pair. It still needs human responses. Measure task accuracy and time per individual map separately. Keep automated findings hidden until after feedback.
 
 Set the pass marks before the first real model run. The evaluator owner writes the expected answers and keeps some cases back.
 
@@ -340,13 +344,13 @@ Done in [ADR-060](adr/060-outside-maps.md). It amends [ADR-006](adr/006-local-se
 
 ### 8.1 Review a map the factory did not make
 
-The measured part is built. See [map review](map-review.md) and [ADR-062](adr/062-measured-map-review.md). The review agent still waits for 7.6.
+The measured part is built. See [map review](map-review.md), [ADR-062](adr/062-measured-map-review.md) and [ADR-071](adr/071-map-library-readers.md). The review agent still waits for 7.6.
 
 Input is a PDF or image with its intended print size, or a web map at a local address or a public page the person names. The person also says who the map is for and what the reader must do with it. Without that, the report covers legibility only.
 
 - Report each finding as **measured** by code, **observed** by a person or the review agent, or **not checkable** from the input. Without the source data, the review cannot confirm that places, names or coordinates are right. It says so at the top.
 - **Print.** Measure page size, image resolution, embedded fonts, smallest text and contrast where the PDF keeps its text and lines. A flat image gets resolution and contrast estimates only.
-- **Web.** Capture a fixed set of zoom levels at phone and desktop widths, and in dark mode where the page offers it. Check text size, color contrast, color-vision simulations, attribution, keyboard access and console errors. When the map uses MapLibre or Mapbox GL and its style is readable, inspect the layers directly. Leaflet, Google and other maps get screenshots and page checks.
+- **Web.** Capture a fixed set of zoom levels at phone and desktop widths, and in dark mode where the page offers it. Check text size, color contrast, color-vision simulations, attribution, keyboard access and console errors. Read the labels and colors of MapLibre, Mapbox GL and OpenLayers maps directly. On Google maps read only what the page added. Leaflet and other maps get screenshots and page checks.
 - Findings use the 7.4 format: location, rubric dimension, what is wrong, how serious it is and what would fix it. The report ranks them and links each to a marked-up image.
 - Add the review agent after 7.6 shows it finds planted faults reliably. Until then the report holds measured findings and a blank rubric for the person.
 

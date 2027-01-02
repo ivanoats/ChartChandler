@@ -12,6 +12,7 @@ Map review is the one exception. It reads real maps that you name.
 | Verify the installed proposal CLI with two Juniper Wash budgets | macOS, Linux | [Quickstart](../README.md#quickstart) |
 | Follow a selected job through retries, failure or completion and inspect isolated previews | macOS, Linux | [Studio](../README.md#development-and-review) |
 | Compare local visual critique and repair with rules | Opt-in local CLI with a separately approved installed Ollama model | [Paired trials](local-agent-trials.md) |
+| Compare two print proofs without showing their origins or scores | Local offline browser, synthetic Juniper Wash | [Reader preference](preference.md) |
 | Prepare a blinded critic evaluation and score isolated local replies | Synthetic maps and a separately approved local model | [Critic screen](critic-holdout.md#capture-a-local-critic) |
 | Test stop association and route hierarchy on matched walking maps | Local PDF checks and offline scoring of saved decisions | [Visual screen](visual-holdout.md) |
 | Locate roads and streams crowding a route with one fixed legend | Offline on paired fictional guides | [Route competition](route-competition.md) |
@@ -21,7 +22,8 @@ Map review is the one exception. It reads real maps that you name.
 | Compare local critics with PDF checks on the same faulty and clean maps | Offline replay of completed synthetic captures | [Matched comparison](critic-holdout.md#compare-completed-trials) |
 | Keep names clear of roads and streams, highlight their stops and inspect leader crossings | Studio and local print worker | [Placement comparison](intake.md#keep-names-off-roads-and-streams) |
 | Request stream-aware print labels and compare feature identification on two synthetic routes | Print intake and local CLI | [Stream placement](local-agent-trials.md#compare-stream-placement) |
-| Compare up to three task-specific print designs on one PDF specimen sheet | Offline CLI for Juniper Wash and Copper Vale | [Compare designs](visual-jobs.md#compare-print-designs) |
+| Look up six cartographic skills and their exact instructions | Local CLI, installed core or project skill directory | [Cartographic skills](cartographic-skills.md) |
+| Compare up to three print designs with optional road and stream clearance | Offline CLI for Juniper Wash and Copper Vale | [Compare designs](visual-jobs.md#compare-print-designs) |
 | Draft requirements from a paragraph, compare registered print options and replay a sheet repair | Studio intake and local CLI | [Visual jobs](visual-jobs.md) |
 | Measure a print or web map made elsewhere and list what could not be checked | Local CLI, no model. Your own files and named web pages | [Map review](map-review.md) |
 | Propose a layout and scale from a reader brief | macOS, Linux | [Intake](intake.md) |

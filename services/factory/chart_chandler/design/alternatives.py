@@ -23,7 +23,7 @@ _EMPHASIS = {
     "transit": "Box each stop name and outline the trail to make the sequence of stops prominent.",
 }
 _FIXED = {"purpose", "audience", "needs", "page_budget", "geography", "medium",
-          "priority", "layout", "min_width_m", "max_denominator"}
+          "priority", "layout", "min_width_m", "max_denominator", "stream_clearance", "road_clearance"}
 
 
 _SCOPE = ("family", "scale", "page_count", "frame_pt", "pages", "target_path",
@@ -74,7 +74,7 @@ def _additions(answers, rank, edition, inks, pair):
     additions = dict(imprint="neutral", edition=edition, pipeline="press", inks=inks,
                      composition="frieze" if above else "folio",
                      symbols="diamond" if diamond else "round",
-                     preparation="atlas", lettering="compositor" if rank != 1 else "classic",
+                     preparation="atlas", lettering="classic" if rank == 1 or answers.get("stream_clearance") else "compositor",
                      rasterizer="pdfium")
     # A possible presentation change only. Never report it as the reader's request.
     shared = any(word in answers["audience"].casefold() for word in ("sharing", "low vision", "large print"))
@@ -133,6 +133,11 @@ def _option(original, trial, additions, pair, names):
                  if additions["symbols"] == "diamond" else "Keep round stops distinct from angular bends in the trail."),
         emphasis=_EMPHASIS[edition],
         labels=f"Keep every stop. {placement} {caution}")
+    if trial["answers"].get("stream_clearance"):
+        roads = trial["answers"].get("road_clearance", False)
+        treatment["clearance"] = "roads-and-streams" if roads else "streams"
+        reasons["labels"] = ("Keep every stop. Fit names around roads and streams. Check short leaders and split names."
+                             if roads else "Keep every stop. Place names clear of streams. Check each leader and nearby road.")
     if "needs" in additions:
         reasons["type"] = "Large type is a suggestion beyond the brief. " + reasons["type"]
     return dict(treatment=treatment, reasons=reasons, delta_e00=separation, proposed_additions=additions,
@@ -150,7 +155,7 @@ def candidates(proposal, *, rejections=None):
     if (len(originals) != 1 or not eligible(originals[0]) or source not in {"juniper-wash", "copper-vale"}
             or answers.keys() - _FIXED):
         raise ValueError("Choose a standard print-only Copper Vale or Juniper Wash brief "
-                         "without clearance or edition overrides")
+                         "without edition overrides or separate stream review")
     names = [feature["properties"]["name"] for feature in json.loads(read(source, ROOT))["features"]
              if feature["properties"]["kind"] == "stop"]
     pair, editions = _preferences(answers)

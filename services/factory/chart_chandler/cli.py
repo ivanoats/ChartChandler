@@ -129,11 +129,17 @@ def main():
     cleanup = commands.add_parser("prune", allow_abbrev=False,
                                   help="Preview abandoned enqueue folders without touching registered jobs")
     cleanup.add_argument("--confirm", metavar="PIN", help="Remove only the exact previewed orphans")
+    skills = commands.add_parser("skills", help="List local cartography skills or read one by name")
+    skills.add_argument("name", nargs="?", help="Exact skill name from the list")
     from . import agent_cli
     agent_cli.register(commands)
     args = parser.parse_args()
     cmd = args.command
     try:
+        if cmd == "skills":
+            from .skills import catalog
+            print(json.dumps(catalog(args.name), indent=2, ensure_ascii=False))
+            return 0
         if cmd in ("agent-brief", "agent-design"):
             result = agent_cli.prepare(args)
             print(json.dumps(result, ensure_ascii=False, indent=2))
