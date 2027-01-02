@@ -21,12 +21,46 @@ def run(*args, cwd=ROOT):
     subprocess.run(args, env=ENV, cwd=cwd, check=True)
 
 
+def check_skill_archive(archive, project):
+    """The sdist adds a single project directory above the wheel's resource paths."""
+    if isinstance(archive, ZipFile):
+        members = [(path, path) for path in archive.namelist()]
+    else:
+        members = [(path.partition("/")[2], path) for path in archive.getnames()]
+    entries = [(path, member) for path, member in members if ".agents" in path.split("/")]
+    prefix = "chart_chandler/resources/"
+    expected = set()
+    if project == "services/factory":
+        expected.add(prefix + ".agents/skills/catalog.json")
+        expected.update(prefix + f".agents/skills/{name}/SKILL.md" for name in EXPECTED_SKILLS)
+    if sorted(path for path, _ in entries) != sorted(expected):
+        raise RuntimeError(f"Unexpected skill paths in {project}: {entries}")
+    for path, member in entries:
+        if isinstance(archive, ZipFile):
+            content = archive.read(member)
+        else:
+            content = archive.extractfile(member).read()
+        if content != (ROOT / path.removeprefix(prefix)).read_bytes():
+            raise RuntimeError(f"Changed skill contents in {project}: {path}")
+
+
+def check_skill_catalog():
+    from chart_chandler.skills import catalog
+    guides = catalog()
+    if {guide["name"] for guide in guides} != EXPECTED_SKILLS:
+        raise RuntimeError("Installed skill catalog differs from the expected six guides")
+    for name in EXPECTED_SKILLS:
+        if not catalog(name)["markdown"]:
+            raise RuntimeError(f"Empty installed guide for {name}")
+
+
 def build(folder, project, license_id):
     run("uv", "build", "--offline", project, "--out-dir", folder)
     wheel, = folder.glob("*.whl")
     source, = folder.glob("*.tar.gz")
     license_text = (ROOT / project / "LICENSE").read_bytes()
     with tarfile.open(source) as archive:
+        check_skill_archive(archive, project)
         files = {name.partition("/")[2]: name for name in archive.getnames()}
         if project == "services/factory":
             pin = archive.getmember(files[".python-version"])
@@ -34,16 +68,11 @@ def build(folder, project, license_id):
         assert archive.extractfile(files["LICENSE"]).read() == license_text
         assert BytesParser().parsebytes(archive.extractfile(files["PKG-INFO"]).read())["License-Expression"] == license_id
     with ZipFile(wheel) as archive:
+        check_skill_archive(archive, project)
         metadata, = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
         assert BytesParser().parsebytes(archive.read(metadata))["License-Expression"] == license_id
         assert archive.read(metadata.removesuffix("METADATA") + "licenses/LICENSE") == license_text
-        guides = {f"chart_chandler/resources/.agents/skills/{name}/SKILL.md" for name in EXPECTED_SKILLS}
-        guides.add("chart_chandler/resources/.agents/skills/catalog.json")
         for names in (set(files), set(archive.namelist())):
-            expected = guides if project == "services/factory" else set()
-            actual = {path for path in names if ".agents" in path.split("/")}
-            if actual != expected:
-                raise RuntimeError(f"Unexpected skill contents for {project}: {sorted(actual ^ expected)}")
             if license_id == "Apache-2.0":
                 assert license_text == (ROOT / "LICENSE").read_bytes()
                 assert "chart_chandler/resources/spec/mapspec.schema.json" in names
@@ -76,13 +105,7 @@ def isolated_core(portable):
     for package in ("pymupdf", "fitz", "PyQt6", "qgis", "qgis_renderer"):
         assert find_spec(package) is None, package
     assert ROOT != WORKSPACE == Path.cwd()
-    from chart_chandler.skills import catalog
-    guides = catalog()
-    if {guide["name"] for guide in guides} != EXPECTED_SKILLS:
-        raise RuntimeError("Installed skill catalog differs from the expected six guides")
-    for name in EXPECTED_SKILLS:
-        if not catalog(name)["markdown"]:
-            raise RuntimeError(f"Empty installed guide for {name}")
+    check_skill_catalog()
     print("Read the six packaged cartography skills without a source checkout")
     factory = Factory(WORKSPACE / "runs")
     from chart_chandler.intake import propose

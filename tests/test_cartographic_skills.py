@@ -1,17 +1,20 @@
 """Exercise offline discovery, exact files, invalid inputs and the design walkthrough."""
 from contextlib import redirect_stderr, redirect_stdout
 from hashlib import sha256
-from io import StringIO
+from io import BytesIO, StringIO
 import json
 import os
 from pathlib import Path
+import tarfile
 from tempfile import TemporaryDirectory
 from unittest import TestCase, skipIf
 from unittest.mock import patch
+from zipfile import ZipFile
 
 from chart_chandler import cli, skills
 from chart_chandler.contracts import ROOT
 from chart_chandler.workspace import INSTALLED
+from scripts.check_distributions import check_skill_archive, check_skill_catalog
 
 
 class Skills(TestCase):
@@ -85,6 +88,50 @@ class Skills(TestCase):
             self.assertIn("Repeated skill", self.command("skills", code=2))
             manifest.write_text(json.dumps(["../outside"]))
             self.assertIn("Invalid skill name", self.command("skills", code=2))
+
+    def test_distribution_paths_and_bytes(self):
+        prefix = "chart_chandler/resources/"
+        paths = [".agents/skills/catalog.json"] + [
+            f".agents/skills/{guide['name']}/SKILL.md" for guide in skills.catalog()
+        ]
+        buffer = BytesIO()
+        with tarfile.open(fileobj=buffer, mode="w") as source:
+            for path in paths:
+                source.add(ROOT / path, arcname="chart_chandler-test/" + prefix + path)
+        buffer.seek(0)
+        with tarfile.open(fileobj=buffer) as source:
+            check_skill_archive(source, "services/factory")
+            with self.assertRaisesRegex(RuntimeError, "Unexpected skill paths"):
+                check_skill_archive(source, "adapters/qgis")
+
+        good = {prefix + path: (ROOT / path).read_bytes() for path in paths}
+        first = prefix + paths[1]
+        missing = {path: data for path, data in good.items() if path != first}
+        cases = [
+            (good, None),
+            (missing, "Unexpected skill paths"),
+            ({**missing, paths[1]: good[first]}, "Unexpected skill paths"),
+            ({**good, first: b"altered"}, "Changed skill contents"),
+            ({**good, prefix + ".agents/skills/private/SKILL.md": b"extra"}, "Unexpected skill paths"),
+        ]
+        for entries, error in cases:
+            with ZipFile(BytesIO(), "w") as wheel:
+                for path, data in entries.items():
+                    wheel.writestr(path, data)
+                if error:
+                    with self.assertRaisesRegex(RuntimeError, error):
+                        check_skill_archive(wheel, "services/factory")
+                else:
+                    check_skill_archive(wheel, "services/factory")
+
+    def test_distribution_catalog_must_include_all_guides(self):
+        check_skill_catalog()
+        with patch.object(skills, "catalog", return_value=skills.catalog()[:-1]):
+            with self.assertRaisesRegex(RuntimeError, "Installed skill catalog"):
+                check_skill_catalog()
+        with patch.object(skills, "catalog", side_effect=[skills.catalog(), {"markdown": ""}]):
+            with self.assertRaisesRegex(RuntimeError, "Empty installed guide"):
+                check_skill_catalog()
 
     def test_read_only_design_example_and_hard_constraint(self):
         request = self.command("propose", ROOT / "examples/agents/crossings.json")
