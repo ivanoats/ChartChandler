@@ -168,23 +168,30 @@ export function watchLibraries() {
   }
   // A label along a line is drawn one letter at a time. Put its letters back together.
   const spell = rows => {
-    const words = [];
+    const labels = [];
     for (const row of rows) {
-      const last = words.at(-1);
+      const last = labels.at(-1);
       if (last && [...row.text].length === 1 && last.single && row.color === last.color && row.size === last.size
           && Math.hypot(row.center[0] - last.center[0], row.center[1] - last.center[1]) < row.size * 1.5) {
         last.text += row.text;
         last.center = row.center;
         last.box = [0, 1, 2, 3].map(i => (i < 2 ? Math.min : Math.max)(last.box[i], row.box[i]));
-      } else words.push({...row, single: [...row.text].length === 1});
+      } else labels.push({...row, single: [...row.text].length === 1});
     }
-    return words;
+    return labels;
   };
   const paints = value => Array.isArray(value) ? `rgba(${value.slice(0, 3).join(",")},${value[3] ?? 1})` : value;
+  // Few pages name their layers, so say where an unnamed one gets its pictures.
+  const nameOf = (layer, i) => {
+    const given = layer.get("title") ?? layer.get("name") ?? layer.get("id");
+    if (given != null) return String(given);
+    const url = layer.getSource?.()?.getUrls?.()?.[0];
+    return `layer ${i + 1}` + (url && URL.canParse(url, location.href) ? ` from ${new URL(url, location.href).host}` : "");
+  };
   const layersOf = map => {
     const resolution = map.getView().getResolution(), zoom = map.getView().getZoom() ?? 0;
     return map.getLayerGroup().getLayerStatesArray().map((state, i) => ({...state,
-      name: String(state.layer.get("title") ?? state.layer.get("name") ?? state.layer.get("id") ?? `layer ${i + 1}`)}))
+      name: nameOf(state.layer, i)}))
       .filter(s => s.visible && s.opacity > 0 && resolution >= s.minResolution && resolution < s.maxResolution
         && zoom > (s.minZoom ?? -Infinity) && zoom <= (s.maxZoom ?? Infinity));
   };

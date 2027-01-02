@@ -41,7 +41,7 @@ const map = new OLMap({
     layer("off", [named("Switched off", 1000, 1000)], f => name(f.get("name"), {font: "5px sans-serif"}), {visible: false}),
     layer("path-name", [new Feature(new LineString([[-5000, -4200], [5000, -4200]]))], name("Long shore path", {placement: "line", offsetY: -12, ...has("text-size") && {font: "8px sans-serif"}})),
     layer("faint", [named("Old pier", 2500, -3000)], f => name(f.get("name"), {stroke: undefined}), {opacity: has("fade") ? .3 : 1}),
-    ...has("picture") ? [layer("signs", [named("sign", 4000, 0)], new Style({image: new ol.style.Icon({img: picture, size: [60, 60]})}))] : [],
+    ...has("picture") ? [new ol.layer.Tile({opacity: .01, source: new ol.source.XYZ({url: "/tile.svg?{z}/{x}/{y}", transition: 0})}), layer("signs", [named("sign", 4000, 0)], new Style({image: new ol.style.Icon({img: picture, size: [60, 60]})}))] : [],
   ],
   view: new View({center: [0, 0], zoom: 12, minZoom: 8, maxZoom: 18}),
 });
