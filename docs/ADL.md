@@ -228,6 +228,10 @@ The owner confirmed the software user approves the proposed models and one combi
 
 [ADR-061](adr/061-route-competition.md) proposes isolating sustained competition on one walking leg while keeping the legend and walking symbols fixed. Grade the competing layer and the crowded leg separately and together.
 
+## Print choices for a reader task · 2027-01-01
+
+[ADR-066](adr/066-print-design-alternatives.md) proposes keeping sheet coverage fixed while varying typography, composition, palette, casing, stop symbols and placement. Bind the chosen draft and complete offer separately. Compare actual printed features with source geometry before human review.
+
 ## Measured review of outside maps · 2027-01-01
 
 [ADR-062](adr/062-measured-map-review.md) proposes measuring a PDF, image or web map with no spec or source data. It uses its own package and record, lists everything it could not check, and never scores the rubric or supplies acceptance evidence.

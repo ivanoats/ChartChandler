@@ -1,0 +1,8 @@
+{
+  "purpose": "Find stream crossings along the trail.",
+  "audience": "Walk leaders",
+  "geography": {"source": "juniper-wash"},
+  "medium": "print",
+  "page_budget": 2,
+  "needs": ["paper", "water"]
+}

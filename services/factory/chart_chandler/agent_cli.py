@@ -1,5 +1,7 @@
 """Operator commands for bounded, local cartographic advice."""
+import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from .contracts import canonical
 from .intake.request import read_requirements
@@ -12,6 +14,9 @@ def register(commands):
         parser.add_argument("file", type=Path)
         parser.add_argument("--answers", type=Path)
         parser.add_argument("--output", type=Path, required=True)
+        if cmd == "agent-design":
+            parser.add_argument("--explore", action="store_true",
+                                help="Offer task-specific print alternatives and a PDF specimen sheet")
     plan = commands.add_parser("agent-budget", help="Propose models and a USD ceiling per map job", allow_abbrev=False)
     plan.add_argument("id", help="Draft approval ID")
     plan.add_argument("--critic-model", help="Default rehearsal uses scripted-critic")
@@ -51,6 +56,20 @@ def _write(path, value):
         stream.write(data)
 
 
+def _board(directory, record):
+    from .renderers.print.design_board import write
+    target = directory / "comparison.pdf"
+    with TemporaryDirectory(dir=directory) as folder:
+        temp = Path(folder) / target.name
+        write(record, temp)
+        try:
+            os.link(temp, target)
+        except FileExistsError:
+            if (target.is_symlink() or not target.is_file() or target.stat().st_size != temp.stat().st_size
+                    or target.read_bytes() != temp.read_bytes()):
+                raise ValueError("Comparison sheet changed. Choose a new output folder.") from None
+
+
 def prepare(args):
     from .agents import brief, design
     directory = args.output
@@ -62,10 +81,12 @@ def prepare(args):
         if result["status"] == "draft":
             _write(directory / "requirements.json", result["requirements"])
         return result
-    result = design.offer(read_requirements(_read(args.file)), answers, replay=args.answers)
+    result = design.offer(read_requirements(_read(args.file)), answers, replay=args.answers, explore=args.explore)
     _write(directory / "designs.json", result)
     for index, option in enumerate(result["options"], 1):
         _write(directory / f"option-{index}.mapspec.json", option["spec"])
+    if args.explore:
+        _board(directory, result)
     return {**result, "options": [{k: v for k, v in row.items() if k != "spec"} for row in result["options"]]}
 
 
