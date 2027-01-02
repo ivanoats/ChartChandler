@@ -158,7 +158,7 @@ class Boundary(unittest.TestCase):
                      "Set CHART_BROWSER_TESTS=1 with Chromium installed")
 class WebReview(Folder):
     def test_planted_faults_clean_copy_and_plain_page(self):
-        groups = (("text-size", "page-contrast", "attribution", "color-vision", "district", "send"), ("text-contrast", "keyboard", "errors", "scaled", "names", "phone-credit", "svg"))
+        groups = (("text-size", "page-contrast", "attribution", "color-vision", "district", "send", "bare"), ("text-contrast", "keyboard", "errors", "scaled", "names", "phone-credit", "svg", "clear"))
         with website() as (address, requests), ThreadPoolExecutor(2) as pool:
             def run(query):
                 return review(address + query, self.folder / (query.replace("?", "-").replace(",", "-") or "clean"),
@@ -173,7 +173,8 @@ class WebReview(Folder):
         self.assertTrue(clean["facts"]["dark_mode"])
         self.assertIn("fades or recolors together", " ".join(clean["unchecked"]))
         for group, record in zip(groups, (first, second)):
-            self.assertEqual(found(record), {WEB_FAULTS[f] for f in group if f != "send"})
+            self.assertEqual(found(record), {WEB_FAULTS[f] for f in group if f not in ("send", "clear", "bare")})
+        self.assertIn("partly transparent layers, which mix with what is under them: ridge, shore", " ".join(second["unchecked"]))
         self.assertIn("Smallest is 8.0 px", reasons(second)["Page text is below 12 px on a desktop screen"])
         self.assertIn("select, input", reasons(second).values())
         self.assertIn("button#menu", reasons(second).values())  # only phones show it

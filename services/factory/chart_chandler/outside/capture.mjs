@@ -162,9 +162,13 @@ function readLayers() {
     recolored ||= Number(opacity) < 1 || filter !== "none" || mixBlendMode !== "normal";
   }
   const layers = Object.fromEntries(map.getStyle().layers.map(l => [l.id, l]));
-  const labels = new Map(), marks = new Map();
+  const labels = new Map(), marks = new Map(), clear = new Set();
   let truncated = false;
   const color = value => value == null ? null : String(value);
+  const brush = document.createElement("canvas").getContext("2d");
+  // A canvas rewrites any color as #rrggbb, or as rgba(...) when it is partly clear.
+  const alpha = value => { brush.fillStyle = "#000"; brush.fillStyle = value;
+    return Number(/^rgba\(.*,\s*([\d.e-]+)\)$/.exec(brush.fillStyle)?.[1] ?? 1); };
   const project = c => { const p = map.project(c);
     return [(p.x * wide + canvas.left - v.offsetLeft) * v.scale, (p.y * tall + canvas.top - v.offsetTop) * v.scale]; };
   for (const f of map.queryRenderedFeatures()) {
@@ -190,11 +194,13 @@ function readLayers() {
       else if (!labels.has(key)) truncated = true;
     } else if (["line", "circle", "fill"].includes(f.layer.type)) {
       const value = color(paint[f.layer.type + "-color"] ?? "#000");
-      const opacity = paint[f.layer.type + "-opacity"] ?? 1;
-      if (opacity > .2 && !paint[f.layer.type + "-pattern"]) marks.set(f.layer.type + value, {type: f.layer.type, color: value, layer: id});
+      const opacity = alpha(value) * (paint[f.layer.type + "-opacity"] ?? 1);
+      // What shows through a partly clear layer changes its color, and its paint does not say how.
+      if (opacity > .01 && opacity < .99) clear.add(id);
+      else if (opacity >= .99 && !paint[f.layer.type + "-pattern"]) marks.set(f.layer.type + value, {type: f.layer.type, color: value, layer: id});
     }
   }
-  return {truncated, recolored, labels: [...labels.values()], marks: recolored ? [] : [...marks.values()],
+  return {truncated, recolored, clear: [...clear], labels: [...labels.values()], marks: recolored ? [] : [...marks.values()],
     unread: Object.values(layers).filter(l => ["raster", "custom"].includes(l.type)).map(l => l.id)};
 }
 
@@ -286,7 +292,7 @@ async function visitKeyboard(page) {
     top.remove();
     window.scrollTo(0, 0);
   });
-  let focused = null;
+  const surfaces = [];
   const look = async () => await page.evaluate(() => window.__outsideMap
     ? JSON.stringify([window.__outsideMap.getZoom(), window.__outsideMap.getCenter()]) : null)
     ?? (await page.screenshot()).toString("base64");
@@ -313,7 +319,7 @@ async function visitKeyboard(page) {
       window.__outsideLast = e;
       const box = e.closest(".maplibregl-map,.mapboxgl-map,.leaflet-container,.ol-viewport,.gm-style");
       const label = (e.getAttribute("aria-label") || e.title || e.innerText || e.tagName).trim().slice(0, 60);
-      return {label, map: !!box || e.tagName === "CANVAS",
+      return {label, known: !!box, map: !!box || e.tagName === "CANVAS",
         surface: e.tagName === "CANVAS" || e === box || !!e.querySelector("canvas,.leaflet-pane"),
         zoom: /zoom (in|out)|^[+−-]$/i.test(label)};
     });
@@ -322,10 +328,13 @@ async function visitKeyboard(page) {
     result.stops.push(stop.label);
     result.map ||= stop.map;
     if (stop.zoom && !result.zoom) result.zoom = await moves("Enter");
-    if (stop.surface && !focused) focused = await page.evaluateHandle(() => document.activeElement);
+    if (stop.surface) surfaces.push({known: stop.known, element: await page.evaluateHandle(() => document.activeElement)});
   }
-  if (focused) {
-    await focused.evaluate(e => e.focus());
+  // A chart can have a canvas too, so a canvas outside any known map counts only when there is no other.
+  const known = surfaces.filter(s => s.known);
+  for (const {element} of (known.length ? known : surfaces).slice(0, 3)) {
+    if (result.changed) break;
+    await element.evaluate(e => e.focus());
     for (const key of ["+", "ArrowRight", "-"]) {
       if (await moves(key)) { result.changed = true; break; }
     }
