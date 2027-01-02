@@ -252,8 +252,8 @@ class WebReview(Folder):
         self.assertIn("div.pin", evidence["1 clickable marker cannot be reached from the keyboard"])
         self.assertIn("mix with what is under them: town", unchecked["pale"])
         self.assertIn("signs (pictures)", unchecked["pale"])
-        self.assertRegex(unchecked["pale"], r"layer 9 from 127\.0\.0\.1:\d+")  # picture tiles, in a layer with no name
-        self.assertNotIn("cannot read", unchecked["opened"])
+        self.assertRegex(unchecked["pale"], r"layer 11 from 127\.0\.0\.1:\d+")  # picture tiles, in a layer with no name
+        self.assertNotIn("cannot read", unchecked["opened"])  # the two layers cut off by their own limits are left out
 
         self.assertEqual(google["facts"]["library"], "Google Maps")
         self.assertIn("Google's own map", unchecked["google"])

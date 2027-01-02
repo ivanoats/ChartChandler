@@ -188,11 +188,18 @@ export function watchLibraries() {
     const url = layer.getSource?.()?.getUrls?.()?.[0];
     return `layer ${i + 1}` + (url && URL.canParse(url, location.href) ? ` from ${new URL(url, location.href).host}` : "");
   };
+  // A layer can be limited to one area. This is the part of that area in view, if any.
+  const overlap = (a, b) => {
+    if (!b) return a;
+    const both = [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
+    return both[0] <= both[2] && both[1] <= both[3] ? both : null;
+  };
   const layersOf = map => {
-    const resolution = map.getView().getResolution(), zoom = map.getView().getZoom() ?? 0;
+    const view = map.getView(), resolution = view.getResolution(), zoom = view.getZoom() ?? 0;
+    const extent = view.calculateExtent(map.getSize());
     return map.getLayerGroup().getLayerStatesArray().map((state, i) => ({...state,
-      name: nameOf(state.layer, i)}))
-      .filter(s => s.visible && s.opacity > 0 && resolution >= s.minResolution && resolution < s.maxResolution
+      name: nameOf(state.layer, i), area: overlap(extent, state.extent)}))
+      .filter(s => s.visible && s.opacity > 0 && s.area && resolution >= s.minResolution && resolution < s.maxResolution
         && zoom > (s.minZoom ?? -Infinity) && zoom <= (s.maxZoom ?? Infinity));
   };
   const open = {
@@ -216,7 +223,7 @@ export function watchLibraries() {
       const target = map.getTargetElement(), faded = recolored(target);
       const {marks, clear, add} = collect(), unread = new Set(), credits = [], labels = [];
       let truncated = false;
-      for (const {layer, name, opacity} of layersOf(map)) {
+      for (const {layer, name, opacity, area} of layersOf(map)) {
         const source = layer.getSource?.();
         try {
           const ask = source?.getAttributions?.();
@@ -225,7 +232,7 @@ export function watchLibraries() {
         const near = layer.getFeaturesInExtent ? layer : source;
         // A heat map takes a style function too, and ignores it.
         if (typeof layer.getStyleFunction !== "function" || layer.getBlur || !near?.getFeaturesInExtent) { unread.add(name); continue; }
-        const features = near.getFeaturesInExtent(extent);
+        const features = near.getFeaturesInExtent(area);
         truncated ||= features.length > 5000;
         for (const feature of features.slice(0, 5000)) {
           const styles = (feature.getStyleFunction?.() ?? layer.getStyleFunction())?.(feature, resolution) ?? [];

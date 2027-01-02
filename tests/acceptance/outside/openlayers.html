@@ -18,12 +18,13 @@ const has = name => faults.includes(name);
 const {Map: OLMap, View, Feature, Overlay} = ol, {Point, LineString, Polygon} = ol.geom, {Style, Text, Fill, Stroke, Circle} = ol.style;
 const paint = (color, width) => width ? new Stroke({color, width}) : new Fill({color});
 const layer = (title, features, style, options) => new ol.layer.Vector({properties: {title}, style, ...options,
-  source: new ol.source.Vector({features, attributions: title === "walks" ? "Larch Harbor survey, synthetic" : undefined})});
+  source: new ol.source.Vector({features, attributions: {walks: "Larch Harbor survey, synthetic", away: "Another survey"}[title]})});
 const named = (name, x, y) => new Feature({name, geometry: new Point([x, y])});
 const name = (text, options) => new Style({text: new Text({text, font: "14px sans-serif", fill: paint("#16222c"), stroke: paint("#ffffff", 3), ...options})});
 const picture = document.createElement("canvas");
 picture.width = picture.height = 60;
 Object.assign(picture.getContext("2d"), {font: "9px sans-serif"}).fillText("No. 9", 5, 30);
+const sign = new Style({image: new ol.style.Icon({img: picture, size: [60, 60]})});
 const map = new OLMap({
   target: "map", keyboardEventTarget: has("keyboard") ? document.createElement("i") : undefined,
   controls: has("keyboard") ? [new ol.control.Attribution({collapsible: false})]
@@ -41,7 +42,10 @@ const map = new OLMap({
     layer("off", [named("Switched off", 1000, 1000)], f => name(f.get("name"), {font: "5px sans-serif"}), {visible: false}),
     layer("path-name", [new Feature(new LineString([[-5000, -4200], [5000, -4200]]))], name("Long shore path", {placement: "line", offsetY: -12, ...has("text-size") && {font: "8px sans-serif"}})),
     layer("faint", [named("Old pier", 2500, -3000)], f => name(f.get("name"), {stroke: undefined}), {opacity: has("fade") ? .3 : 1}),
-    ...has("picture") ? [new ol.layer.Tile({opacity: .01, source: new ol.source.XYZ({url: "/tile.svg?{z}/{x}/{y}", transition: 0})}), layer("signs", [named("sign", 4000, 0)], new Style({image: new ol.style.Icon({img: picture, size: [60, 60]})}))] : [],
+    // Neither of these is drawn: the first is limited to an area out of view, the second to one without its sign.
+    layer("away", [named("sign", 0, 0)], sign, {extent: [9e6, 0, 9.1e6, 1e5]}),
+    layer("cut off", [named("sign", 3000, 0)], sign, {extent: [-9000, -9000, 0, 9000]}),
+    ...has("picture") ? [new ol.layer.Tile({opacity: .01, source: new ol.source.XYZ({url: "/tile.svg?{z}/{x}/{y}", transition: 0})}), layer("signs", [named("sign", 4000, 0)], sign)] : [],
   ],
   view: new View({center: [0, 0], zoom: 12, minZoom: 8, maxZoom: 18}),
 });
