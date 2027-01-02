@@ -37,6 +37,8 @@ The guides provide advice. They do not alter [the design rubric](quality.md#desi
 
 ## Check a change
 
+Keep the front matter in the order used by the [design guide](../.agents/skills/cartographic-design/SKILL.md). Put the directory name in `name`, write `description` on one unquoted line and give `metadata` a two-space indented `version` in double quotes, such as `"1.0.0"`. The CLI reads this small subset of YAML. The SHA-256 digest identifies the exact guide used even if two edits carry the same version. In `agents/openai.yaml`, keep the title and short description in double quotes and derive the display name from the directory name.
+
 Run `python -m unittest tests.test_cartographic_skills` with the environment active. The tests compare guide bytes, exercise command failures and run the draft example. The distribution checks read every guide from an isolated installation. Keep the skill version and example current when changing guidance. A successful lookup alone cannot show that a skill improves a map.
 
 Use the following fictional requests for a repeatable desk check. Show only the request and the available skill descriptions at first. After choosing one guide, use its instructions and compare the answer against the last column. These are teaching examples. Use fresh cases for any future evaluation of effectiveness.
