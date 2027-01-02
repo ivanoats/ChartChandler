@@ -108,7 +108,7 @@ flowchart TD
   agents -.->|add critique and choice<br>to agent jobs| runner
   runner -->|runs one at a time| stages
   stages -->|recording policies also write| records
-  review -->|measures the map again| stages
+  review -->|rechecks the saved job with| runner
 ```
 
 The diagram shows the main connections only. Most components also validate their records through `contracts.py`. The evaluator imports no renderer or design code. `outside` reuses its color measurements, but never reads or writes a job. The [San Juan proof](adr/044-san-juan-proof.md) in `salish.py` and the pilot modules are left out.
