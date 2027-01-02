@@ -452,3 +452,11 @@ Seven planted print faults and seven planted web faults were each found with the
 The San Juan print and web maps were then reviewed as if they came from someone else. The first pass raised false alarms on both: a white casing read as a faint line, a "Source ·" credit was missed, and the keyboard check ignored the page's own zoom buttons. After those fixes the print map had no findings. The web map kept two moderate ones, island names at 11.2 px and a scale label at 11.6 px on a phone. No person has compared a review with their own yet.
 
 The owner then named their own OpenLayers trail site for a trial. It raised one true but marginal finding, three green links at 4.46 to 1. The report rounded that to 4.5, which read as a pass, so contrast now shows two decimals. One phone picture mixed tiles from two zoom levels. All of them had loaded: OpenLayers sometimes stops drawing before old tiles are cleared, so a visitor can see the same seam. Checking it showed the review did not wait for slow tiles outside MapLibre and Mapbox, and now it does. OpenLayers styles still can't be read, so the map's own labels and colors stayed unchecked.
+
+## Geographic context and point choice · 2027-01-01
+
+The [fixed-offset study](geographic-context.md) tests which point a reader associates with one name. It uses island and woodland triplets, mirrored extensions and aligned controls. The printer checked 10,000 development layouts. A6 verified 320 development sheets and added rejection tests for a shift away from the other point. The replay pin now includes the response validator.
+
+All 19 focused offline tests passed. The study reports paired transitions so uncertainty changing to an incorrect choice stays visible. [ADR-064](adr/064-geographic-context.md) records the limits. Retain the original revision for older assignments and keep model evidence private.
+
+Review added a second reference based on visible connections and bounded how far a patch can grow. Version 2 separates transitions to and from uncertainty, reports accuracy among left and right responses and identifies malformed replies containing a recognized choice. All 25 focused tests passed. The export test checks separate sheet folders and absence of PNG metadata.
