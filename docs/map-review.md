@@ -1,6 +1,6 @@
 # Review a map made elsewhere
 
-`map-review` measures a PDF, an image or a web map that ChartChandler did not draw. It runs on your computer, uses no AI model and writes a report only you can see. [ADR-060](adr/060-outside-maps.md) sets what it may read, and [ADR-062](adr/062-measured-map-review.md) and [ADR-067](adr/067-map-library-readers.md) record how it measures.
+`map-review` measures a PDF, an image or a web map that ChartChandler did not draw. It runs on your computer, uses no AI model and writes a report only you can see. [ADR-060](adr/060-outside-maps.md) sets what it may read, and [ADR-062](adr/062-measured-map-review.md) and [ADR-070](adr/070-map-library-readers.md) record how it measures.
 
 It cannot tell you whether places, names or coordinates are right. That needs the source data. The top of every report says so, and a section below the findings lists everything else it could not check.
 
