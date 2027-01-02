@@ -416,7 +416,8 @@ Write a decision record that amends [ADR-006](adr/006-local-security.md) and the
 
 - who may be invited, and whether the pilot is free
 - the hosting provider, region and monthly spending cap
-- how long uploads and reports are kept. Propose 30 days, with a delete button that works at once
+- how long uploads and reports are kept. Propose 30 days, with a delete button that removes the live copies at once
+- how long backups last. Propose 7 days, and tell people that a deleted map can remain in a backup until then
 - the terms and privacy notice, including that uploads are never used for training, examples or publicity
 
 Write down the threats before any code: one customer reading another's map, a hostile file, a review used to reach private systems, and runaway cost.
@@ -437,15 +438,24 @@ Run each review in a fresh container that holds one upload, has no network acces
 
 Use an established sign-in service instead of storing passwords. A person can upload a map, state their permission to use it, name its reader and size, follow progress, read the report and delete everything. Serve reports so that text from an uploaded map can never run as code.
 
-**Done when** tests with two accounts show that neither can list, open, guess or delete the other's files, and a deletion removes the upload, pictures and report.
+**Done when** tests with two accounts show that neither can list, open, guess or delete the other's files, and a deletion removes the upload, pictures and report from live storage.
 
 ### 9.4 Run an invite-only pilot
 
-Add backups, a tested restore, error alerts, a limit on reviews per person and a switch that stops new work. Keep map content and file names out of logs. Invite a few people the owner knows and ask what they would change.
+Add backups that expire on the schedule set in 9.0, a tested restore, error alerts, a limit on reviews per person and a switch that stops new work. Keep a list of deleted item IDs, without names or content, for longer than the backups last. A restore applies that list before anyone can sign in, so deleted maps do not come back. Keep map content and file names out of logs. Invite a few people the owner knows and ask what they would change.
 
-Expect about $35 to $60 a month at [Render's prices](https://render.com/pricing.md) on 2027-01-01. That covers one or two 2 GB servers, a small database and storage. It is an estimate, and review memory use has not been measured.
+Expect about $35 to $60 a month at [Render's prices](https://render.com/pricing.md) on 2027-01-01.
 
-**Done when** the owner has read the pilot feedback and decided whether to continue, charge or stop.
+| Item | Low | High |
+| --- | --- | --- |
+| 2 GB servers at $25 each | $25, one for the site and reviews | $50, one for each |
+| Smallest paid database | $6 | $6 |
+| 10 GB of disk at $0.25 per GB | $2.50 | $2.50 |
+| **Total** | **$33.50** | **$58.50** |
+
+This assumes a free workspace plan and one review at a time. It leaves out sign-in, email, alerts and backup storage, which need quotes once providers are chosen. Nobody has measured review memory or time, or checked that this host can start the isolated containers in 9.2. Do both before approving a budget.
+
+**Done when** a restore test keeps deleted maps deleted, and the owner has read the pilot feedback and decided whether to continue, charge or stop.
 
 ### 9.5 Review web addresses
 
