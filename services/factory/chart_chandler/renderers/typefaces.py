@@ -21,14 +21,14 @@ BOOK = {
 }
 
 
-def font_bytes(role, faces=FACES):
-    name, expected = faces[role]
+def font_bytes(role, faces=None):
+    name, expected = (faces or FACES)[role]
     data = (FOLDER / f"{name}.ttf").read_bytes()
     if sha256(data).hexdigest() != expected:
         raise ValueError(f"Changed typeface {name}")
     return data
 
 
-def typeface(role, faces=FACES):
+def typeface(role, faces=None):
     font_bytes(role, faces)
-    return Font(FOLDER / f"{faces[role][0]}.ttf")
+    return Font(FOLDER / f"{(faces or FACES)[role][0]}.ttf")
