@@ -11,12 +11,12 @@ from chart_chandler.intake.bridge import drafts
 from chart_chandler.renderers.print import design_board
 
 
-def example():
+def example(*, alpine=False):
     answers = dict(geography={"source": "juniper-wash"}, audience="Walk leaders",
                    purpose="Locate where the path crosses water.", page_budget=2, needs=["paper", "water"])
     options = []
     for edition, casing, symbols, composition, inks, large in (
-            ("field", 4.5, "round", "folio", "standard", False),
+            ("alpine" if alpine else "field", 5 if alpine else 4.5, "round", "folio", "standard", False),
             ("classic", 5.5, "diamond", "frieze", "alternative", True),
             ("transit", 6, "round", "frieze", "standard", True)):
         request = dict(answers, imprint="neutral", pipeline="press", edition=edition, symbols=symbols,
@@ -24,7 +24,8 @@ def example():
         if large:
             request["needs"] = [*answers["needs"], "large_type"]
         spec, = drafts(propose(request), version="0.2")
-        options.append(dict(spec=spec, spec_sha256=digest(spec), treatment=dict(casing_pt=casing, title_pt=30 if composition == "folio" else 21),
+        treatment = dict(casing_pt=casing, trail_pt=2.5, stream_pt=1.1, title_pt=30 if composition == "folio" else 21)
+        options.append(dict(spec=spec, spec_sha256=digest(spec), treatment=treatment,
                             reasons=dict(emphasis="Use the narrow trail casing to expose more of each stream crossing.",
                                          labels="Keep every stop. Inspect the placement of longer labels.")))
     return dict(version="design-2", options=options, confirmed_answers=answers)
@@ -44,6 +45,8 @@ class DesignProof(TestCase):
             page, = doc.pages
             self.assertEqual((page.width, page.height), (792, 612))
             captions = page.extract_text()
+            self.assertIn("sample label are invented", captions)
+            self.assertNotIn("Preflight excluded", captions)
             for idx, option in enumerate(record["options"], 1):
                 self.assertIn(f"option-{idx}.mapspec.json", captions)
                 self.assertIn(option["spec_sha256"][:12], captions)
@@ -68,3 +71,31 @@ class DesignProof(TestCase):
             self.assertIn("See the full text", doc.pages[0].extract_text())
         with self.assertRaises(ValueError):
             design_board.write(dict(record, options=[]), path.with_suffix(".other"))
+
+    def test_alpine_and_rejected_design_notice(self):
+        record = example(alpine=True)
+        record["rejections"] = [{"edition": "field"}]
+        record["options"] = record["options"][:2]
+        record["options"][0]["spec"]["title"] = "山道"
+        path = Path(self.enterContext(TemporaryDirectory())) / "alpine.pdf"
+        design_board.write(record, path)
+        with pdfplumber.open(path) as doc:
+            page, = doc.pages
+            text = page.extract_text()
+            self.assertIn("See draft for title", text)
+            self.assertIn("Preflight excluded 1 design. See designs.json", text)
+            self.assertIn("Tree symbols", text)
+            self.assertIn("2.5 pt trail", text)
+            self.assertIn("1.1 pt stream", text)
+            self.assertTrue(any(c["fontname"] == "Helvetica-BoldOblique" and c["size"] == 11 for c in page.chars))
+            self.assertTrue(any(c["linewidth"] == 5 for c in page.curves))
+
+    def test_long_title_stays_left_of_reader_brief(self):
+        record = example()
+        record["options"][0]["spec"]["title"] = "W" * 150
+        path = Path(self.enterContext(TemporaryDirectory())) / "title.pdf"
+        design_board.write(record, path)
+        with pdfplumber.open(path) as doc:
+            page, = doc.pages
+            self.assertTrue(all(c["x1"] < 262 for c in page.chars if c["fontname"] == "Times-Roman" and c["top"] < 90))
+            self.assertIn("...", page.extract_text())

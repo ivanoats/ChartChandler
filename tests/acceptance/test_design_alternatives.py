@@ -5,10 +5,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
+import pdfplumber
+
 from chart_chandler.agents import design
 from chart_chandler.contracts import ROOT, digest
 from chart_chandler.evaluate import diversity_marks, editions, pdf, planned
 from chart_chandler.intake import propose
+from chart_chandler.renderers.print import design_board
 from chart_chandler.runner.review_inputs import verified
 from chart_chandler.workflow import Factory
 
@@ -22,6 +25,10 @@ def brief(woodland):
                 audience="Walk leaders", needs=["paper", "water"])
 
 
+def stroke(width, color):
+    return round(width, 2), bytes(round(c*255) for c in color).hex()
+
+
 class DesignAlternatives(TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory()))
@@ -33,7 +40,7 @@ class DesignAlternatives(TestCase):
                              explore=True)
         self.assertEqual(offer["version"], "design-2")
         self.assertEqual(offer["confirmed_answers"], answers)
-        self.assertTrue(1 <= len(offer["options"]) <= 3)
+        self.assertEqual(len(offer["options"]), 3)
         features = json.loads((ROOT / "fixtures/juniper-wash.geojson").read_bytes())["features"]
         for row in offer["options"]:
             spec = row["spec"]
@@ -48,7 +55,13 @@ class DesignAlternatives(TestCase):
             actual = request["answers"]
             for field in ("purpose", "audience", "medium", "page_budget", "geography"):
                 self.assertEqual(actual[field], answers[field])
-            self.assertTrue(set(answers["needs"]) <= set(actual["needs"]))
+            self.assertEqual(actual, answers | row["proposed_additions"])
+            if "needs" in row["proposed_additions"]:
+                self.assertNotIn("large_type", answers["needs"])
+                self.assertEqual(actual["needs"], [*answers["needs"], "large_type"])
+                self.assertEqual(request["label_pt"], 14)
+            else:
+                self.assertEqual(actual["needs"], answers["needs"])
             treatment = row["treatment"]
             self.assertEqual(request["label_pt"], treatment["stop_type_pt"])
             self.assertEqual(actual["composition"], treatment["composition"])
@@ -58,9 +71,30 @@ class DesignAlternatives(TestCase):
             if woodland:
                 self.assertEqual(request["label_pt"], 14)
             self.assertEqual(row["repair"]["moves"], ["alternates", "leaders"])
+        self.assertEqual(sum("needs" in row["proposed_additions"] for row in offer["options"]),
+                         0 if woodland else 1)
         return offer
 
-    def draw(self, row):
+    def specimens(self, offer, filename):
+        path = self.root / filename
+        design_board.write(offer, path)
+        samples = []
+        with pdfplumber.open(path) as doc:
+            self.assertEqual(len(doc.pages), 1)
+            sheet = doc.pages[0]
+            for left in (32, 281, 530):
+                # Read the full-size swatch alone, excluding the layout sketch and key.
+                chars = [c for c in sheet.chars if left <= c["x0"] < left+230 and 149 < c["top"] < 257]
+                self.assertEqual("".join(c["text"] for c in chars), "Sample stop")
+                fonts = {(c["fontname"], round(c["size"], 2)) for c in chars}
+                lines = [stroke(c["linewidth"], c["stroking_color"]) for c in sheet.curves
+                         if left <= c["x0"] < left+230 and 149 < c["top"] < 257
+                         and c["stroke"] and c["linewidth"] in (1.1, 2.5)]
+                self.assertCountEqual([width for width, rgb in lines], [1.1, 2.5])
+                samples.append((fonts, set(lines)))
+        return samples
+
+    def draw(self, row, sample, pages=2):
         spec = row["spec"]
         entry = self.factory.store.create(spec)
         approval = self.factory.authority.approve(entry["id"], digest(spec), "TEST DOUBLE")
@@ -84,9 +118,18 @@ class DesignAlternatives(TestCase):
         # class clipped from the original GeoJSON, and checks symbols by anchor.
         files = current["inputs"]
         marks = diversity_marks.measure(spec, files["render"], files["source"])
-        self.assertEqual(len(marks["pages"]), 2)
+        self.assertEqual(len(marks["pages"]), pages)
+        features = json.loads((ROOT / spec["sources"][0]["uri"]).read_bytes())["features"]
+        names = {f["properties"]["name"] for f in features if f["properties"]["kind"] == "stop"}
+        fonts, lines = sample
         with pdf.open(files["render"] / "atlas.pdf") as document:
             for sheet in document:
+                strokes = {stroke(d["width"], d["color"]) for d in sheet.get_drawings()
+                           if d["stroke_opacity"] and d["items"][0][0] == "l"}
+                self.assertLessEqual(lines, strokes)
+                stops = {(s["font"], round(s["size"], 2)) for s in sheet.marks.spans if s["text"] in names}
+                self.assertEqual(stops, fonts)
+                self.assertEqual(stops, {(row["treatment"]["stop_face"], row["treatment"]["stop_type_pt"])})
                 titles = [s for s in sheet.marks.spans if s["text"] == spec["title"]]
                 self.assertEqual(len(titles), 1)
                 self.assertEqual(titles[0]["font"], row["treatment"]["title_face"])
@@ -96,13 +139,37 @@ class DesignAlternatives(TestCase):
             self.assertEqual(page["symbols"].keys(), page["labels"].keys())
         return marks
 
-    def test_top_choices_change_printed_design_without_changing_geography(self):
-        water, woodland = (self.draw(self.choice(task)["options"][0]) for task in (False, True))
+    def test_choices_change_printed_design_without_changing_geography(self):
+        offers = [self.choice(task) for task in (False, True)]
+        treatments = [row["treatment"] for offer in offers for row in offer["options"]]
+        self.assertEqual({t["edition"] for t in treatments}, {"classic", "field", "alpine", "transit"})
+        self.assertEqual({t["lettering"] for t in treatments}, {"classic", "compositor"})
+        top = []
+        for i, offer in enumerate(offers):
+            samples = self.specimens(offer, f"board-{i}.pdf")
+            ranks = [self.draw(row, sample) for row, sample in zip(offer["options"], samples, strict=True)]
+            for pages in zip(*(rank["pages"] for rank in ranks), strict=True):
+                self.assertEqual(len({(p["shape"], round(p["frame"][1], 2)) for p in pages}), 3)
+                for page in pages[1:]:
+                    self.assertEqual(page["symbols"].keys(), pages[0]["symbols"].keys())
+            top.append(ranks[0])
+        water, woodland = top
         self.assertNotEqual(water["palette"]["route"], woodland["palette"]["route"])
         for a, b in zip(water["pages"], woodland["pages"], strict=True):
             self.assertEqual(a["symbols"].keys(), b["symbols"].keys())
             # A different hue or a changed digest alone cannot satisfy the comparison.
             self.assertTrue(a["shape"] != b["shape"] or abs(a["frame"][1] - b["frame"][1]) > .01)
+
+    def test_copper_vale_overview(self):
+        answers = dict(geography=dict(source="copper-vale"), needs=["orientation", "paper"],
+                       medium="print", page_budget=1, layout="overview", purpose="Find trail stops.",
+                       audience="First time visitors")
+        offer = design.offer(propose(answers), self.root / "copper", explore=True)
+        row = offer["options"][0]
+        self.assertEqual(row["spec"]["sources"][0]["uri"], "fixtures/copper-vale.geojson")
+        self.assertEqual(planned.binding(row["spec"])["scale"], 25000)
+        marks = self.draw(row, self.specimens(offer, "overview.pdf")[0], pages=1)
+        self.assertEqual(len(marks["pages"][0]["symbols"]), 8)
 
     def test_no_silent_layer_omission_or_extra_repair_authority(self):
         offer = self.choice(False)

@@ -1,8 +1,9 @@
 """Synthesize bounded alternatives for a confirmed, standard print request."""
 import json
+import re
 from math import isfinite
 
-from ..agent_records import budget
+from ..agent_records import budget, eligible
 from ..contracts import ROOT, digest
 from ..data.atlas import read
 from ..intake import propose
@@ -25,6 +26,19 @@ _FIXED = {"purpose", "audience", "needs", "page_budget", "geography", "medium",
           "priority", "layout", "min_width_m", "max_denominator"}
 
 
+_SCOPE = ("family", "scale", "page_count", "frame_pt", "pages", "target_path",
+          "crs", "extent", "medium", "source_sha256")
+_NEGATIONS = {"no", "not", "never", "without", "avoid", "ignore", "exclude", "don't"}
+
+
+class _Rejected(Exception):
+    """An expected planning failure. Contract or scope errors abort the whole offer."""
+
+    def __init__(self, check, reason):
+        self.check = check
+        super().__init__(reason)
+
+
 def _distances(palette):
     labs = {role: _lab(value) for role, value in palette.items()}
     result = {}
@@ -37,8 +51,9 @@ def _distances(palette):
 def _preferences(answers):
     """Use explicit needs first. Only break ties with cues about the reading task."""
     needs = answers["needs"]
-    purpose = answers["purpose"].casefold()
-    if "water" in needs and ("woodland" not in needs or "crossing" in purpose):
+    words = set(re.findall(r"[\w']+", answers["purpose"].casefold().replace("’", "'")))
+    crossing = words.intersection({"crossing", "crossings"}) and words.isdisjoint(_NEGATIONS)
+    if "water" in needs and ("woodland" not in needs or crossing):
         return "route-stream", ("field", "classic", "transit")
     if "woodland" in needs:
         return "land-woodland", ("alpine", "field", "classic")
@@ -72,14 +87,14 @@ def _typography(edition, design, composition, title, names):
     faces = font_names(edition)
     title_font, stop_font = Font(faces["Title"]), Font(faces["Strong"])
     if any(stop_font.text_length(name, design["label_pt"]) + 8 > design["frame_pt"][0] for name in names):
-        return None
+        raise _Rejected("type", "A stop name exceeds the width of the frame.")
     # The press title shrinks to its available column. Check and report its
     # effective size, not just the requested size of the face.
     frame_width = design["frame_pt"][0]
     width, target = (frame_width - 176, 30) if composition == "folio" else (frame_width * .54, 21)
     title_pt = min(target, width / title_font.text_length(title, 1))
     if title_pt < design["label_pt"]:
-        return None
+        raise _Rejected("type", "The fitted title is smaller than the stop names.")
     return dict(stop_face=faces["Strong"], stop_type_pt=design["label_pt"],
                 title_face=faces["Title"], title_pt=round(title_pt, 2))
 
@@ -90,12 +105,11 @@ def _option(original, trial, additions, pair, names):
     if any(spec[k] != original[k] for k in ("title", "sources", "geography", "layers", "purpose", "audience", "limits")):
         raise ValueError("Design option would change the approved scope")
     separation = _distances(design["palette"])
-    if any(not isfinite(separation[k]) or separation[k] < floor for k, floor in _MINIMUM.items()):
-        return None
+    for key, floor in _MINIMUM.items():
+        if not isfinite(separation[key]) or separation[key] < floor:
+            raise _Rejected("color", f"{key} requires a finite separation of at least {floor} ΔE00.")
     edition, composition = additions["edition"], additions["composition"]
     type_info = _typography(edition, design, composition, spec["title"], names)
-    if not type_info:
-        return None
     treatment = dict(family=design["family"], composition=composition, edition=edition,
                      sheets=design["page_count"], scale=design["scale"], palette=design["profile_id"],
                      inks=additions["inks"], **type_info, trail_pt=2.5, casing_pt=_CASING[edition],
@@ -119,17 +133,21 @@ def _option(original, trial, additions, pair, names):
                  if additions["symbols"] == "diamond" else "Keep round stops distinct from angular bends in the trail."),
         emphasis=_EMPHASIS[edition],
         labels=f"Keep every stop. {placement} {caution}")
+    if "needs" in additions:
+        reasons["type"] = "Large type is a suggestion beyond the brief. " + reasons["type"]
     return dict(treatment=treatment, reasons=reasons, delta_e00=separation, proposed_additions=additions,
                 omissions=[], spec=spec, spec_sha256=digest(spec),
                 repair=dict(moves=["alternates", "leaders"], attempts=budget(spec)))
 
 
-def candidates(proposal):
+def candidates(proposal, *, rejections=None):
     """Offer up to three ranked, fully bound edits. Never issue an approval."""
+    if rejections is None:
+        rejections = []
     originals = drafts(proposal, version="0.2")
     answers, design = proposal["answers"], proposal["design"]
     source = answers["geography"].get("source")
-    if (design["medium"] != "print" or source not in {"juniper-wash", "copper-vale"}
+    if (len(originals) != 1 or not eligible(originals[0]) or source not in {"juniper-wash", "copper-vale"}
             or answers.keys() - _FIXED):
         raise ValueError("Choose a standard print-only Copper Vale or Juniper Wash brief "
                          "without clearance or edition overrides")
@@ -142,15 +160,25 @@ def candidates(proposal):
         for inks in ("standard", "alternative"):
             additions = _additions(answers, rank, edition, inks, pair)
             trial = propose(answers | additions)
-            if trial["status"] != "proposed" or trial["design"]["pages"] != design["pages"]:
+            if trial["status"] != "proposed":
+                rejections.append(dict(edition=edition, inks=inks, check="planning",
+                                       reason=" ".join(trial["questions"]) or trial["status"]))
                 continue
-            option = _option(originals[0], trial, additions, pair, names)
-            if option:
-                available.append(option)
+            for key in _SCOPE:
+                if trial["design"][key] != design[key]:
+                    raise ValueError(f"Design option would change the approved scope ({key})")
+            try:
+                available.append(_option(originals[0], trial, additions, pair, names))
+            except _Rejected as error:
+                rejections.append(dict(edition=edition, inks=inks, check=error.check, reason=str(error)))
         if available:
             # Include the other qualified palette on one option for comparison.
             available.sort(key=lambda row: row["delta_e00"][pair], reverse=True)
-            recipes[edition] = available[-1] if rank == 1 else available[0]
+            choice = available[-1] if rank == 1 else available[0]
+            if choice["delta_e00"][pair] < available[0]["delta_e00"][pair]:
+                choice["reasons"]["palette"] += (
+                    " Try lower separation for comparison. Both palettes pass the color checks.")
+            recipes[edition] = choice
     if not recipes:
         raise ValueError("No print treatment passed the color and layout checks")
     return recipes

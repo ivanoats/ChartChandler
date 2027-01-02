@@ -124,7 +124,9 @@ def _column(c, x, number, option):
     _text(c, x+21, 136, edition.title(), option["treatment"]["title_pt"], font_names(edition)["Title"])
     _text(c, x+_WIDTH, 135, answers["composition"].upper(), 9, "Helvetica-Bold", _MUTED, right=True)
     _text(c, x, 272, f"{binding['label_pt']} pt {font_names(edition)['Strong']}   /   {answers['symbols']} stops", 10)
-    _text(c, x, 288, f"2.5 pt trail   /   {option['treatment']['casing_pt']:g} pt casing   /   1.1 pt stream", 10)
+    weights = option["treatment"]
+    _text(c, x, 288, f"{weights['trail_pt']:g} pt trail   /   {weights['casing_pt']:g} pt casing   /   "
+          f"{weights['stream_pt']:g} pt stream")
     for i, role in enumerate(("ink", "route", "stream", "water", "woodland", "contour", "land", "road", "paper")):
         _block(c, x+i*(_WIDTH+1)/9, 303, (_WIDTH+1)/9-1, 11, colors[role])
     _layout(c, x, binding, colors)
@@ -137,6 +139,22 @@ def _column(c, x, number, option):
     _copy(c, x, 481, option["reasons"]["labels"], _WIDTH, 3)
     _text(c, x, 539, f"option-{number}.mapspec.json", 10, "Helvetica-Bold")
     _text(c, x+_WIDTH, 539, option["spec_sha256"][:12], 10, "Courier", _MUTED, right=True)
+
+
+def _title(c, value):
+    title = " ".join(value.split())
+    try:
+        title.encode("cp1252")
+    except UnicodeEncodeError:
+        title = "See draft for title"
+    face = "Times-Roman"
+    size = min(31, 229 / max(1, stringWidth(title, face, 1)))
+    if size < 18:
+        size = 18
+        while stringWidth(title+"...", face, size) > 229:
+            title = title[:-1]
+        title = title.rstrip()+"..."
+    _text(c, 32, 74, title, size, face)
 
 
 def write(record, path):
@@ -154,7 +172,7 @@ def write(record, path):
     sheets = binding["page_count"]
     _text(c, 760, 32, f"{sheets} sheet{'s' if sheets != 1 else ''}    /    1:{binding['scale']:,}",
           10, "Helvetica-Bold", _MUTED, right=True)
-    _text(c, 32, 74, spec["title"], 31, "Times-Roman")
+    _title(c, spec["title"])
     _text(c, 277, 52, "TASK", 9, "Helvetica-Bold", _MUTED)
     _copy(c, 332, 52, record["confirmed_answers"]["purpose"], 428, 2)
     _text(c, 277, 83, "READERS", 9, "Helvetica-Bold", _MUTED)
@@ -164,8 +182,13 @@ def write(record, path):
     for n, (x, option) in enumerate(zip(offsets, options, strict=True), 1):
         _column(c, x, n, option)
     _block(c, 32, 557, 728, .6, _RULE)
-    _text(c, 32, 577, "Print at 100% to compare type and symbols at actual size. "
-          "These samples use invented lines. Review the full draft before approval.")
+    _text(c, 32, 572, "Print at 100% for actual type and symbol sizes. "
+          "The diagrams are schematic. The lines and sample label are invented.")
+    _text(c, 32, 586, "Review the full draft before approval.", 10, "Helvetica-Bold")
+    if rejected := record.get("rejections"):
+        noun = "design" if len(rejected) == 1 else "designs"
+        _text(c, 760, 586, f"Preflight excluded {len(rejected)} {noun}. See designs.json for details.",
+              10, "Helvetica", _MUTED, right=True)
     c.save()
     writer = PdfWriter(clone_from=BytesIO(data.getvalue()))
     for x, option in zip(offsets, options, strict=True):

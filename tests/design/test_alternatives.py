@@ -24,6 +24,8 @@ class Alternatives(TestCase):
         for options, pair in [(water, "route-stream"), (trees, "land-woodland")]:
             top, contrast, last = options.values()
             self.assertGreater(top["delta_e00"][pair], contrast["delta_e00"][pair])
+            self.assertIn("lower separation", contrast["reasons"]["palette"])
+            self.assertNotIn("lower separation", top["reasons"]["palette"])
             self.assertEqual(top["treatment"]["stop_type_pt"], 11)
             self.assertEqual(last["treatment"]["stop_type_pt"], 14)
             self.assertIn("large_type", last["proposed_additions"]["needs"])
@@ -37,6 +39,7 @@ class Alternatives(TestCase):
         options = alternatives.candidates(proposal)
         self.assertEqual(options["field"]["treatment"]["stop_type_pt"], 14)
         self.assertEqual(options["classic"]["treatment"]["stop_type_pt"], 11)
+        self.assertIn("suggestion", options["field"]["reasons"]["type"])
         self.assertEqual(digest(proposal), before)
         self.assertNotIn("large_type", proposal["answers"]["needs"])
 
@@ -57,6 +60,7 @@ class Alternatives(TestCase):
             self.assertEqual(trial["design"]["pages"], proposal["design"]["pages"])
             self.assertEqual(trial["answers"], proposal["answers"] | option["proposed_additions"])
             self.assertNotIn("needs", option["proposed_additions"])
+            self.assertNotIn("suggestion", option["reasons"]["type"])
             self.assertEqual(option["treatment"]["palette"], "atlas-ink-v1")
             self.assertEqual(option["treatment"]["stop_type_pt"], 14)
             self.assertEqual(option["repair"], dict(moves=["alternates", "leaders"], attempts=2))
@@ -76,9 +80,60 @@ class Alternatives(TestCase):
             with self.subTest(plan=plan["answers"]), self.assertRaises(ValueError):
                 alternatives.candidates(plan)
 
+    def test_only_an_affirmative_crossing_cue_breaks_a_tie_for_water(self):
+        for purpose, first in (("Look for woods and CROSSINGS.", "field"),
+                               ("Find woodland, no crossings.", "alpine"),
+                               ("Read woodland labels at Crossington.", "alpine")):
+            with self.subTest(purpose=purpose):
+                plan = brief(purpose=purpose, needs=["paper", "water", "woodland"])
+                self.assertEqual(next(iter(alternatives.candidates(plan))), first)
+
+    def test_check_eligibility_and_refuse_stream_review(self):
+        with patch.object(alternatives, "eligible", return_value=False), self.assertRaises(ValueError):
+            alternatives.candidates(brief())
+        detached = brief(stream_review=True)
+        self.assertEqual(detached["status"], "proposed")
+        with self.assertRaisesRegex(ValueError, "standard print-only"):
+            alternatives.candidates(detached)
+
+    def test_scope_drift_aborts_even_after_a_qualified_trial(self):
+        plan = brief()
+        for key in ("pages", "page_count", "scale", "frame_pt"):
+            def drift(answers):
+                trial = propose(answers)
+                if answers["inks"] == "alternative":
+                    trial["design"][key] = None
+                return trial
+
+            with self.subTest(key=key), patch.object(alternatives, "propose", side_effect=drift):
+                with self.assertRaisesRegex(ValueError, "scope"):
+                    alternatives.candidates(plan)
+
+    def test_partial_planning_failure_is_recorded_without_masking_unexpected_errors(self):
+        def blocked(answers):
+            if answers["edition"] == "classic" and answers["inks"] == "alternative":
+                return dict(status="blocked", questions=["Needs another page."])
+            return propose(answers)
+
+        plan, rejected = brief(), []
+        with patch.object(alternatives, "propose", side_effect=blocked):
+            available = alternatives.candidates(plan, rejections=rejected)
+        self.assertEqual(available["classic"]["treatment"]["inks"], "standard")
+        self.assertNotIn("lower separation", available["classic"]["reasons"]["palette"])
+        self.assertEqual(rejected, [dict(edition="classic", inks="alternative",
+                                         check="planning", reason="Needs another page.")])
+        with patch.object(alternatives, "_distances", side_effect=ValueError("unexpected")):
+            with self.assertRaisesRegex(ValueError, "unexpected"):
+                alternatives.candidates(plan, rejections=rejected)
+
     def test_low_color_separation_and_oversized_labels_are_refused(self):
         plan = brief()
-        with patch.object(alternatives, "delta_e00", return_value=.1), self.assertRaisesRegex(ValueError, "color"):
-            alternatives.candidates(plan)
-        with patch.object(alternatives.Font, "text_length", return_value=800), self.assertRaisesRegex(ValueError, "layout"):
-            alternatives.candidates(plan)
+        for check, failure in (("color", patch.object(alternatives, "delta_e00", return_value=.1)),
+                               ("type", patch.object(alternatives.Font, "text_length", return_value=800))):
+            rejected = []
+            with self.subTest(check=check), failure, self.assertRaisesRegex(ValueError, "color and layout"):
+                alternatives.candidates(plan, rejections=rejected)
+            self.assertEqual([(r["edition"], r["inks"], r["check"]) for r in rejected],
+                             [(e, i, check) for e in ("field", "classic", "transit")
+                              for i in ("standard", "alternative")])
+            self.assertTrue(all(row["reason"] for row in rejected))

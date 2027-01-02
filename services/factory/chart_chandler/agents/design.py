@@ -3,7 +3,7 @@ from time import monotonic
 
 from ..contracts import canonical, digest
 from ..design.offers import Explorer, Registry, binding, build
-from .answers import Replay, Saved
+from .answers import MissingAnswer, Replay, Saved
 from .models import ask
 
 
@@ -14,8 +14,11 @@ def offer(proposal, directory, *, replay=None, explore=False):
     turn = record["turn"]
     request = turn["request"]
     log = []
-    ask(Saved(adapter, directory), "design", policy.prompt, request["input"], request["schema"], log,
-        monotonic()+30, scope=dict(proposal_sha256=record["proposal_sha256"]))
+    try:
+        ask(Saved(adapter, directory), "design", policy.prompt, request["input"], request["schema"], log,
+            monotonic()+30, scope=dict(proposal_sha256=record["proposal_sha256"]))
+    except MissingAnswer as error:
+        raise MissingAnswer(f"No matching {policy.version} answer. Check the plan and --explore setting.") from error
     if any(canonical(turn[k]) != canonical(value) for k, value in log[0].items()):
         raise ValueError("Saved design advice differs from the registered policy")
     return record

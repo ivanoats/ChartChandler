@@ -1,4 +1,5 @@
 """Operator commands for bounded, local cartographic advice."""
+import errno
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -56,22 +57,60 @@ def _write(path, value):
         stream.write(data)
 
 
-def _board(directory, record):
+def _options(directory, record):
+    _write(directory / "designs.json", record)
+    for index, option in enumerate(record["options"], 1):
+        _write(directory / f"option-{index}.mapspec.json", option["spec"])
+
+
+def _matches(target, source):
+    if (target.is_symlink() or not target.is_file() or target.stat().st_size != source.stat().st_size
+            or target.read_bytes() != source.read_bytes()):
+        raise ValueError(f"{target.name} changed. Choose a new output folder.")
+
+
+def _comparison(directory, record):
+    """Stage all files before publishing. Link the complete offer last as a commit marker."""
     from .renderers.print.design_board import write
-    target = directory / "comparison.pdf"
     with TemporaryDirectory(dir=directory) as folder:
-        temp = Path(folder) / target.name
-        write(record, temp)
-        try:
-            os.link(temp, target)
-        except FileExistsError:
-            if (target.is_symlink() or not target.is_file() or target.stat().st_size != temp.stat().st_size
-                    or target.read_bytes() != temp.read_bytes()):
-                raise ValueError("Comparison sheet changed. Choose a new output folder.") from None
+        stage = Path(folder)
+        _options(stage, record)
+        write(record, stage / "comparison.pdf")
+        files = sorted(stage.iterdir(), key=lambda path: (path.name == "designs.json", path.name))
+        if any(not (stage / path.name).exists() for path in directory.glob("option-*.mapspec.json")):
+            raise ValueError("An extra design option exists. Choose a new output folder.")
+        for source in files:
+            target = directory / source.name
+            if os.path.lexists(target):
+                _matches(target, source)
+        for source in files:
+            target = directory / source.name
+            try:
+                os.link(source, target)
+            except FileExistsError:
+                _matches(target, source)
+
+
+def _design(directory, args):
+    from .agents import design
+    try:
+        result = design.offer(read_requirements(_read(args.file)), directory / "answers",
+                              replay=args.answers, explore=args.explore)
+        if args.explore:
+            _comparison(directory, result)
+        else:
+            _options(directory, result)
+    except OSError as error:
+        # Saved answers also need exclusive links. A copy could leave a torn
+        # answer or publish over a concurrent writer.
+        if error.errno in (errno.ENOTSUP, errno.ENOSYS, errno.EXDEV, errno.EPERM):
+            raise ValueError("Choose a writable local design folder with hard link support.") from error
+        raise
+    return {**result, "options": [{k: v for k, v in row.items() if k != "spec"} for row in result["options"]]}
 
 
 def prepare(args):
-    from .agents import brief, design
+    from .agents import brief
     directory = args.output
     directory.mkdir(mode=0o700, exist_ok=True)
     answers = directory / "answers"
@@ -81,13 +120,7 @@ def prepare(args):
         if result["status"] == "draft":
             _write(directory / "requirements.json", result["requirements"])
         return result
-    result = design.offer(read_requirements(_read(args.file)), answers, replay=args.answers, explore=args.explore)
-    _write(directory / "designs.json", result)
-    for index, option in enumerate(result["options"], 1):
-        _write(directory / f"option-{index}.mapspec.json", option["spec"])
-    if args.explore:
-        _board(directory, result)
-    return {**result, "options": [{k: v for k, v in row.items() if k != "spec"} for row in result["options"]]}
+    return _design(directory, args)
 
 
 def run(factory, args):
