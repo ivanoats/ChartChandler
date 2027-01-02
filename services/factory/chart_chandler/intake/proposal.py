@@ -46,11 +46,12 @@ def _clearance_questions(answers):
     if {"stream_review", "paired_insets", "crossing_insets"}.intersection(answers):
         return ["Stream clearance cannot use insets or separate stream review. Can you remove those options?"]
     stages = dict(imprint="neutral", pipeline="press", preparation="atlas", lettering="classic", rasterizer="pdfium")
-    if stages.keys() & answers.keys():
-        if (any(answers.get(k) != v for k, v in stages.items())
-                or answers.get("geography") not in ({"source": "juniper-wash"}, {"source": "copper-vale"})):
-            return ["Stream clearance on a print edition requires Juniper Wash or Copper Vale, "
-                    "the neutral press, atlas preparation, classic lettering and PDFium."]
+    if stages.keys().isdisjoint(answers):
+        return []
+    if (any(answers.get(k) != v for k, v in stages.items())
+            or answers.get("geography") not in ({"source": "juniper-wash"}, {"source": "copper-vale"})):
+        return ["Stream clearance on a print edition requires Juniper Wash or Copper Vale, "
+                "the neutral press, atlas preparation, classic lettering and PDFium."]
     return []
 
 
