@@ -11,7 +11,11 @@ from chart_chandler.intake.bridge import drafts
 from chart_chandler.renderers.print import design_board
 from chart_chandler.runner.review_inputs import verified
 from chart_chandler.workflow import Factory, stages
-from proposal_trials import require, run
+
+if __package__:
+    from scripts.proposal_trials import require, run
+else:
+    from proposal_trials import require, run
 
 
 def measurements(spec, paths):
