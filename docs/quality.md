@@ -31,6 +31,8 @@ Run the full synthetic print comparison separately from the fast tests. It rende
 PYTHONPATH=services/factory uv run --project services/factory --locked python -m unittest tests.acceptance.verify_network_matrix
 ```
 
+For [press editions with clearance](adr/067-press-clearance.md), inspect a wrapped name as a single stop. Include the Transit border or Frieze underline and the full width of road and stream casings. A leader crossing a stream is a separate observation from text covering it. Confirm that the name still belongs to the intended stop after each repair.
+
 On every print atlas that draws streams, GEO-02 also says how many stop names cover a stream and lists them by page. This [report](adr/052-stream-report.md) does not need a clearance option and does not change a verdict. Read it before approving a map whose readers need the streams.
 
 ## Design rubric

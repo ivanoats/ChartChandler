@@ -29,7 +29,7 @@ Open [Plan a map](http://127.0.0.1:3000/plan). Set the task, audience, needs, ge
 
 For a standard synthetic print map, choose **Waterways** and **Print**. Under **Media, layout and scale limits**, select **Keep labels clear of streams**, then **Also keep labels clear of roads**. A leader is the line connecting a displaced name to its stop. The planner favors short leaders with few crossings. Turning off stream clearance clears both choices.
 
-In the JSON requirements, include `"water"` in `needs` and set both `stream_clearance` and `road_clearance` to `true`. Omit the latter to preserve the earlier stream-only placement. These choices require a new proposal and MapSpec. They do not enable any model.
+In the JSON requirements, include `"water"` in `needs` and set both `stream_clearance` and `road_clearance` to `true`. Omit the latter to preserve the earlier stream-only placement. These choices require a new proposal and MapSpec. For Juniper Wash and Copper Vale, [compare print designs](visual-jobs.md#compare-print-designs) with the same clearance requirement across all options. They do not enable any model.
 
 The combined search also keeps names and their leaders clear of open water. It can set two words on [two centered lines](adr/050-label-association.md) at the original size. Near a shoreline, a [stepped background](adr/051-shoreline-clearance.md) can leave space beside the shorter word. A [second search](adr/053-leader-crossings.md) can shift a neighboring name or stagger two words to clear more leader crossings. When that move lengthens a leader, [version 5](adr/054-compact-leaders.md) can fit the name into the open corner beside its neighbor. Check that each word reads with the correct name.
 

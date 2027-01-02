@@ -375,13 +375,15 @@ def check_marks(sheets, controls, palette, *, ambiguous=None):
         require(math.dist(sheet["frame"], check.get("frame", FRAME)) <= .05, f"Sheet {n} distorted map frame")
         anchors = registered_stops(sheet, required)
         defects.extend(_attachments(sheet, anchors))
-        if check.get("request", {}).get("answers", {}).get("road_clearance"):
+        joint = check.get("request", {}).get("answers", {}).get("road_clearance", False)
+        issues = None
+        if joint or "press_clearance" in sheet:
             from .network_clearance import inspect
-            detail, issues = inspect(sheet, check, anchors)
-            details.append(detail)
-            defects.extend(issues)
-        else:
-            issues = None
+            detail, placement = inspect(sheet, check, anchors, networks=joint)
+            defects.extend(placement)
+            if joint:
+                details.append(detail)
+                issues = placement
         # Report this on every print map with streams. Only the combined
         # clearance option turns the same finding into a placement defect.
         if "buttons" not in sheet:
@@ -428,9 +430,70 @@ def _print_origin(number, position):
     return (63 if number % 2 else 36), position.top
 
 
+def _read_sheet_text(page, sheet, bottom, offset):
+    """Keep physical baselines and font identities when checking wrapped names."""
+    _, top = sheet["origin"]
+    spans = (s for block in page.get_text("dict", flags=pdf.TEXT_PRESERVE_SPANS)["blocks"]
+             for line in block["lines"] for s in line["spans"])
+    for span in spans:
+        name = " ".join(span["text"].split())
+        if not name or not span.get("alpha", 255) or span.get("char_flags", 0) & 32:
+            continue
+        sheet["text"].append(name)
+        if not top < span["origin"][1] < bottom:
+            sheet["words"].append(span["bbox"])
+            continue
+        label = dict(name=name, box=offset(span["bbox"]), size=span["size"], color=span["color"])
+        if "road_clearance" in sheet or "press_clearance" in sheet:
+            label.update(font=span["font"], baseline=span["origin"][1]-top)
+        sheet["labels"].append(label)
+
+
+def _read_paper_rect(sheet, drawings, i, bounds, width, height, colors):
+    mark = drawings[i]
+    if mark["fill_opacity"]:
+        sheet["paper_rects"].append(bounds)
+    if "backings" not in sheet:
+        return
+    if "press_clearance" in sheet:
+        from .compositions import check_backing
+        require(pdf.Rect(bounds) in pdf.Rect(0, 0, width, height), "Label background crosses map frame")
+        check_backing(drawings, i, sheet["press_clearance"], sheet["composition"], colors)
+    elif "road_clearance" in sheet:
+        if sheet["road_clearance"] == "5":
+            require(len(mark["items"]) == 1 and not mark.get("compound_fill"), "Compound label background")
+        require(abs(mark["fill_opacity"]-.86) < .001 and not mark["stroke_opacity"], "Changed label background")
+    sheet["backings"].append(bounds)
+
+
+def _read_stroke(sheet, drawings, i, coords, matches, symbols):
+    from . import pipelines
+    kinds = {"route": 2.5, "road": 1.5, "stream": 1.1, "contour": .4}
+    mark = drawings[i]
+    clearance = "road_clearance" in sheet or "press_clearance" in sheet
+    for kind, width in kinds.items():
+        if abs(mark["width"]-width) >= .01 or not matches(kind, mark["color"]):
+            continue
+        # A stroke retains its color at zero alpha. Reject invisible protected strokes.
+        if clearance and kind in ("road", "stream"):
+            require(abs(mark["stroke_opacity"]-1) < .001 and not (mark["dash"] or ([], 0))[0],
+                    f"Changed {kind} stroke")
+            if kind == "road":
+                casing = drawings[i-1]
+                weight = 2.75 if sheet.get("composition") == "folio" else 2.3
+                require(i and casing["items"] == mark["items"] and matches("ink", casing["color"])
+                        and abs(casing["width"]-weight) < .01 and abs(casing["stroke_opacity"]-1) < .001
+                        and not (casing["dash"] or ([], 0))[0], "Changed road casing")
+        elif not mark["stroke_opacity"]:
+            continue
+        if kind == "contour" and symbols:
+            sheet["contours"].append((coords[0], pipelines.contour(mark, symbols)))
+        sheet["layers"].setdefault(kind, []).append(coords)
+
+
 def print_sheets(art, spec, count):
     from .compositions import placement
-    from .print_stages import ROAD_VERSIONS, SHORELINE_VERSIONS
+    from .print_stages import SHORELINE_VERSIONS, check_road_version
     from . import pipelines
     colors = spec["style"]["palette"]
     answers = {}
@@ -438,14 +501,15 @@ def print_sheets(art, spec, count):
         from .planned import binding
         request = binding(spec)
         answers = request["answers"]
+    road_version = None
     if answers.get("road_clearance"):
         road_version = read(art, "run.json").get("versions", {}).get("road_clearance")
-        require(road_version in ROAD_VERSIONS, "Missing or different road clearance version")
+        check_road_version(answers, road_version)
+    press_clearance = answers.get("stream_clearance") and answers.get("pipeline") == "press"
     edition, composition = answers.get("edition"), answers.get("composition")
     width, height = dimensions(spec)
     position = placement(composition, width, height)
     bottom = position.top + height
-    kinds = {"route": 2.5, "road": 1.5, "stream": 1.1, "contour": .4}
     sheets = []
 
     def matches(kind, color):
@@ -465,6 +529,10 @@ def print_sheets(art, spec, count):
             sheet.update(hatches=[], hatched_key=False, leaders=[], paper_rects=[])
             if answers.get("stream_clearance"):
                 sheet["backings"] = []
+                if press_clearance:
+                    sheet["press_clearance"] = edition
+                if road_version:
+                    sheet["road_clearance"] = road_version
             symbols = answers.get("symbols")
             if symbols:
                 pipelines.check_colors(page, colors, (left, top, left+width, bottom))
@@ -477,18 +545,7 @@ def print_sheets(art, spec, count):
                 from .editions import check
                 sheet["edition"] = check(page, edition, spec["title"], bottom, left, colors, position,
                                          answers.get("pipeline"), symbols)
-            for span in (s for block in page.get_text("dict", flags=pdf.TEXT_PRESERVE_SPANS)["blocks"]
-                         for line in block["lines"] for s in line["spans"]):
-                name = " ".join(span["text"].split())
-                if name and span.get("alpha", 255) and not span.get("char_flags",0) & 32:
-                    sheet["text"].append(name)
-                    if top < span["origin"][1] < bottom:
-                        sheet["labels"].append(dict(name=name, box=offset(span["bbox"]), size=span["size"],
-                                                    color=span["color"]))
-                        if answers.get("road_clearance"):
-                            sheet["labels"][-1].update(font=span["font"], baseline=span["origin"][1]-top)
-                    else:
-                        sheet["words"].append(span["bbox"])
+            _read_sheet_text(page, sheet, bottom, offset)
             drawings = page.get_drawings()
             # Leaders precede the dots in both writers. Discover attachment
             # points before classifying strokes, independent of stroke width.
@@ -522,15 +579,8 @@ def print_sheets(art, spec, count):
                     continue
                 if items[0][0] == "re" and d["stroke_opacity"] and r.width > 300:
                     sheet["frame"] = offset(r)
-                if items[0][0] == "re" and matches("paper", d["fill"]) and d["fill_opacity"]:
-                    sheet["paper_rects"].append(offset(r))
-                if "backings" in sheet and items[0][0] == "re" and matches("paper", d["fill"]):
-                    if answers.get("road_clearance"):
-                        if road_version == "5":
-                            require(len(items) == 1 and not d.get("compound_fill"), "Compound label background")
-                        require(abs(d["fill_opacity"]-.86) < .001 and not d["stroke_opacity"],
-                                "Changed label background")
-                    sheet["backings"].append(offset(r))
+                if items[0][0] == "re" and matches("paper", d["fill"]):
+                    _read_paper_rect(sheet, drawings, i, offset(r), width, height, colors)
                 if pipelines.stop_candidate(d) and d["fill_opacity"] and matches("ink", d["fill"]):
                     sheet["symbols"].append(dict(box=offset(r)))
                 if water_fill:
@@ -559,33 +609,14 @@ def print_sheets(art, spec, count):
                                 and all(m["stroke_opacity"] == 1 and not (m["dash"] or ([], 0))[0]
                                         for m in (backing, d)), "Invalid label leader")
                         sheet["leaders"].append(coords)
-                # PDF strokes retain a color even at zero alpha. Check protected
-                # strokes before discarding invisible marks from other layers.
                 if d["color"] is not None:
-                    for kind, stroke_width in kinds.items():
-                        if abs(d["width"]-stroke_width) < .01 and matches(kind, d["color"]):
-                            if answers.get("road_clearance") and kind in ("road", "stream"):
-                                require(abs(d["stroke_opacity"]-1) < .001 and not (d["dash"] or ([], 0))[0],
-                                        f"Changed {kind} stroke")
-                                if kind == "road":
-                                    casing = drawings[i-1]
-                                    require(i and casing["items"] == items and matches("ink", casing["color"])
-                                            and abs(casing["width"]-2.3) < .01
-                                            and abs(casing["stroke_opacity"]-1) < .001
-                                            and not (casing["dash"] or ([], 0))[0], "Changed road casing")
-                            elif not d["stroke_opacity"]:
-                                continue
-                            if kind == "contour" and symbols:
-                                phase = pipelines.contour(d, symbols)
-                                sheet["contours"].append((coords[0], phase))
-                            sheet["layers"].setdefault(kind, []).append(coords)
+                    _read_stroke(sheet, drawings, i, coords, matches, symbols)
                 if d["fill_opacity"]:
                     for kind in ("woodland", "water"):
                         if matches(kind, d["fill"]):
                             sheet["layers"].setdefault(kind, []).append(coords+[coords[0]])
             if answers.get("road_clearance"):
                 from .network_clearance import group_lines
-                sheet["road_clearance"] = road_version
                 group_lines(sheet, road_version, request["label_pt"], int(colors["ink"][1:], 16))
             sheets.append(sheet)
     return sheets

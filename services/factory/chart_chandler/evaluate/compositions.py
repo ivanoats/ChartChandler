@@ -42,6 +42,22 @@ def _paint(mark, role, palette, *, weight=None, dash=()):
                                     and tuple((mark["dash"] or ([], 0))[0]) == dash)))
 
 
+def check_backing(drawings, index, edition, composition, palette):
+    """Press clearance requires a complete, measurable rectangle for each fill."""
+    mark = drawings[index]
+    enclosed = edition == "transit"
+    require(len(mark["items"]) == 1 and not mark.get("compound_fill")
+            and abs(mark["fill_opacity"] - (1 if enclosed else .86)) < .001
+            and (_paint(mark, "ink", palette, weight=.45) if enclosed else not mark["stroke_opacity"]),
+            "Changed press label background")
+    if composition == "frieze" and not enclosed:
+        rect = mark["rect"]
+        underline = drawings[index+1] if index+1 < len(drawings) else None
+        require(underline and len(underline["items"]) == 1 and underline["items"][0][0] == "l"
+                and math.dist(underline["rect"], (rect.x0, rect.y1, rect.x1, rect.y1)) < .01
+                and _paint(underline, "ink", palette, weight=.45), "Missing press label underline")
+
+
 def _casing(marks, palette, role, weight, case_role, case_weight):
     """Every corresponding ink path, including the key, needs its own shared casing."""
     total = 0

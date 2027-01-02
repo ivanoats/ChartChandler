@@ -315,7 +315,8 @@ def _layout(stops, route, roads, font, placement, frame, streams=None, water=Non
 class Plate:
     """Everything drawn in a map frame, including clipped multipart intersections."""
     def __init__(self, features, page, font, placement, *, size=LABEL_SIZE, hatch=False,
-                 preparation="atlas", lettering="classic", stream_clearance=False, road_clearance=False):
+                 preparation="atlas", lettering="classic", stream_clearance=False, road_clearance=False,
+                 press_clearance=False, shore_width=0.):
         if preparation == "survey":
             from ..design.survey import prepare
             vars(self).update(prepare(features, page, hatch))
@@ -345,10 +346,11 @@ class Plate:
                 raise ValueError("Stream clearance requires planned classic lettering")
             if road_clearance:
                 from .print.network import NetworkClearance
-                self.clearance = NetworkClearance(self.stops, self.frame, route, roads, streams, water, font=font)
+                self.clearance = NetworkClearance(self.stops, self.frame, route, roads, streams, water,
+                                                  font=font, press=press_clearance, shore_width=shore_width)
             else:
                 from .print.clearance import Clearance
-                self.clearance = Clearance(self.stops, self.frame, route, roads, streams, water)
+                self.clearance = Clearance(self.stops, self.frame, route, roads, streams, water, press=press_clearance)
             preferred = layout(self.stops, route, roads, font, "preferred", self.frame, streams, water, size)
             self.labels = self.clearance.layout(preferred, placement)
         else:
@@ -738,6 +740,48 @@ class Paper:
         self.text(w, h+159, "Fictional geography  /  Not for navigation", 8, right=True)
 
 
+def _clearance_options(spec, answers):
+    clearance = answers.get("stream_clearance") is True
+    roads = answers.get("road_clearance") is True
+    if not clearance:
+        if roads:
+            raise ValueError("Road clearance requires stream clearance")
+        return False, False
+    if (spec["medium"] != "print" or "water" not in answers.get("needs", [])
+            or {"stream_review", "crossing_insets", "paired_insets"} & answers.keys()):
+        raise ValueError("Stream clearance requires a standard water-aware print request")
+    stages = dict(imprint="neutral", pipeline="press", preparation="atlas", lettering="classic", rasterizer="pdfium")
+    if stages.keys() & answers.keys() and (
+            any(answers.get(key) != value for key, value in stages.items()) or not spec["synthetic"]
+            or answers.get("geography", {}).get("source") not in {"juniper-wash", "copper-vale"}):
+        raise ValueError("Print editions with clearance require a supported atlas press treatment")
+    return True, roads
+
+
+def _clearance_versions(plates, roads):
+    versions = {"stream_clearance": "1"}
+    if roads:
+        versions["road_clearance"] = "5"
+    fallbacks = [f"{i}:{note}" for i, plate in enumerate(plates, 1) for note in plate.clearance.fallbacks]
+    if fallbacks:
+        versions["stream_clearance_fallback"] = ",".join(fallbacks)
+    return versions
+
+
+def _print_stages(answers):
+    stages = {k: answers[k] for k in ("preparation", "lettering", "rasterizer") if k in answers}
+    rasterize = None
+    if stages:
+        if len(stages) != 3 or "pipeline" not in answers or stages["rasterizer"] not in ("pdfium", "poppler"):
+            raise ValueError("Incomplete or unsupported print stages")
+        if stages["lettering"] == "compositor":
+            stages["compositor"] = "2"
+        if stages["rasterizer"] == "poppler":
+            from .print.poppler import identity, raster as rasterize
+            stages.update(identity())
+    return stages, rasterize
+
+
 def render_atlas(spec, atlas, output: Path, *, repair=None):
     """Render every sheet from the approved atlas, varying label placement only."""
     if spec.get("medium") == "web":
@@ -761,13 +805,7 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
             raise ValueError("Unsupported label size or woodland treatment")
         placement = "preferred"
     answers = atlas.get("proposal", {}).get("answers", {})
-    clearance = answers.get("stream_clearance") is True
-    roads = answers.get("road_clearance") is True
-    if roads and not clearance:
-        raise ValueError("Road clearance requires stream clearance")
-    if clearance and (spec["medium"] != "print" or "water" not in answers.get("needs", [])
-                      or {"stream_review", "imprint", "crossing_insets", "paired_insets"} & answers.keys()):
-        raise ValueError("Stream clearance requires a standard water-aware print request")
+    clearance, roads = _clearance_options(spec, answers)
     insets = {}
     targets = []
     if repair is not None and "targets" in repair:
@@ -821,16 +859,7 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
         expected = alternative(profile) if answers["inks"] == "alternative" else PROFILES[profile]
         if spec["style"]["palette"] != expected:
             raise ValueError("Palette differs from approved print treatment")
-    stages = {k: answers[k] for k in ("preparation", "lettering", "rasterizer") if k in answers}
-    rasterize = None
-    if stages:
-        if len(stages) != 3 or "pipeline" not in answers or stages["rasterizer"] not in ("pdfium", "poppler"):
-            raise ValueError("Incomplete or unsupported print stages")
-        if stages["lettering"] == "compositor":
-            stages["compositor"] = "2"
-        if stages["rasterizer"] == "poppler":
-            from .print.poppler import identity, raster as rasterize
-            stages.update(identity())
+    stages, rasterize = _print_stages(answers)
     paper_class = Paper
     if "composition" in answers and pipeline == "reportlab":
         from .print.folio import FolioPaper
@@ -841,8 +870,10 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
         paper_class = layouts[answers["composition"]]
     if "edition" in answers and (not neutral or spec["medium"] != "print" or not edition):
         raise ValueError("Print editions require a neutral print request")
+    shore_width = 0.
     if pipeline == "press":
         from .print import press
+        shore_width = press.shoreline_width(edition, answers["composition"])
         fonts = {"Strong": press.Font(press.font_names(edition)["Strong"])}
     elif edition:
         fonts = {key: Font(local_font(name)) for key, name in font_names(edition).items()}
@@ -852,11 +883,13 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
     if hatch:
         palette = {**palette, "woodland-hatch": palette["stream"]}
     plates = [Plate(atlas["features"], page, fonts["Strong"], placement, size=size, hatch=hatch, stream_clearance=clearance,
-                    road_clearance=roads, preparation=answers.get("preparation", "atlas"),
-                    lettering=answers.get("lettering", "classic"))
+                    road_clearance=roads, press_clearance=pipeline == "press", shore_width=shore_width,
+                    preparation=answers.get("preparation", "atlas"), lettering=answers.get("lettering", "classic"))
               for page in atlas["pages"]]
     for target in targets:
         plates[target["sheet"] - 1].reposition(target["feature"], target["action"])
+    if clearance:
+        stages.update(_clearance_versions(plates, roads))
     if pipeline == "press":
         from importlib.metadata import version
         press.render(output, title, plates, palette, edition, answers["composition"], answers["symbols"],
@@ -909,13 +942,6 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
     else:
         raise ValueError("Unsupported atlas medium")
     tools = {"atlas": "2" if family else "1", **pdf_versions(), "shapely": shapely.__version__}
-    if clearance:
-        tools["stream_clearance"] = "1"
-        if roads:
-            tools["road_clearance"] = "5"
-        fallbacks = [f"{i}:{note}" for i, plate in enumerate(plates, 1) for note in plate.clearance.fallbacks]
-        if fallbacks:
-            tools["stream_clearance_fallback"] = ",".join(fallbacks)
     if not edition:
         tools["fonts"] = FONT_SET
     return _versions(tools, stages)
