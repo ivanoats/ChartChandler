@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- Synthetic OpenLayers harbor map for the outside map review. ?fault=a,b plants those faults. -->
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Larch Harbor walks</title>
+<link rel="stylesheet" href="/ol/ol.css">
+<style>body{margin:0;font:16px/1.4 sans-serif;color:#1d2733;background:#fff}h1{font-size:1.25rem;margin:.75rem 1rem}#map{height:70vh;background:#eef1ea}
+.ol-attribution{font-size:14px}.ol-control button{font-size:16px}</style>
+</head>
+<body>
+<h1>Larch Harbor walks</h1>
+<div id="map" tabindex="0" aria-label="Map of walks"></div>
+<script src="/ol/ol.js"></script>
+<script>
+const faults = (new URLSearchParams(location.search).get("fault") ?? "").split(",");
+const has = name => faults.includes(name);
+const {Map: OLMap, View, Feature, Overlay} = ol, {Point, LineString, Polygon} = ol.geom, {Style, Text, Fill, Stroke, Circle} = ol.style;
+const paint = (color, width) => width ? new Stroke({color, width}) : new Fill({color});
+const layer = (title, features, style, options) => new ol.layer.Vector({properties: {title}, style, ...options,
+  source: new ol.source.Vector({features, attributions: title === "walks" ? "Larch Harbor survey, synthetic" : undefined})});
+const named = (name, x, y) => new Feature({name, geometry: new Point([x, y])});
+const name = (text, options) => new Style({text: new Text({text, font: "14px sans-serif", fill: paint("#16222c"), stroke: paint("#ffffff", 3), ...options})});
+const picture = document.createElement("canvas");
+picture.width = picture.height = 60;
+Object.assign(picture.getContext("2d"), {font: "9px sans-serif"}).fillText("No. 9", 5, 30);
+const map = new OLMap({
+  target: "map", keyboardEventTarget: has("keyboard") ? document.createElement("i") : undefined,
+  controls: has("keyboard") ? [new ol.control.Attribution({collapsible: false})]
+    : ol.control.defaults.defaults({attributionOptions: {collapsible: false}}).getArray().filter(c => !has("attribution") || !(c instanceof ol.control.Attribution)),
+  layers: [
+    layer("walks", [new Feature(new LineString([[-9000, -4000], [0, 0], [9000, 5000]]))], new Style({stroke: paint(has("color-vision") ? "#c8553d" : "#0b5cad", 4)})),
+    layer("ridge", [new Feature(new LineString([[-9000, 4000], [9000, -4000]]))], {"stroke-color": has("color-vision") ? "#7f8a1f" : "#e07b00", "stroke-width": 4}),
+    layer("town", [new Feature(new Polygon([[[-7000, 1000], [-4000, 1000], [-4000, 3000], [-7000, 3000], [-7000, 1000]]]))],
+      new Style({fill: paint(has("clear") ? [90, 120, 90, .4] : [214, 222, 208])})),
+    // The ferry label above wins this spot, so this 5 px one is never drawn.
+    layer("hidden", [named("Crowded out", 0, -1500)], f => name(f.get("name"), {font: "5px sans-serif", offsetY: 16}), {declutter: true}),
+    layer("stops", [named("Ferry landing", 0, -1500), named("Gull Point", 3000, 3300), named("Mill Cove", -3200, -3000)],
+      f => [new Style({image: new Circle({radius: 5, fill: paint("#16222c")})}), name(f.get("name"), {offsetY: 16,
+        ...has("text-size") && {font: "8px sans-serif"}, ...has("text-contrast") && {fill: paint("#c3c9bd"), stroke: undefined}})], {declutter: true}),
+    layer("off", [named("Switched off", 1000, 1000)], f => name(f.get("name"), {font: "5px sans-serif"}), {visible: false}),
+    layer("path-name", [new Feature(new LineString([[-5000, -4200], [5000, -4200]]))], name("Long shore path", {placement: "line", offsetY: -12, ...has("text-size") && {font: "8px sans-serif"}})),
+    layer("faint", [named("Old pier", 2500, -3000)], f => name(f.get("name"), {stroke: undefined}), {opacity: has("fade") ? .3 : 1}),
+    ...has("picture") ? [layer("signs", [named("sign", 4000, 0)], new Style({image: new ol.style.Icon({img: picture, size: [60, 60]})}))] : [],
+  ],
+  view: new View({center: [0, 0], zoom: 12, minZoom: 8, maxZoom: 18}),
+});
+if (has("marker")) {
+  const pin = Object.assign(document.createElement("div"), {className: "pin", textContent: "Cafe"});
+  pin.style.cssText = "cursor:pointer;background:#fff;padding:4px";
+  map.addOverlay(new Overlay({element: pin, position: [-2500, 1200]}));
+}
+</script>
+</body>
+</html>

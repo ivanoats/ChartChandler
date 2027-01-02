@@ -60,6 +60,10 @@ const map = new GLMap({
     ],
   },
 });
+if (has("imports")) { // as Mapbox reports a style built on its Standard base map
+  const own = map.getStyle.bind(map);
+  map.getStyle = () => ({...own(), imports: [{id: "basemap"}]});
+}
 if (has("bare")) map.getCanvas().title = "Arrow keys move the map";
 else if (!has("keyboard")) map.addControl(new NavigationControl());
 else document.querySelector("#map").insertAdjacentHTML("beforeend",

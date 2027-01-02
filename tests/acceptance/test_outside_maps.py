@@ -216,6 +216,52 @@ class WebReview(Folder):
         self.assertNotIn("<script", page)
         self.assertEqual(json.loads((self.folder / "plain/review.json").read_bytes()), plain)
 
+    def test_other_map_libraries(self):
+        size, contrast = ("text-size", "serious"), ("text-contrast", "serious")
+        attribution, colors, keyboard = ("attribution", "serious"), ("color-vision", "moderate"), ("keyboard", "serious")
+        cases = {
+            "openlayers": set(),
+            "openlayers?fault=text-size,color-vision,attribution,fade,marker": {size, contrast, attribution, colors, ("keyboard", "moderate")},
+            "openlayers?fault=text-contrast,keyboard,clear,picture": {contrast, keyboard},
+            "google": set(), "google?fault=marker,color-vision,keyboard": {size, colors, keyboard},
+            "?fault=imports,color-vision": set(),
+        }
+        with website() as (address, _), ThreadPoolExecutor(3) as pool:
+            records = dict(zip(cases, pool.map(lambda case: review(address + case, self.folder / str(list(cases).index(case)),
+                                                                   permission="Synthetic"), cases)))
+        for case, expected in cases.items():
+            with self.subTest(case):
+                self.assertEqual(found(records[case]), expected)
+        opened, faulty, pale, google, marked, imported = records.values()
+        unchecked = {name: " ".join(record["unchecked"]) for name, record in zip(
+            ("opened", "pale", "google", "imported"), (opened, pale, google, imported))}
+
+        self.assertEqual(opened["facts"]["library"], "OpenLayers")
+        self.assertEqual([v.split("zoom ")[1] for v in opened["facts"]["views"]], ["12.0", "10.0", "14.0"] * 2)
+        evidence = reasons(faulty)
+        small = evidence["Map text is below 11 px on a desktop screen"]
+        self.assertIn("Smallest is 8.0 px", small)
+        self.assertIn("” and 1 more.", small)  # the path name, drawn letter by letter along its line, counts once
+        self.assertNotIn("Crowded out", small)  # OpenLayers left this 5 px label off the map
+        self.assertNotIn("Switched off", small)
+        weak = "Text in the map's own labels is hard to read against its background"
+        self.assertIn("Old pier", evidence[weak])  # its layer is faded
+        self.assertNotIn("Ferry", evidence[weak])
+        self.assertIn("Gull Point", reasons(pale)[weak])
+        self.assertNotIn("Long shore path", reasons(pale)[weak])
+        self.assertIn("div.pin", evidence["1 clickable marker cannot be reached from the keyboard"])
+        self.assertIn("mix with what is under them: town", unchecked["pale"])
+        self.assertIn("signs (pictures)", unchecked["pale"])
+        self.assertNotIn("cannot read", unchecked["opened"])
+
+        self.assertEqual(google["facts"]["library"], "Google Maps")
+        self.assertIn("Google's own map", unchecked["google"])
+        self.assertIn("Google's own buttons and credit", unchecked["google"])  # its 10 px credit is not the page's to change
+        self.assertIn("shapes added by the page", unchecked["google"])
+        self.assertIn("“Ferry”", reasons(marked)["Page text is below 12 px on a desktop screen"])
+        self.assertIn("imported style basemap", unchecked["imported"])
+        self.assertIn("Its lighting changes", unchecked["imported"])
+
 
 if __name__ == "__main__":
     unittest.main()

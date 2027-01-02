@@ -339,13 +339,13 @@ Done in [ADR-060](adr/060-outside-maps.md). It amends [ADR-006](adr/006-local-se
 
 ### 8.1 Review a map the factory did not make
 
-The measured part is built. See [map review](map-review.md) and [ADR-062](adr/062-measured-map-review.md). The review agent still waits for 7.6.
+The measured part is built. See [map review](map-review.md), [ADR-062](adr/062-measured-map-review.md) and [ADR-067](adr/067-map-library-readers.md). The review agent still waits for 7.6.
 
 Input is a PDF or image with its intended print size, or a web map at a local address or a public page the person names. The person also says who the map is for and what the reader must do with it. Without that, the report covers legibility only.
 
 - Report each finding as **measured** by code, **observed** by a person or the review agent, or **not checkable** from the input. Without the source data, the review cannot confirm that places, names or coordinates are right. It says so at the top.
 - **Print.** Measure page size, image resolution, embedded fonts, smallest text and contrast where the PDF keeps its text and lines. A flat image gets resolution and contrast estimates only.
-- **Web.** Capture a fixed set of zoom levels at phone and desktop widths, and in dark mode where the page offers it. Check text size, color contrast, color-vision simulations, attribution, keyboard access and console errors. When the map uses MapLibre or Mapbox GL and its style is readable, inspect the layers directly. Leaflet, Google and other maps get screenshots and page checks.
+- **Web.** Capture a fixed set of zoom levels at phone and desktop widths, and in dark mode where the page offers it. Check text size, color contrast, color-vision simulations, attribution, keyboard access and console errors. Read the labels and colors of MapLibre, Mapbox GL and OpenLayers maps directly. On Google maps read only what the page added. Leaflet and other maps get screenshots and page checks.
 - Findings use the 7.4 format: location, rubric dimension, what is wrong, how serious it is and what would fix it. The report ranks them and links each to a marked-up image.
 - Add the review agent after 7.6 shows it finds planted faults reliably. Until then the report holds measured findings and a blank rubric for the person.
 

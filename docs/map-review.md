@@ -1,6 +1,6 @@
 # Review a map made elsewhere
 
-`map-review` measures a PDF, an image or a web map that ChartChandler did not draw. It runs on your computer, uses no AI model and writes a report only you can see. [ADR-060](adr/060-outside-maps.md) sets what it may read, and [ADR-062](adr/062-measured-map-review.md) records how it measures.
+`map-review` measures a PDF, an image or a web map that ChartChandler did not draw. It runs on your computer, uses no AI model and writes a report only you can see. [ADR-060](adr/060-outside-maps.md) sets what it may read, and [ADR-062](adr/062-measured-map-review.md) and [ADR-067](adr/067-map-library-readers.md) record how it measures.
 
 It cannot tell you whether places, names or coordinates are right. That needs the source data. The top of every report says so, and a section below the findings lists everything else it could not check.
 
@@ -32,11 +32,16 @@ The command prints where it saved `report.html`. Each review gets a new folder u
 | PDF | Page size, image resolution, embedded fonts, smallest text, text contrast, thin and faint lines, colors that look alike with reduced red or green sensitivity |
 | Flat image | Shape and resolution at the print size, and a rough overall contrast |
 | Any web page | Text size and contrast, credit for the data, keyboard access, unnamed controls and console errors |
-| MapLibre or Mapbox GL | All of that for the map's own labels, its line, point and area colors, and the credits its sources ask for |
+| MapLibre, Mapbox GL or OpenLayers | All of that for the map's own labels, its line, point and area colors, and the credits its sources ask for |
+| Google Maps | The page checks, plus labels on markers and the colors of lines and areas the page added. Google's own map is not read |
 
-A web review opens the page in a clean browser at desktop and phone sizes. It looks at three zoom levels where it can, and at dark mode when the page responds to that browser setting. It loads what the page itself loads. It follows no links, and holds back form posts and similar requests. An ordinary page load can still carry data in its address, as analytics often do.
+A web review opens the page in a clean browser at desktop and phone sizes. It looks at three zoom levels where it can, and at dark mode when the page responds to that browser setting. It loads what the page itself loads. It follows no links, and holds back form posts and similar requests. The one exception is the request a Google map makes to learn which pictures to draw. An ordinary page load can still carry data in its address, as analytics often do.
 
 Findings are serious, moderate or minor. Each says where it is, what was measured and what would fix it, and links to a picture with the place marked. The limits are starting points for general readers and are saved in `review.json`. A large sign or a handheld map in poor light needs stricter ones.
+
+### Google Maps
+
+The report holds pictures of the map. [Google's terms](https://cloud.google.com/maps-platform/terms) limit storing its map content and bar using it to improve AI models, and they do not say whether a screenshot counts. Delete the report when you are done, and do not publish its pictures. Opening the page also counts as map loads on the site's Google or Mapbox account, about four for each review.
 
 ## What is left for you
 

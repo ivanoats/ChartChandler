@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- A stand-in for a Google map, for the outside map review. It copies the parts of Google's public interface and
+     page structure that the review reads, as seen in version 3.67 on 2027-01-02. No Google code or map is here. -->
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Larch Harbor walks</title>
+<style>body{margin:0;font:16px/1.4 sans-serif;color:#1d2733;background:#fff}h1{font-size:1.25rem;margin:.75rem 1rem}#map{position:relative;height:70vh}
+#map div{position:absolute}.gm-style,.pane,[aria-roledescription]{inset:0}.gm-style{background:#e5e3df}.gm-style-cc{right:0;bottom:0;font-size:10px;color:#999;background:#fff}</style>
+</head>
+<body>
+<h1>Larch Harbor walks</h1><div id="map"></div>
+<script>
+const faults = (new URLSearchParams(location.search).get("fault") ?? "").split(",");
+const has = name => faults.includes(name);
+class Values {
+  get(key) { return this[key]; }
+  setValues(values) { for (const [key, value] of Object.entries(values)) key === "map" ? this.setMap(value) : this[key] = value; }
+}
+class Shape extends Values { constructor(values) { super(); this.setValues(values); } getMap() { return this.map; } setMap(map) { this.map = map; } }
+class Polyline extends Shape { getPath() { return []; } }
+class Polygon extends Polyline { getPaths() { return []; } }
+class GMap extends Values {
+  constructor(div, {zoom}) {
+    super();
+    this.__gm = {};
+    Object.assign(this, {div, zoom, idle: [], data: {forEach() {}}});
+    div.innerHTML = `<div role="region" aria-label="Map" aria-roledescription="map" tabindex="0"></div><div class="gm-style"><canvas></canvas>
+      ${has("marker") ? '<div style="left:40%;top:40%;font-size:8px">Ferry</div>' : ""}<div class="pane"></div>
+      <div class="gm-style-cc">Map data ©2027 Example</div></div>`;
+    div.firstChild.addEventListener("keydown", e => { if (!has("keyboard") && "+-".includes(e.key)) this.setZoom(this.zoom + (e.key === "+" ? 1 : -1)); });
+  }
+  getDiv() { return this.div; }
+  getZoom() { return this.zoom; }
+  getCenter() { return {toJSON: () => ({lat: 10, lng: 10})}; }
+  setZoom(zoom) { this.zoom = zoom; setTimeout(() => this.idle.forEach(f => f()), 100); }
+  addListener(name, f) { if (name === "idle") this.idle.push(f); }
+}
+window.google = {maps: {Map: GMap, Polyline, Polygon, Rectangle: class extends Shape {}, Circle: class extends Shape {}}};
+const map = new google.maps.Map(document.querySelector("#map"), {zoom: 12});
+new google.maps.Polyline({map, strokeColor: has("color-vision") ? "#c8553d" : "#0b5cad"});
+new google.maps.Polyline({map, strokeColor: has("color-vision") ? "#7f8a1f" : "#e07b00"});
+new google.maps.Polyline({strokeColor: "#c8553d"}); // never put on the map
+new google.maps.Polygon({map, strokeWeight: 0, fillColor: "#5a785a", fillOpacity: .4});
+</script>
+</body>
+</html>
