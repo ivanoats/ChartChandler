@@ -4,6 +4,115 @@ This page describes the code as it is now. Decisions and their history are in th
 
 ChartChandler runs on one computer for one trusted operator. Running it needs no hosted service, account or paid model. The [public website](../apps/site/README.md) is a separate static site and does not run the factory.
 
+The next three sections follow the [C4 model](https://c4model.com/): the system and its surroundings, the programs inside it, then the parts of the Python package. Arrows point from the caller to what it uses. Dashed boxes are outside the system.
+
+## System context
+
+```mermaid
+flowchart TD
+  operator(["<b>Operator</b><br>Trusted owner of this computer"])
+  reader(["<b>Map reader</b><br>Opens a PDF or an offline web map"])
+  factory["<b>ChartChandler</b><br>Plans, draws, checks and reviews maps<br>on one computer"]
+  outside["<b>Maps made elsewhere</b><br>A PDF, an image or a web address"]
+  qgis["<b>QGIS</b><br>macOS application<br>Draws native print sheets and plates"]
+  ollama["<b>Ollama</b><br>Local model server<br>Advice in opt-in experiments"]
+  hosted["<b>Codex and Claude Code</b><br>Signed-in command-line tools<br>One comparison on a fictional map"]
+
+  operator -->|plans, approves, runs, reviews| factory
+  operator -->|shares map files| reader
+  factory -->|measures on request| outside
+  factory -->|sends render jobs| qgis
+  factory -->|asks on request| ollama
+  factory -->|one script asks| hosted
+
+  classDef ext stroke-dasharray:5 4
+  class outside,qgis,ollama,hosted ext
+```
+
+Every outside program is optional. Route atlases and the Meridian Reach web map need none of them. There is no publish command, so a map reaches a reader only when the operator shares the file.
+
+## Containers
+
+A container here is a program or a data store, as C4 uses the word.
+
+```mermaid
+flowchart TD
+  operator(["<b>Operator</b>"])
+
+  subgraph system["ChartChandler, on one computer"]
+    studio["<b>Studio</b><br>Next.js, apps/studio<br>Planning, drafts, progress, previews"]
+    api["<b>Local API</b><br>FastAPI on loopback<br>Cannot approve or run a job"]
+    cli["<b>Command line and worker</b><br>Python, chart-chandler<br>Approves, runs and reviews jobs<br>Measures maps made elsewhere"]
+    subgraph runs["runs/, never committed"]
+      drafts[("<b>Draft registry</b><br>SQLite")]
+      jobs[("<b>Job ledger</b><br>SQLite")]
+      files[("<b>Files</b><br>Maps, check reports,<br>brief answers, map reviews")]
+    end
+    adapter["<b>QGIS adapter</b><br>Separate GPL program<br>adapters/qgis"]
+    viewer["<b>Web map viewer</b><br>MapLibre app and page templates<br>apps/map-export"]
+    browser["<b>Browser scripts</b><br>Node and Playwright<br>Open and measure web maps"]
+  end
+
+  qgis["<b>QGIS</b>"]
+  ollama["<b>Ollama</b>"]
+  web["<b>Web map made elsewhere</b>"]
+
+  operator -->|plans, previews| studio
+  operator -->|approves, runs, reviews| cli
+  studio -->|HTTP from its server| api
+  api -->|reads all, writes drafts<br>and brief answers| runs
+  cli -->|reads and writes| runs
+  cli -->|starts with a job file| adapter
+  cli -->|copies files from| viewer
+  cli -->|starts| browser
+  cli -->|asks on request| ollama
+  adapter -->|runs in its Python| qgis
+  browser -->|opens the address<br>the operator named| web
+
+  classDef ext stroke-dasharray:5 4
+  class qgis,ollama,web ext
+```
+
+There is no background worker or queue server. `chart-chandler work` runs one job in its own process, and the job ledger is the queue. The Codex and Claude Code comparison is a [separate script](../scripts/copper_vale_cli.py) that a person starts.
+
+## Components of the Python package
+
+```mermaid
+flowchart TD
+  api["<b>API routes</b><br>api.py"]
+  cli["<b>Commands</b><br>cli.py, agent_cli.py"]
+  intake["<b>Intake</b><br>intake/<br>Requirements to proposal and drafts"]
+  drafts["<b>Drafts and approvals</b><br>store.py, approval.py<br>Ties an approval to one exact draft"]
+  factory["<b>Factory</b><br>workflow.py<br>Picks the worker policy and stages"]
+  agents["<b>Agents</b><br>agents/, agent_records.py<br>Brief reading, advice, saved answers"]
+  runner["<b>Runner</b><br>runner/<br>Leases, checkpoints, recovery, repair limits"]
+  subgraph stages["Stages, in order"]
+    direction LR
+    source["<b>1. Source</b><br>data/"] --> design["<b>2. Design</b><br>design/"]
+    design --> render["<b>3. Render</b><br>renderers/"]
+    render --> evaluate["<b>4. Evaluate</b><br>evaluate/"]
+  end
+  records["<b>Evidence records</b><br>pending.py, records.py"]
+  review["<b>Human review</b><br>human_review.py<br>Worksheet and receipt"]
+  outside["<b>Outside map review</b><br>outside/<br>Measures maps made elsewhere"]
+
+  api -->|asks for a proposal| intake
+  api -->|reads a paragraph with| agents
+  api -->|adds and reads drafts| drafts
+  api -->|reads status and files| runner
+  cli -->|calls| factory
+  cli -->|records a decision with| review
+  cli -->|map-review| outside
+  factory -->|checks approval| drafts
+  factory -->|queues and runs| runner
+  agents -.->|add critique and choice<br>to agent jobs| runner
+  runner -->|runs one at a time| stages
+  stages -->|recording policies also write| records
+  review -->|measures the map again| stages
+```
+
+The diagram shows the main connections only. Most components also validate their records through `contracts.py`. The evaluator imports no renderer or design code. `outside` reuses its color measurements, but never reads or writes a job. The [San Juan proof](adr/044-san-juan-proof.md) in `salish.py` and the pilot modules are left out.
+
 ## How a map is made
 
 ```mermaid
@@ -76,12 +185,15 @@ Each approval sets limits on run time, retries and repairs. The cost limit is al
 
 The API listens on loopback and has no authentication, so never expose it to a network. Studio calls it from its server, not from the browser.
 
+Two routes save something, `POST /v1/drafts` and `POST /v1/briefs`. The rest only read or calculate.
+
 | Route | Effect |
 |---|---|
 | `GET /health` | Health check |
 | `POST /v1/proposals`, `POST /v1/proposal-drafts` | Calculations. Nothing is stored |
 | `GET /v1/drafts`, `GET /v1/drafts/{id}` | Read drafts |
-| `POST /v1/drafts` | Register a draft. The only route that writes |
+| `POST /v1/drafts` | Register a draft |
+| `POST /v1/briefs` | Read a paragraph into draft requirements without a model. Saves the answer under `runs/brief-answers/` |
 | `GET /v1/recent`, `GET /v1/jobs/{id}` | Read job status |
 | `GET /v1/jobs/{id}/events` | Replay events after a cursor |
 | `GET /v1/jobs/{id}/preview/{asset}` | Read listed files from a checkpoint |
@@ -95,7 +207,7 @@ Approving, running, cancelling and reviewing a job are CLI commands. There is no
 ## Trust
 
 - Schemas and deterministic checks decide what is valid. No model runs in a normal job. The opt-in [AI cartographer](ai-cartographer.md) makes separate advisory proofs and cannot approve or accept a map.
-- Sources must be registered synthetic files with matching hashes. Paths outside the allowed folders, symlinks and remote addresses are refused.
+- Sources must be registered synthetic files with matching hashes. Paths outside the allowed folders, symlinks and remote addresses are refused. Only `map-review` may open a file or web address the operator names, [outside any job](adr/060-outside-maps.md).
 - The evaluator and its expected values are maintained separately from the renderers. See the [ownership rules](../AGENTS.md).
 - The guarantees assume one machine, trusted local files and cooperating processes. A shared or hosted version would need authentication, isolation and a new decision record.
 
