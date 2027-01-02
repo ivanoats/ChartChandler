@@ -17,7 +17,7 @@ VISUAL_CONTRACT = "factory-0.3.1-visual"
 
 def _visual_terms(approval, spec, critic, repair, design):
     if design is not None:
-        if not isinstance(design, dict) or design.get("version") != "design-1" or not isinstance(design.get("options"), list):
+        if not isinstance(design, dict) or design.get("version") not in ("design-1", "design-2") or not isinstance(design.get("options"), list):
             raise ValueError("Expected a print design offer")
         if not any(isinstance(item, dict) and item.get("spec_sha256") == approval["spec_sha256"]
                    and canonical(item.get("spec")) == canonical(spec) for item in design["options"]):
@@ -68,6 +68,11 @@ class Approvals:
         if visual:
             spec = self.store.get(record["draft_id"])["spec"]
             extra = _visual_terms(record, spec, critic, repair, design)
+            if design is not None:
+                # Direct Factory callers must pass the same reconstruction as
+                # the budget CLI. Later worker checks verify the stored digest.
+                from .design.offers import binding
+                binding(design, record["spec_sha256"])
             if budget_sha256 is not None and budget_sha256 != extra["budget_sha256"]:
                 raise ValueError("The confirmed budget differs from the grant")
         contract = VISUAL_CONTRACT if visual else AGENT_CONTRACT

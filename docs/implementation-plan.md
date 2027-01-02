@@ -179,13 +179,13 @@ The [replay workflow](visual-jobs.md) implements a bounded first pass under [ADR
 
 ### Phase 7 checkpoint · 2027-01-01
 
-Current work is **7.6**, measuring the review agent in 7.4 after the bounded placement work in 7.5. The [leader comparison](progress.md#shorter-leaders-on-juniper-wash--2026-12-31) improves the rules that a repair can use. An agent still has to beat this stronger baseline.
+Live model experiments in **7.6** are paused. The [7.3 print designs](visual-jobs.md#compare-print-designs) now give readers alternatives to compare offline. The [leader comparison](progress.md#shorter-leaders-on-juniper-wash--2026-12-31) improves the rules that a repair can use. An agent still has to beat this stronger baseline.
 
 | Step | Working on synthetic maps | Still open |
 | --- | --- | --- |
 | 7.1 · Boundaries | Versioned visual jobs, saved answers, recovery, user-approved model and budget, [shared reservation simulation](visual-jobs.md#rehearse-concurrent-reservations), independent veto | Live dispatch in normal jobs and enforcing paid limits |
 | 7.2 · Brief | Quoted requirements, questions, Studio confirmation and manual-entry parity on the [rehearsal](progress.md#phase-7--synthetic-print-rehearsal--2026-12-31) | Broader language, places and independent test cases |
-| 7.3 · Design | Task-specific choices among registered print treatments | A wider set of design choices with approved ranges |
+| 7.3 · Design | [Versioned print choices](adr/066-print-design-alternatives.md) with bounded design fields, PDF comparison and independent source checks | Reader preference and time savings belong to 7.6 |
 | 7.4 · Review | Replay of localized findings, a separate approved local capture path and stream interference reporting | Reliable detection on withheld faults and clean sheets |
 | 7.5 · Repair | Bounded label and leader moves with redraw, independent recheck and recovery | Approved changes to type, line weight, color and framing |
 | 7.6 · Evidence | Paired synthetic screens, per-stop comparisons and a [withheld critic set](critic-holdout.md) with a vector baseline and [local recorder](critic-holdout.md#capture-a-local-critic) | Model performance on withheld cases, blind preference and human time per map |
@@ -250,7 +250,7 @@ Today a requester fills in a form, and the [planner](intake.md) deliberately doe
 
 ### 7.3 Design agent
 
-Today the planner picks a treatment from a small registry with fixed rules. This agent makes the design choices for each brief.
+Implemented for standard synthetic print briefs with local rules. [Compare designs](visual-jobs.md#compare-print-designs) for two tasks at the same scale. The existing default stays available. The expanded policy preserves all names and layers, varies the trail casing and label strategy, and keeps the centerline fixed. Requests for experimental clearance stay on their separate path.
 
 - It fills in a design schema: page composition, palette, type sizes, line weights, symbols, emphasis and label priority. Each field has a permitted range. It cannot return coordinates, shapes, drawing code or new text for the map.
 - It gives a reason for each choice, tied to the reader's task.

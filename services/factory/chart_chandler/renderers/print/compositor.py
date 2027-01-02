@@ -168,3 +168,23 @@ def layout(stops, route, roads, font, placement, frame, streams, water, size):
                     for faults, score, chosen in beam for cost, label in choices)
         beam = nsmallest(24, expanded, key=lambda state: state[:2])
     return {s["id"]: label for s, label in zip(order, beam[0][2], strict=True)}
+
+
+def reposition(key, action, labels, stops, frame, route, roads, streams, water):
+    """Search the compositor's own slots while holding every other name fixed."""
+    coords = {s["id"]: tuple(s["point"]) for s in stops}
+    points = {k: Point(xy) for k, xy in coords.items()}
+    old = labels[key]
+    best, lowest = old, float("inf")
+    for label in _slots(coords[key], old.width, old.size, action):
+        if bool(label.leader) != (action == "leaders"):
+            continue
+        if hypot(label.x - old.x, label.baseline - old.baseline) < 4:
+            continue
+        cost = _cost(label, key, points, frame, route, roads, streams, water, coords)
+        if cost is None or cost >= lowest:
+            continue
+        if any(_collision(label, other) for k, other in labels.items() if k != key):
+            continue
+        best, lowest = label, cost
+    return best

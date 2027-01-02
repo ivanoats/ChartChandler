@@ -32,6 +32,30 @@ class VisualJobs(TestCase):
         self.grant = self.factory.approve_agents(self.approval["id"], IDENTITY, **self.models,
                                                   visual=True, design=self.design)
 
+    def test_targeted_visual_replay_on_a_compositor_design(self):
+        requirements = json.loads((ROOT / "examples/agents/crossings.json").read_bytes())
+        record = offer(propose(requirements), self.base / "expanded", explore=True)
+        row = record["options"][0]
+        self.assertEqual(row["treatment"]["lettering"], "compositor")
+        entry = self.factory.store.create(row["spec"])
+        approval = self.factory.authority.approve(entry["id"], row["spec_sha256"], IDENTITY)
+        grant = self.factory.approve_agents(approval["id"], IDENTITY, **self.models, visual=True, design=record)
+        script = self.script | dict(repair=self.script["repair"][1:])
+        rehearse(self.factory, grant["id"], self.answers, script)
+        job = self.factory.enqueue(grant["id"])
+        replay = Replay(self.answers)
+        state = self.factory.work(job, Team(replay, replay))
+        self.assertEqual(state["state"], "BLOCKED", state)
+        self.assertEqual(state["repairs"], {"render": 1})
+        attempts = agent_records.summary(self.factory, job)["attempts"]
+        self.assertEqual(len(attempts), 2)
+        first = attempts[0]
+        last = attempts[1]
+        self.assertEqual(first["trigger"], "visual")
+        self.assertEqual(last["design_sha256"], digest(record))
+        self.assertNotEqual(first["turns"][0]["image_sha256"], last["turns"][0]["image_sha256"])
+        self.assertEqual(first["turns"][1]["image_sha256"], last["turns"][1]["image_sha256"])
+
     def test_permissions_are_versioned_and_script_is_never_a_live_model(self):
         self.assertEqual(self.spec["version"], "0.2")
         old = grant(self.factory, self.approval)

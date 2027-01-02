@@ -25,6 +25,38 @@ chart-chandler agent-design runs/demo/plan.json --output runs/demo/design
 
 Review `designs.json` and the numbered MapSpecs. Option 1 preserves the confirmed answers. The other choices can propose large type or a monochrome treatment. They list each addition separately. The planner keeps the source, page frames, scale, route and names fixed. Compare the type, rationale and palette ΔE00 values. A difference in a palette does not prove legibility. To measure the marks after rendering two choices from one offer, run `chart-chandler agent-compare DESIGNS_FILE JOB_A JOB_B`. E3 uses the verified print artifacts.
 
+## Compare print designs
+
+Use the two example briefs to compare locating crossings with reading woodland edges. Both cover Juniper Wash at 1:30,000 on two sheets. Review the request and plan before seeking alternatives. This command uses local rules, costs $0 and creates no job or approval.
+
+```sh
+mkdir -p runs/designs
+for task in crossings woodland; do
+  chart-chandler propose "examples/agents/$task.json" > "runs/designs/$task.json"
+done
+cat runs/designs/crossings.json runs/designs/woodland.json
+```
+
+```sh
+for task in crossings woodland; do
+  chart-chandler agent-design --explore "runs/designs/$task.json" --output "runs/designs/$task"
+done
+```
+
+Open each **comparison.pdf** at 100% or print at actual size. Each column shows the same invented linework, the actual stop type and symbols, a small page diagram and the matching draft filename. The diagrams and sample marks illustrate choices. Check stop associations on the full map after rendering.
+
+Read **designs.json** for the confirmed request, proposed additions, rationale, pairwise differences, repair limits and full draft hashes. The first choice reflects a task rule. Water prioritizes trail and stream separation. Woodland prioritizes land cover. An affirmative crossing cue breaks a tie in favor of water. Otherwise the priority is text on paper. The second choice tries a contrasting layout and the less separated qualifying palette. A requested large type size holds for every option. Other briefs may include a suggested enlargement.
+
+The planner checks each layout and the agent checks name width and title fit. The provisional minimum reference differences in ΔE00 are 50 for ink and paper, 40 for route and paper, 18 for route and stream, 4 for land and woodland and 10 for land and water. Inspect the printed result even when all pass. Some stop names can obscure streams. Check the stream contact report before relying on a crossing.
+
+Inspect `rejections` in the expanded offer for failed checks by edition and ink set. A rejected combination never removes a map feature. If all fail, there is no offer. A change to the approved scope or frames stops the comparison entirely. `proposed_additions` in this version contains the proposed fields, including the full revised needs list when type is enlarged.
+
+Use a local folder that supports hard links. The CLI saves answers for replay and stages the PDF and drafts before linking them into place. Treat the set as incomplete until `designs.json` appears and the command succeeds. Retry an interruption with the same input and output directory. If the files have changed, use a fresh destination.
+
+Use a standard print-only brief for Juniper Wash or Copper Vale. Explicit edition settings and experimental road or stream clearance cannot be combined with this offer. Keep those requests on the [placement path](intake.md#keep-names-off-roads-and-streams). Omit `--explore` for the earlier design policy. To replay an expanded offer, keep the same software version, use `--explore --answers runs/designs/crossings/answers` with the original plan and choose a fresh output directory.
+
+To select a draft, run `chart-chandler draft runs/designs/crossings/option-1.mapspec.json` with the chosen filename, then `chart-chandler review DRAFT_ID`. The person approves only that draft. If requesting agent work, pass the corresponding `--design runs/designs/crossings/designs.json` at both budget proposal and confirmation. Keep repair within alternate placements and leaders. The workshop answers below apply only to the workshop. After rendering two choices from the same offer use `chart-chandler agent-compare DESIGNS_FILE JOB_A JOB_B` to compare measured marks. An E3 difference carries no preference or approval.
+
 ## Rehearse a known repair
 
 For the scripted example start from the two-sheet workshop request **instead of** the paragraph above. It uses different geometry and typography. The script fits this particular print option.

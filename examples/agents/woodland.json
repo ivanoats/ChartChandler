@@ -1,0 +1,8 @@
+{
+  "purpose": "Distinguish woodland edges and read stop names on the trail.",
+  "audience": "Older nature club members",
+  "geography": {"source": "juniper-wash"},
+  "medium": "print",
+  "page_budget": 2,
+  "needs": ["paper", "woodland", "large_type"]
+}

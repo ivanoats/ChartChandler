@@ -445,6 +445,14 @@ The print agent checked 1,000 synthetic layouts and the independent evaluator ve
 
 Review added an explicit one-route check with missing and overprinted route regressions. Version 2 verifies printed gap and duration, the other network and changes outside the target leg. It rejects skewed combinations and reports hits by leg and spacing. The evaluator checked 4,096 development layouts and 160 rendered pairs. All 72 focused tests passed. Use the original source revision when replaying a saved version 1 assignment.
 
+## Design for two tasks on the same sheets · 2027-01-01
+
+The [print comparison](visual-jobs.md#compare-print-designs) holds Juniper Wash at two sheets and 1:30,000. The crossing brief leads with a key above the map, diamond stops and 11 pt names. The woodland brief puts the key below, uses tree symbols and keeps 14 pt names. All six examples reached human review in test registries. E3 measured three effective designs within each brief. Some names still cover streams. This establishes variety and leaves usefulness to readers.
+
+The [independent tests](../tests/acceptance/test_design_alternatives.py) compare all six designs and a Copper Vale overview with source features. Across 13 atlas pages they check titles, stop names and symbols, then match the specimen lettering and line colors and widths to the printed marks. They also reject an omitted layer and tampered repair advice even if the record claims the older version. A separate exercise across two geographies and three tasks brought all 18 choices to the human gate. No person approved a map and no model ran. [ADR-066](adr/066-print-design-alternatives.md) records the boundaries.
+
+Review caught a failure in targeted repairs that used the classic label coordinates for compositor text. The compositor now checks its own positions and collisions for the requested stop. A scripted worker replay moved one name on the first sheet and kept the second sheet identical. Direct moves, leaders, no available position, text that just fits and overview diagram dimensions have separate regression checks.
+
 ## Measured review of outside maps · 2027-01-01
 
 Seven planted print faults and seven planted web faults were each found with the spec and source withheld. Clean copies raised no finding, including rotated, scaled and CMYK PDFs. The [tests](../tests/acceptance/test_outside_maps.py) hold the faults and expected findings.
