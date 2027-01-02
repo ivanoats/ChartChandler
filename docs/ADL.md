@@ -257,3 +257,7 @@ The owner confirmed the software user approves the proposed models and one combi
 ## Reader preference · 2027-01-01
 
 [ADR-068](adr/068-print-preference.md) proposes a separate offline comparison of verified print proofs. Keep the key private, hold back results until completion and preserve every approval and QA gate.
+
+## Blind skill evaluation · 2027-01-02
+
+[ADR-070](adr/070-skill-study.md) proposes matched, isolated selections with and without guidance. Separate single-map reading from paired preference. Freeze the independent questions and withhold results until all assignments are complete.

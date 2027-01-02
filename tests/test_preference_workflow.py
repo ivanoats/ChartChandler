@@ -11,7 +11,7 @@ from unittest.mock import patch
 from PIL import Image, PngImagePlugin
 
 from chart_chandler.contracts import digest, digest_bytes, save
-from scripts import preference
+from scripts import preference, study_io
 
 
 def _arm(i, width=10):
@@ -147,7 +147,7 @@ class Workflow(unittest.TestCase):
         transparent = BytesIO()
         Image.new("RGBA", (2, 2)).save(transparent, format="PNG")
         with self.assertRaisesRegex(ValueError, "opaque"):
-            preference._sheet(transparent.getvalue())
+            study_io.normalized_sheet(transparent.getvalue())
         with patch.object(preference.secrets, "token_hex", return_value="0"*24), self.assertRaises(ValueError):
             self.create()
         with patch.object(preference, "_HTML_LIMIT", 100), self.assertRaises(ValueError):

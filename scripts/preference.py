@@ -1,21 +1,19 @@
 """Prepare a blind local comparison, verify the operator receipt or score one response file."""
 import argparse
 import base64
-from io import BytesIO
 import json
 from pathlib import Path
 import secrets
-
-from PIL import Image
 
 from chart_chandler.contracts import canonical, digest, digest_bytes
 from chart_chandler.evaluate.preference import score
 
 if __package__:
-    from scripts import preference_proofs, preference_reader
+    from scripts import preference_proofs, preference_reader, study_io
 else:
     import preference_proofs
     import preference_reader
+    import study_io
 
 _VERSION = "preference-1"
 _KEY = "private/key.json"
@@ -24,18 +22,8 @@ _JSON_LIMIT = 1_000_000
 _HTML_LIMIT = 128_000_000
 
 
-def _sheet(raw):
-    """Re-encode only the unmodified RGB pixels. No text chunks, profiles or sidecars."""
-    with Image.open(BytesIO(raw), formats=("PNG",)) as image:
-        if image.mode != "RGB" or "transparency" in image.info or image.is_animated:
-            raise ValueError("Expected opaque RGB proof")
-        output = BytesIO()
-        Image.frombytes("RGB", image.size, image.tobytes()).save(output, format="PNG")
-        return image.size, output.getvalue()
-
-
 def _arm(value):
-    sheets = [_sheet(raw) for raw in value["pages"]]
+    sheets = [study_io.normalized_sheet(raw) for raw in value["pages"]]
     private = dict(candidate=value["candidate"], metrics=value["metrics"],
                    pages=[digest_bytes(raw) for _, raw in sheets])
     return private, [size for size, _ in sheets], [base64.b64encode(raw).decode() for _, raw in sheets]
@@ -86,7 +74,7 @@ def _audit(key, reader):
     if reader.count(start) != 1:
         raise ValueError("Expected one embedded packet")
     data, end, _ = reader.partition(start)[2].partition(b"</script>")
-    packet = _decode(data)
+    packet = study_io.decode_json(data)
     if not end or not isinstance(packet, dict) or not isinstance(packet.get("pairs"), list):
         raise ValueError("Invalid embedded packet")
     for pair in packet["pairs"]:
@@ -122,39 +110,16 @@ def prepare(root, mode, output):
     return receipt
 
 
-def _read(path, limit):
-    if path.is_symlink() or not path.is_file():
-        raise ValueError("Expected a local file")
-    with path.open("rb") as stream:
-        data = stream.read(limit + 1)
-    if len(data) > limit:
-        raise ValueError("File exceeds size limit")
-    return data
-
-
-def _distinct(items):
-    result = dict(items)
-    if len(result) != len(items):
-        raise ValueError("Duplicate JSON field")
-    return result
-
-
-def _decode(data):
-    value = json.loads(data.decode("utf-8"), object_pairs_hook=_distinct)
-    canonical(value)  # Reject non-finite numbers and unpaired surrogates before scoring.
-    return value
-
-
 def inspect_packet(folder, sha256, responses=None):
-    data = _read(folder / _KEY, _JSON_LIMIT)
-    reader = _read(folder / _READER, _HTML_LIMIT)
+    data = study_io.read_file(folder / _KEY, _JSON_LIMIT)
+    reader = study_io.read_file(folder / _READER, _HTML_LIMIT)
     if _pin(data, reader) != sha256:
         raise ValueError("Packet does not match the saved receipt")
-    key = _decode(data)
+    key = study_io.decode_json(data)
     if responses is None:
         return _receipt(key, sha256, reader)
     _audit(key, reader)
-    return score(key, _decode(_read(responses, _JSON_LIMIT)))
+    return score(key, study_io.decode_json(study_io.read_file(responses, _JSON_LIMIT)))
 
 
 def main(argv=None):

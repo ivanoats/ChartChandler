@@ -33,6 +33,7 @@ def skip_policy(env):
           "Set CHART_BROWSER_TESTS=1 with Chromium installed", "acceptance.test_salish.SalishTests.test_offline_web",
           "test_salish_workflow.ProofBoundary.test_bound_local_annotation",
           "test_preference_browser.PreferenceReader.test_offline_reader",
+          "test_skill_workflow.SkillWorkflow.test_offline_reader",
           "acceptance.test_outside_maps.WebReview.test_planted_faults_clean_copy_and_plain_page",
           "acceptance.test_outside_maps.WebReview.test_other_map_libraries")
     allow(native_off, "opt in to native rendering", "test_standalone.Standalone.test_native_sheet")
