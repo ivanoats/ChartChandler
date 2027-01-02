@@ -4,9 +4,15 @@ This standalone program renders synthetic sheets, guide plates and a fictional t
 
 ## Install and verify
 
-The launcher uses standard Python 3.9 or later. Rendering requires a separate macOS installation of `QGIS-final-4_4_1.app` in `~/Applications` or `/Applications`. Its Python provides QGIS, PyQt6, GDAL, NumPy, Shapely, SciPy and contourpy. The launcher checks the PROJ database and the system Georgia and Avenir Next fonts, selects offscreen Qt, disables PROJ networking and starts a fresh profile. No fonts, GIS runtime, Python wheels or data services are bundled.
+The launcher uses standard Python 3.9 or later. Rendering needs one of two pinned runtimes.
 
-Run the following from the unpacked adapter directory. The source launcher needs the macOS developer tools Python. Alternatively install this directory into its own environment with `pip install .` to get the `chart-render` command.
+**macOS.** Install `QGIS-final-4_4_1.app` in `~/Applications` or `/Applications`. Its Python provides QGIS, PyQt6, GDAL, NumPy, Shapely, SciPy and contourpy. The launcher checks its PROJ database and the system Georgia and Avenir Next fonts.
+
+**Linux, amd64.** The launcher expects QGIS 4.4.1 from the official `qgis/qgis:4.4.1-trixie` image, Shapely for `/usr/bin/python3`, and six Liberation 2.1.5 fonts in `/usr/share/fonts/truetype/liberation`. It checks the fonts and `/usr/share/proj/proj.db`, and hides every other installed font. ChartChandler's `docker/print.Dockerfile` builds this runtime.
+
+Both select offscreen Qt, disable PROJ networking, start a fresh profile and refuse any other QGIS version. No fonts, GIS runtime, Python wheels or data services are bundled.
+
+Run the following from the unpacked adapter directory. On a Mac the source launcher needs the developer tools Python. Alternatively install this directory into its own environment with `pip install .` to get the `chart-render` command.
 
 ```sh
 ./chart-render --capabilities
@@ -21,7 +27,7 @@ Run `uv build` here to make the independent wheel and source archive. Distribute
 
 ## File protocol
 
-Call a trusted executable with `--capabilities` and require JSON with `protocol` equal to `map-batch-1` and the requested operation in `operations`. Then run `chart-render job.json` in a new private working directory containing only the request and its named input files. Supply trusted local synthetic fixtures only. The application processes data with native libraries and provides no sandbox for untrusted files.
+Call a trusted executable with `--capabilities` and require JSON with `protocol` equal to `map-batch-1` and the requested operation in `operations`. On Linux the reply also has `typefaces`, naming the font set. The same key appears in the `versions` object of each Linux result. Mac replies omit it. Then run `chart-render job.json` in a new private working directory containing only the request and its named input files. Supply trusted local synthetic fixtures only. The application processes data with native libraries and provides no sandbox for untrusted files.
 
 The UTF-8 request has `protocol`, `operation`, and an ordered array of fixed relative filenames in `inputs`. The operation determines the other fields. Do not send credentials, job state, Python objects, expressions or approvals.
 

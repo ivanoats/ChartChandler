@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from chart_chandler.renderers.batch import run_batch
+from chart_chandler.renderers.batch import run_batch, typefaces
 from chart_chandler.renderers.print import render
 
 
@@ -40,6 +40,16 @@ print('{"protocol":"map-batch-0","operations":["sheet"]}')
         with self.assertRaisesRegex(ValueError, "map-batch-1"):
             render(spec, geometry, out)
         self.assertFalse(list(out.iterdir()))
+
+    def test_declared_typefaces(self):
+        self.assertIsNone(typefaces("sheet"))
+        reply = '{"protocol":"map-batch-1","operations":["sheet"]%s}'
+        self.program_with("print('%s')" % (reply % ""))
+        self.assertIsNone(typefaces("sheet"))
+        self.program_with("print('%s')" % (reply % ',"typefaces":"liberation-2.1.5"'))
+        self.assertEqual(typefaces("sheet"), "liberation-2.1.5")
+        with self.assertRaisesRegex(ValueError, "does not support"):
+            typefaces("plates")
 
     def test_substitute_receives_only_public_render_inputs(self):
         self.program_with("""import json, sys

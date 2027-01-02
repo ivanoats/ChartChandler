@@ -2,8 +2,10 @@
 import json
 from pathlib import Path
 from math import ceil
+import sys
 
 from ...pdf_support import Rect
+from ..typefaces import BOOK, FONT_SET, typeface
 from .vector import Font, Sheets
 
 
@@ -32,15 +34,24 @@ def check_continuation(guide, key, labels):
             raise ValueError(f"{key} continuation would obscure {name}")
 
 
+def book_fonts(typefaces=None):
+    """Match the set that lettered the plates. None means the original Mac faces."""
+    if typefaces is None:
+        return {k: Font(fontfile=str(Path("/System/Library/Fonts/Supplemental") / (v+".ttf")))
+                for k, v in TYPE.items()}
+    if typefaces != FONT_SET:
+        raise ValueError(f"Unknown typeface set {typefaces}")
+    return {role: typeface(role, BOOK) for role in TYPE}
+
+
 class Book:
-    def __init__(self, guide, folder):
+    def __init__(self, guide, folder, typefaces=None):
         self.data = guide
         self.revised = guide.get("edition") == 2
         self.folder = folder
         self.stops = guide["stops"]
         self.length = guide["length_m"]
-        self.fonts = {k:Font(fontfile=str(Path("/System/Library/Fonts/Supplemental") / (v+".ttf")))
-                      for k,v in TYPE.items()}
+        self.fonts = book_fonts(typefaces)
         self.page = Sheets(folder/"guide.pdf", guide["title"]+" · Trail guide", self.fonts["sans"])
 
     def text(self, x, y, label, size=10, face="sans", color=INK, align="left", width=None):
@@ -321,4 +332,4 @@ class Book:
         self.page.save()
 
 if __name__ == "__main__":
-    Book(json.loads(Path("guide.json").read_bytes()), Path.cwd()).compose()
+    Book(json.loads(Path("guide.json").read_bytes()), Path.cwd(), *sys.argv[1:]).compose()

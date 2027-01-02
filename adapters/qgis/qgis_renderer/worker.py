@@ -9,9 +9,12 @@ import sys
 
 CODE = Path(__file__).resolve().parent
 sys.path.insert(0, str(CODE))
-from qgis.core import QgsApplication
+from qgis.core import Qgis, QgsApplication
+
+from typefaces import REPORT
 
 PROTOCOL = "map-batch-1"
+QGIS_VERSION = "4.4.1-Auckland"
 
 
 def read_inputs(job, expected):
@@ -64,6 +67,8 @@ def prepare(job, output):
 
 
 def main():
+    if Qgis.QGIS_VERSION != QGIS_VERSION:
+        raise RuntimeError(f"Expected QGIS {QGIS_VERSION}, found {Qgis.QGIS_VERSION}")
     job = json.loads(Path("job.json").read_bytes())
     output = Path.cwd() / "artifacts"
     output.mkdir()
@@ -75,7 +80,7 @@ def main():
         versions = run()
     finally:
         app.exitQgis()
-    versions["renderer"] = "1.0.0"
+    versions.update(REPORT, renderer="1.1.0")
     files = sorted(p.name for p in output.iterdir() if p.is_file())
     with (output.parent / "result.json").open("x") as handle:
         json.dump(dict(protocol=PROTOCOL, operation=job["operation"], versions=versions, files=files), handle)

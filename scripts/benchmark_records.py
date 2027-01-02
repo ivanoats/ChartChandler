@@ -56,7 +56,8 @@ def project(root, binding, dest, stamp):
     job, medium = binding["id"], spec["medium"]
     dest.mkdir()
     references = dest/"references"
-    records = select(spec, approval, job, references, stamp, historical=True)
+    versions = json.loads((art/"run.json").read_bytes())["versions"]
+    records = select(spec, approval, job, references, stamp, historical=True, typefaces=versions.get("typefaces"))
     if hashes(art) != binding["artifacts"] | {"run.json": binding["run_sha256"]}:
         raise ValueError("Benchmark files changed after verification")
     records["candidate-manifest"] = candidate(spec, approval, job, records, stamp, references=references,

@@ -61,6 +61,8 @@ def render_guide(spec, guide, source, output):
             # PDF compression can hold Python's GIL beyond the lease heartbeat.
             # Keep queue ownership and cancellation in the parent during composition.
             command = [sys.executable, "-I", "-m", "chart_chandler.renderers.print.guidebook"]
+            if "typefaces" in versions:
+                command.append(versions["typefaces"])
             with subprocess.Popen(command, cwd=output, stdin=subprocess.DEVNULL) as proc:
                 if wait_process(proc):
                     raise RuntimeError("Guide composition failed")

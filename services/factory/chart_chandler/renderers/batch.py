@@ -20,8 +20,7 @@ def _read(path):
     return json.loads(path.read_bytes())
 
 
-def renderer(operation):
-    """Check compatibility before starting work. Only operator configuration selects code."""
+def _query(operation):
     selected = os.environ.get("CHART_CHANDLER_RENDERER")
     if selected is not None and not Path(selected).is_absolute():
         raise ValueError("CHART_CHANDLER_RENDERER must be an absolute executable path")
@@ -39,7 +38,20 @@ def renderer(operation):
             or not isinstance(capabilities.get("operations"), list)
             or operation not in capabilities["operations"]):
         raise ValueError(f"Renderer does not support {PROTOCOL} {operation}")
-    return path
+    return path, capabilities
+
+
+def renderer(operation):
+    """Check compatibility before starting work. Only operator configuration selects code."""
+    return _query(operation)[0]
+
+
+def typefaces(operation):
+    """The font set the selected renderer declares. None means the original Mac pair."""
+    try:
+        return _query(operation)[1].get("typefaces")
+    except FileNotFoundError:
+        return None  # The render stage reports the missing program.
 
 
 def run_batch(executable, work, job, required, *, wait_process=None, timeout=120):

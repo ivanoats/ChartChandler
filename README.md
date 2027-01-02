@@ -91,7 +91,7 @@ Measure a PDF, an image or a web map that ChartChandler did not draw. It runs lo
 | Proposals and draft review | Python and uv |
 | Studio and interactive web maps | Node.js, pnpm and Chromium for browser checks |
 | Route atlas | Python and uv, with Chromium for browser checks. [Typefaces](assets/fonts/README.md) are included |
-| Native print sheets, Larchwater guides and terrain study | [Standalone QGIS renderer](adapters/qgis/README.md) and its pinned macOS environment |
+| Native print sheets, Larchwater guides and terrain study | [Standalone QGIS renderer](adapters/qgis/README.md) with its pinned macOS environment. Print maps and the study also run in a [Linux container](docs/portability.md#native-print-in-a-container) |
 
 ## Licensing
 
@@ -99,7 +99,7 @@ The original factory, CLI, Studio, web exporter and shared specifications use [A
 
 ## Development and review
 
-The [CI workflow](.github/workflows/ci.yml) checks pull requests and updates to main. It builds all three apps, compares schemas, tests the worker on fresh synthetic runs, checks the two distributions and exercises an offline map, the Studio and the public site in Chromium. It has read-only repository access. Native QGIS and [human review](docs/human-review.md) require a separate local check. Package releases remain manual. Netlify builds a [website preview](apps/site/README.md#deployment) for pull requests targeting `main` and publishes the static site on pushes to `main`.
+The [CI workflow](.github/workflows/ci.yml) checks pull requests and updates to main. It builds all three apps, compares schemas, tests the worker on fresh synthetic runs, checks the two distributions and exercises an offline map, the Studio and the public site in Chromium. It also draws the native print maps in a container. It has read-only repository access. The Mac QGIS runtime and [human review](docs/human-review.md) require a separate local check. Package releases remain manual. Netlify builds a [website preview](apps/site/README.md#deployment) for pull requests targeting `main` and publishes the static site on pushes to `main`.
 
 Use a feature branch and a pull request. See [contributing](CONTRIBUTING.md) for local checks. Earlier [progress reports](docs/progress.md) reference private development revisions and files under `runs/`. A fresh clone generates its own proof directories. The [S13 research rehearsal](docs/s13-pilot.md) requires private study inputs.
 
@@ -117,7 +117,7 @@ pnpm build
 pnpm exec playwright install chromium
 ```
 
-For a repeatable offline build, run `sh scripts/clean-build.sh` after warming the package caches. The original `requirements.txt` covers only the historical schema tests. Use the uv project for the application. PyQGIS runs under its own macOS app interpreter. See [native prerequisites](tests/renderers/print/README.md) for the exact bundle, fonts and PROJ data. Playwright uses its installed Chromium or the executable in `CHART_CHROMIUM`.
+For a repeatable offline build, run `sh scripts/clean-build.sh` after warming the package caches. The original `requirements.txt` covers only the historical schema tests. Use the uv project for the application. On a Mac, PyQGIS runs under its own app interpreter. See [native prerequisites](tests/renderers/print/README.md) for the exact bundle, fonts and PROJ data. Playwright uses its installed Chromium or the executable in `CHART_CHROMIUM`.
 
 For native sheets, both Larchwater guide media and the terrain study, install `chart-render` on PATH or select this local copy in the worker shell. The route atlas can run without it.
 

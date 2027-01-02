@@ -18,6 +18,8 @@ class Resources(BuildHookInterface):
             "assets/fonts/liberation/LICENSE",
             "assets/fonts/liberation/LiberationSans-Bold.ttf",
             "assets/fonts/liberation/LiberationSans-Regular.ttf",
+            "assets/fonts/liberation/LiberationSerif-Bold.ttf",
+            "assets/fonts/liberation/LiberationSerif-Italic.ttf",
             "assets/fonts/liberation/LiberationSerif-Regular.ttf",
             "fixtures/fictional.geojson",
             "fixtures/synthetic-geometry.json",

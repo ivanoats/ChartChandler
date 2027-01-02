@@ -1,6 +1,6 @@
 # Status
 
-Last checked 2027-01-01. Update this page when a capability or gate changes, and keep dated evidence in the [progress log](progress.md).
+Last checked 2027-01-02. Update this page when a capability or gate changes, and keep dated evidence in the [progress log](progress.md).
 
 ## Works today, with synthetic data
 
@@ -30,12 +30,13 @@ Map review is the one exception. It reads real maps that you name.
 | Register an ordinary synthetic route and check independent expectations | macOS, Linux | [Source catalog](atlas.md#register-a-synthetic-route) |
 | Route atlas in print and on the web, with label repair | macOS, Linux | [Atlas](atlas.md) |
 | Meridian Reach web map | macOS, Linux | [README](../README.md) |
-| Meridian Reach print sheets, Larchwater guides, terrain study | macOS with pinned QGIS | [QGIS adapter](../adapters/qgis/README.md) |
+| Meridian Reach print sheets, Larchwater print guides, terrain study | macOS with pinned QGIS, or a Linux container on amd64 | [QGIS adapter](../adapters/qgis/README.md), [container](portability.md#native-print-in-a-container) |
+| Larchwater web guides | macOS with pinned QGIS | [Field guide](guidebook.md) |
 | Compare final print editions for the same task and geography | Local guided S13 rehearsal | [Design diversity](s13-pilot.md#compare-design-diversity) |
 | Offline owner review with a durable receipt | macOS, Linux | [Human review](human-review.md) |
 | Recovery after a crash at any stage of a planned job | macOS, Linux | [S14 recovery](s14-recovery.md) |
 
-Pull requests run the [public portability checks](portability.md) on Linux, including atlas font verification, browser tests, recovery and review. The QGIS tests and the private S13 rehearsal run only on the maintainer's Mac.
+Pull requests run the [public portability checks](portability.md) on Linux, including atlas font verification, browser tests, recovery and review. A second job draws the native print maps in a container. The Mac QGIS runtime and the private S13 rehearsal are checked only on the maintainer's Mac.
 
 ## First public geography
 
@@ -44,6 +45,7 @@ The [San Juan proof](salish-sources.md) draws four ferry terminals and their int
 ## Waiting on a person
 
 - An owner decision on the synthetic print and web pair. The synthetic benchmark remains open.
+- An owner review of the [print maps drawn on Linux](adr/072-linux-print-container.md), which use different fonts from the Mac maps.
 - Calibration of the visual rubric with readers.
 - Separate authorization for any study with human participants.
 
@@ -51,7 +53,6 @@ The [San Juan proof](salish-sources.md) draws four ferry terminals and their int
 
 - Live inference or paid execution in a factory job. Positive USD budgets are planning records only.
 - Arbitrary uploads, other public datasets or live sources.
-- Native print rendering on Linux.
 - Hosting, user accounts or publication from the factory.
 
 The [launch checklist](launch-checklist.md) has the full list of gates.

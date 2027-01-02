@@ -6,20 +6,21 @@ from qgis.PyQt.QtCore import Qt, QPointF, QRectF
 from qgis.PyQt.QtGui import (QBrush,QPainter,QPainterPath,QImage,QPen,QFont,
                              QPolygonF,QColor)
 from landscape import W, H, PEAKS, VILLAGES, box, unary_union
+from typefaces import SANS, SERIF
 
 STYLES = {
     "survey":dict(title="Field survey",ink="#203728",paper="#fffbed",forest="#4c7540",
         shore="#3078a0",water="#20648b",trail="#d53817",rail="#fffdf1",main="#ffcb68",
         rim="#925c31",lane="#fffdf1",house="#544437",minor="#4887a9",index="#975d35",
-        font="Avenir Next", peak="Avenir Next",lake="#12547d",width=5.1),
+        font=SANS, peak=SANS,lake="#12547d",width=5.1),
     "atlas":dict(title="Relief atlas",ink="#272f21",paper="#f9f2d7",forest="#41542f",
         shore="#14647c",water="#125572",trail="#692247",rail="#fff5dc",main="#f9e8bb",
         rim="#905133",lane="#f6e6b9",house="#7d4433",minor="#2c8295",index="#845738",
-        font="Georgia",peak="Georgia",lake="#f4f5d9",width=4.8),
+        font=SERIF,peak=SERIF,lake="#f4f5d9",width=4.8),
     "night":dict(title="Night trail",ink="#f4f1de",paper="#142737",forest="#b3cbc4",
         shore="#67d7da",water="#9de4ed",trail="#ffd455",rail="#122334",main="#bdccd0",
         rim="#122439",lane="#839aa6",house="#bfccca",minor="#54b4cb",index="#9eb3b9",
-        font="Avenir Next",peak="Avenir Next",lake="#ddffff",width=6.0),
+        font=SANS,peak=SANS,lake="#ddffff",width=6.0),
 }
 
 
@@ -162,7 +163,7 @@ class Draw:
                         if a.distance(b)<33:continue
                         rot=(math.degrees(math.atan2(b.y-a.y,b.x-a.x))+90)%180-90
                         if abs(rot)>65:continue
-                        self.label(x,y,str(height),13,font="Avenir Next",c="#7c4d25",
+                        self.label(x,y,str(height),13,font=SANS,c="#7c4d25",
                                    radius=2,bold=True,rotate=rot)
                         placed.append(pt)
         elif self.night:
@@ -184,7 +185,7 @@ class Draw:
         water=s["water"]
         # Directly associate names with their features at the target print size.
         self.label(946,424,"Larchwater",36 if not self.night else 33,
-                   font="Georgia" if not self.night else "Avenir Next",
+                   font=SERIF if not self.night else SANS,
                    italic=not self.night,rotate=-19,track=3.8,c=s["lake"],radius=0)
         self.label(793,506,"Skerry I.",14,italic=True,rotate=-14,c=s['lake'],radius=0)
         self.label(1095,390,"Tern I.",14,italic=True,rotate=-14,c=s['lake'],radius=0)
@@ -193,7 +194,7 @@ class Draw:
                 (540,794,"Tern Beck",34),(976,839,"Mica Brook",-78),
                 (1386,643,"Split Creek",43),(132,682,"Larchwater River",-17)]:
             self.label(x,y,text,19 if 'River' in text or 'Fork' in text else 16,
-                       italic=True,font="Georgia",rotate=angle,c=water,track=1.3,radius=2.6)
+                       italic=True,font=SERIF,rotate=angle,c=water,track=1.3,radius=2.6)
         for x,y,text,angle in [(526,191,"THE RAMPARTS",-19),(1271,803,"SPLIT RIDGE",-53),
                                 (749,679,"LARCHWOOD",10)]:
             self.label(x,y,text,18 if not self.atlas else 21,c=s["forest"],font=s["peak"],
@@ -206,7 +207,7 @@ class Draw:
                 tx,align=x-18,"right"
             self.surface([(x-8,y+6),(x,y-9),(x+8,y+6)],self.ink,edge=self.paper,w=2)
             self.label(tx,y-5,name,21 if self.atlas else 19,bold=True,align=align,font=s["peak"])
-            self.label(tx,y+17,f"{level:,} m",15,align=align,font="Avenir Next",bold=True)
+            self.label(tx,y+17,f"{level:,} m",15,align=align,font=SANS,bold=True)
         for i,((name,x,y),(tx,ty)) in enumerate(zip(VILLAGES,[(300,721),(915,621),(1388,363)])):
             if i:self.dot(x,y,5.5,self.paper,self.ink,3)
             self.label(tx,ty,name,29 if i==0 else 24,bold=True,track=.3,radius=4)
@@ -215,7 +216,7 @@ class Draw:
             self.pen(self.ink,1.8)
             self.p.drawRoundedRect(QRectF(x-15,y-11,30,22),5,5)
             self.p.setBrush(Qt.BrushStyle.NoBrush)
-            self.label(x,y,value,14,font="Avenir Next",bold=True,radius=0)
+            self.label(x,y,value,14,font=SANS,bold=True,radius=0)
         if not self.night:
             for x,y,name,angle in [(645,639,"Valley Road",-12),(885,885,"Landing Rd",75),
                                 (242,481,"Sable Rd",45),(1476,505,"Split Road",-9)]:

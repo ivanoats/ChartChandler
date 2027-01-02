@@ -91,3 +91,16 @@ jobs:
         run: python scripts/check_portability.py web
       - name: Exercise the public site on desktop and mobile
         run: python scripts/check_portability.py site
+
+  print:
+    name: QGIS print maps in a container
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the pinned QGIS image
+        run: docker build -f docker/print.Dockerfile -t chart-chandler-print .
+      - name: Draw and check the synthetic print maps offline
+        run: docker run --rm --network none --user 1001:1001 chart-chandler-print python scripts/check_print.py

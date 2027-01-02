@@ -1,12 +1,12 @@
 [project]
 name = "chart-chandler-qgis"
-version = "1.0.0"
+version = "1.1.0"
 description = "Standalone QGIS batch renderer for synthetic map proofs"
 readme = "README.md"
 requires-python = ">=3.9"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
-# The launcher uses the standard library. Only the pinned QGIS app loads GIS dependencies.
+# The launcher uses the standard library. Only the pinned QGIS runtime loads GIS dependencies.
 dependencies = []
 
 [project.scripts]

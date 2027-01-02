@@ -16,6 +16,7 @@ from qgis.PyQt.QtCore import Qt, QSizeF, QMarginsF
 from drawing import Draw, STYLES
 from exchange import export, project
 from landscape import W,H,water,network,settlement,relief,scenery,condition
+from typefaces import SANS, SERIF
 
 
 
@@ -25,10 +26,10 @@ def heading(plate,number,km):
     s=plate.style
     p.fillRect(0,0,1700,1240,Qt.GlobalColor.white)
     def text(x,y,msg,size=18,**kwargs):
-        plate.label(x,y,msg,size,c="#182f2d",font=kwargs.pop("font","Avenir Next"),
+        plate.label(x,y,msg,size,c="#182f2d",font=kwargs.pop("font",SANS),
                     radius=0,align=kwargs.pop("align","left"),**kwargs)
     text(50,44,"CHART CHANDLER    /    FICTIONAL GEOGRAPHY",15,bold=True,track=2)
-    text(50,91,"Larchwater Basin",45,font="Georgia")
+    text(50,91,"Larchwater Basin",45,font=SERIF)
     text(1650,43,f"PLATE   0{number}   /   03",16,bold=True,track=2,align="right")
     text(1650,90,s["title"],33,align="right",bold=True)
     plate.line([(53,1162),(105,1162)],s["rail"],12)
