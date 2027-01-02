@@ -16,7 +16,9 @@
 - [x] Obtain permission for the [San Juan subset](salish-sources.md) and build a local pair.
 - [x] Record the owner’s decision on the revised San Juan print and web pair. See [ADR-044](adr/044-san-juan-proof.md).
 - [ ] Complete synthetic acceptance before considering benchmark promotion.
-- [ ] Revisit licensing, model provider, nonzero budgets or expansion beyond loopback only with owner direction.
+- [x] Decide whether to expand beyond one computer. The owner made a hosted version a target in [ADR-073](adr/073-hosted-target.md).
+- [ ] Approve the hosting provider, monthly cap, retention, terms and first deployment before the [hosted pilot](implementation-plan.md#phase-9--offer-a-hosted-version).
+- [ ] Revisit licensing, model provider or nonzero budgets only with owner direction.
 
 ## v0.3 integration
 

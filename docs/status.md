@@ -52,6 +52,7 @@ The [San Juan proof](salish-sources.md) draws four ferry terminals and their int
 - Live inference or paid execution in a factory job. Positive USD budgets are planning records only.
 - Arbitrary uploads, other public datasets or live sources.
 - Native print rendering on Linux.
-- Hosting, user accounts or publication from the factory.
+- The hosted version and its user accounts. It is a target, planned in [Phase 9](implementation-plan.md#phase-9--offer-a-hosted-version).
+- Publication from the factory.
 
 The [launch checklist](launch-checklist.md) has the full list of gates.
