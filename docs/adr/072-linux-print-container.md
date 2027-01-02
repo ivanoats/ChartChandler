@@ -1,4 +1,4 @@
-# ADR-071 · Draw QGIS print maps on Linux
+# ADR-072 · Draw QGIS print maps on Linux
 
 2027-01-02 · The owner approved the port. Review of the Linux maps is open
 

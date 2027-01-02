@@ -260,4 +260,4 @@ The owner confirmed the software user approves the proposed models and one combi
 
 ## QGIS print maps on Linux · 2027-01-02
 
-[ADR-071](adr/071-linux-print-container.md) adds a pinned container and bundled fonts for native print maps. Each job records the font set that drew it. The Mac runtime and finished Mac jobs are unchanged. The owner has not yet reviewed the Linux maps.
+[ADR-072](adr/072-linux-print-container.md) adds a pinned container and bundled fonts for native print maps. Each job records the font set that drew it. The Mac runtime and finished Mac jobs are unchanged. The owner has not yet reviewed the Linux maps.

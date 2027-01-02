@@ -162,7 +162,7 @@ def main():
         run("uv", "pip", "install", "--offline", "--python", native / "bin/python", "--no-deps", adapter)
         capabilities = subprocess.check_output([native / "bin/chart-render", "--capabilities"],
                                                env=ENV, cwd=work)
-        # Mac jobs declare no set. See docs/adr/071-linux-print-container.md.
+        # Mac jobs declare no set. See docs/adr/072-linux-print-container.md.
         typefaces = {} if sys.platform == "darwin" else {"typefaces": "liberation-2.1.5"}
         expected = dict(protocol="map-batch-1", operations=["sheet", "plates", "study"], **typefaces)
         if json.loads(capabilities) != expected:

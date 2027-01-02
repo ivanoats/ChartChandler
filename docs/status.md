@@ -45,7 +45,7 @@ The [San Juan proof](salish-sources.md) draws four ferry terminals and their int
 ## Waiting on a person
 
 - An owner decision on the synthetic print and web pair. The synthetic benchmark remains open.
-- An owner review of the [print maps drawn on Linux](adr/071-linux-print-container.md), which use different fonts from the Mac maps.
+- An owner review of the [print maps drawn on Linux](adr/072-linux-print-container.md), which use different fonts from the Mac maps.
 - Calibration of the visual rubric with readers.
 - Separate authorization for any study with human participants.
 

@@ -30,7 +30,7 @@ docker run --rm --network none chart-chandler-print python scripts/check_print.p
 
 [check_print.py](../scripts/check_print.py) runs the adapter and native factory tests, then an interrupted and a clean job for the synthetic sheet, Meridian Reach and both print guides. The independent checks read each delivered map. It also draws the terrain study and measures its files. Any skipped native test fails the run. To keep the maps, add `--user "$(id -u):$(id -g)" -v "$PWD/runs:/work/runs"` after creating `runs/`.
 
-On 2027-01-02 the three terrain study plates were compared with the Mac originals. Away from the names, fewer than 1 pixel in 100,000 differed by more than 8 levels out of 255. The names use different fonts and need a person's review. See [ADR-071](adr/071-linux-print-container.md).
+On 2027-01-02 the three terrain study plates were compared with the Mac originals. Away from the names, fewer than 1 pixel in 100,000 differed by more than 8 levels out of 255. The names use different fonts and need a person's review. See [ADR-072](adr/072-linux-print-container.md).
 
 ## What stays local
 

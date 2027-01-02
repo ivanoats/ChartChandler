@@ -171,7 +171,7 @@ The ordinary and San Juan workers write run and evaluation records. San Juan use
 
 - **Route atlas.** ReportLab draws the PDF and Python writes the SVG web page. Both use the same projected paths and [bundled typefaces](adr/027-bundled-typefaces.md), so it runs on macOS and Linux.
 - **Web map of Meridian Reach.** A static MapLibre bundle with GeoJSON.
-- **Meridian Reach print sheets, field guides and terrain study.** These use the [QGIS adapter](../adapters/qgis/README.md). The factory sends a `map-batch-1` job, then checks the declared files before accepting them. The adapter never sees approvals or the ledger. It needs the pinned QGIS application and fonts on macOS, or the [print container](adr/071-linux-print-container.md) on Linux.
+- **Meridian Reach print sheets, field guides and terrain study.** These use the [QGIS adapter](../adapters/qgis/README.md). The factory sends a `map-batch-1` job, then checks the declared files before accepting them. The adapter never sees approvals or the ledger. It needs the pinned QGIS application and fonts on macOS, or the [print container](adr/072-linux-print-container.md) on Linux.
 
 [ADR-023](adr/023-apache-core-gpl-adapter.md) explains why the adapter is a separate program with its own license.
 
