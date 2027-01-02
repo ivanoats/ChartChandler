@@ -244,6 +244,7 @@ class WebReview(Folder):
         self.assertIn("” and 1 more.", small)  # the path name, drawn letter by letter along its line, counts once
         self.assertNotIn("Crowded out", small)  # OpenLayers left this 5 px label off the map
         self.assertNotIn("Switched off", small)
+        self.assertNotIn("Trimmed", small)
         weak = "Text in the map's own labels is hard to read against its background"
         self.assertIn("Old pier", evidence[weak])  # its layer is faded
         self.assertNotIn("Ferry", evidence[weak])

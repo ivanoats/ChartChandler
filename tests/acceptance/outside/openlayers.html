@@ -48,6 +48,8 @@ const map = new OLMap({
     layer("away", [named("sign", 0, 0)], sign, {extent: [east + 9e6, 0, east + 9.1e6, 1e5]}),
     layer("unshaped", [named("sign", 0, 0)], ["#c8553d", "#7f8a1f"].map(color => new Style({geometry: () => null, stroke: paint(color, 4)}))),
     layer("unseen", [named("Nobody sees this", -3000, 3000)], f => name(f.get("name"), {font: "5px sans-serif", fill: paint("transparent"), stroke: undefined})),
+    // Drawn by the library, then cut away by its layer's limits.
+    layer("trimmed", [named("Trimmed", -6000, -1000)], f => name(f.get("name"), {font: "5px sans-serif"}), {extent: [east - 4000, -9000, east + 9000, 9000]}),
     layer("cut off", [named("sign", 3000, 0)], sign, {extent: [east - 9000, -9000, east, 9000]}),
     ...has("picture") ? [new ol.layer.Tile({opacity: .01, source: new ol.source.XYZ({url: "/tile.svg?{z}/{x}/{y}", transition: 0})}),
       layer("no color", [new Feature(new LineString([[-9000, 6000], [9000, 6000]]))], new Style({stroke: new Stroke({width: 4})})),

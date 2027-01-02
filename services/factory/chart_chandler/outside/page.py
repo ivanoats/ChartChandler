@@ -123,7 +123,7 @@ def _review_text(report, folder, views):
         for row in (view["map"] or {}).get("labels", ()):
             if row.get("box"):  # the library said where it drew the letters
                 box = [row["box"][0] - 3, row["box"][1] - 3, row["box"][2] + 3, row["box"][3] + 3]
-                rows.append(dict(row, place="map", at="the map's own labels", box=box, search=box))
+                rows.append(dict(row, place="map", at="the map's own labels", box=box, search=box, letters=row["box"]))
             elif row["points"]:
                 box = _label_box(row)
                 rows.append(dict(row, place="map", at=f"layer {row['layer']}", box=box, search=box))
@@ -135,6 +135,9 @@ def _review_text(report, folder, views):
             if page and color and color[1] * row["opacity"] * row["inkOpacity"] <= 0 and not (
                     row["shadow"] or row["cutout"] or row["halo"]):
                 continue  # nothing is painted
+            if (own := row.get("letters")) and (_crop(shot, own) == _crop(ground, own)).all():
+                unread["map labels whose letters could not be isolated"] += 1  # drawn, then cut away by its layer's limits
+                continue
             pixels = _crop(ground, row["box"]) if page else _label_ground(row, shot, ground)
             floor = LIMITS["text_moderate_px" if page else "map_text_moderate_px"]
             if row["size"] < floor - .05:
