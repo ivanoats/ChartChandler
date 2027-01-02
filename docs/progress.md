@@ -511,3 +511,9 @@ PR #64 follow-up. A6 added seven stream-only placement faults and a control that
 Reopened the closed Juniper Wash design run in private copies. Built and verified six clearance pairs, five repair pairs and four design pairs. Offline Chromium visited both sheets of all 15 pairs and exported disposable test responses. The independent scorer returned the expected tie counts and no decisive share. An altered first print in a test copy blocked extraction. No human preference, map approval, model call or time savings are claimed. See the [operator guide](preference.md).
 
 The follow-up verified every embedded image against the scoring key, including a deliberately mispaired reader with a fresh receipt. All 27 focused tests passed. Offline Chromium reopened the three revised packets. At 800% zoom, the four design pairs aligned the top edges of their map frames within one CSS pixel. The accessibility tree exposed each sheet description. Those descriptions communicate the intended route and label positions. They cannot measure whether the visual treatment itself conveys the same information.
+
+## Blind skill evaluation · 2027-01-02
+
+Built the [offline study](skill-study.md) using four new fictional geographies. Each has three unbranded treatments at 1200 × 760. A6 independently fixed the answers. After desktop inspection we moved coastal labels clear of linework and corrected the paired view to show both maps side by side. The renderer checks all 84 label positions across twelve images.
+
+Verified eight matched selector kits and sixteen reader files against separate receipts. A disposable Chromium rehearsal exported 64 scripted unsure choices. The scorer reported no decisive share. Test fixtures also exercised disagreement, interrupted submissions and identical maps. These checks cover the workflow only. No models, participants or map approvals were involved.

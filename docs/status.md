@@ -1,6 +1,6 @@
 # Status
 
-Last checked 2027-01-01. Update this page when a capability or gate changes, and keep dated evidence in the [progress log](progress.md).
+Last checked 2027-01-02. Update this page when a capability or gate changes, and keep dated evidence in the [progress log](progress.md).
 
 ## Works today, with synthetic data
 
@@ -22,6 +22,7 @@ Map review is the one exception. It reads real maps that you name.
 | Compare local critics with PDF checks on the same faulty and clean maps | Offline replay of completed synthetic captures | [Matched comparison](critic-holdout.md#compare-completed-trials) |
 | Keep names clear of roads and streams, highlight their stops and inspect leader crossings | Studio and local print worker | [Placement comparison](intake.md#keep-names-off-roads-and-streams) |
 | Request stream-aware print labels and compare feature identification on two synthetic routes | Print intake and local CLI | [Stream placement](local-agent-trials.md#compare-stream-placement) |
+| Rehearse a blind comparison of design selections with and without guides | Local desktop, synthetic routes, no live selections or participants | [Skill study](skill-study.md) |
 | Look up six cartographic skills and their exact instructions | Local CLI, installed core or project skill directory | [Cartographic skills](cartographic-skills.md) |
 | Compare up to three print designs with optional road and stream clearance | Offline CLI for Juniper Wash and Copper Vale | [Compare designs](visual-jobs.md#compare-print-designs) |
 | Draft requirements from a paragraph, compare registered print options and replay a sheet repair | Studio intake and local CLI | [Visual jobs](visual-jobs.md) |

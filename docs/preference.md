@@ -2,6 +2,8 @@
 
 Use one offline packet for one person and one question. Keep the operator's files apart from the reader. Participation is optional. No response, including a unanimous preference, grants approval, changes a design, or authorizes a call. There is no upload.
 
+For single-map accuracy and timing alongside a separate preference cohort, see the [blind skill study](skill-study.md).
+
 ## Choose the comparison before looking at answers
 
 All three use the two Juniper Wash briefs in [the print comparison](visual-jobs.md#compare-print-designs). The counts below describe the local proof run. Each map has two sheets.
