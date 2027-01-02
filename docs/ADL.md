@@ -246,4 +246,4 @@ The owner confirmed the software user approves the proposed models and one combi
 
 ## Print alternatives and clearance · 2027-01-01
 
-[ADR-067](adr/067-press-clearance.md) proposes carrying explicit clearance requirements through print design, approval and repair. The evaluator checks painted label edges and actual casings. An unresolved concern on the selected proof calls for a new draft if the reader wants a change outside the remaining moves.
+[ADR-067](adr/067-press-clearance.md) proposes carrying explicit clearance requirements through print design, approval and repair. The evaluator checks painted label edges and actual casings. The owner confirmed the repair boundary. Type size, line weight, color and frame position stay fixed after approval. Suggest a new draft for those changes.

@@ -14,6 +14,7 @@ LEADER_RADIUS = 2.25 / 2
 
 
 def _widths(sheet):
+    """Composition sets the road and stream casings. Edition sets the trail casing."""
     if "press_clearance" not in sheet:
         return HALF_WIDTH
     if sheet["composition"] == "folio":
@@ -98,6 +99,11 @@ def _backing(sheet, rect):
     return box(*_painted_bounds(sheet, rect))
 
 
+def _baseline_offset(size):
+    """Placement contract in points from the row centre, independent of face metrics."""
+    return 3.8 * size / 11
+
+
 def group_lines(sheet, version, size, ink):
     """Reconstruct a word break only inside one double-height printed background.
 
@@ -120,7 +126,7 @@ def group_lines(sheet, version, size, ink):
         if abs(v - y - height) >= .05:
             continue
         require(version in ASSOCIATION_VERSIONS, "Unexpected two-line name in earlier placement")
-        baseline = (v+y) / 2 + 3.8 * size / 11
+        baseline = (v+y) / 2 + _baseline_offset(size)
         indexes = []
         pair = sheet.get("steps", {}).get((x, y, u, v))
         for j, target in enumerate((baseline-step/2, baseline+step/2)):
@@ -408,8 +414,7 @@ def _backgrounds(sheet):
         pad = .05*label["size"] if label.get("lines") == 2 else 2
         center = (y+v)/2
         if "press_clearance" in sheet:
-            # Standard Type 1 faces have different ascenders and descenders.
-            center = label["baseline"] - 3.8*label["size"]/11
+            center = label["baseline"] - _baseline_offset(label["size"])
         matches = [r for r in remaining
                    if abs(x-r[0]-pad) < .05 and abs(r[2]-u-pad) < .05
                    and abs(center-(r[1]+r[3])/2) < .05

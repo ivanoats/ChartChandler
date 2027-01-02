@@ -45,9 +45,8 @@ def _clearance_questions(answers):
         return []
     if {"stream_review", "paired_insets", "crossing_insets"}.intersection(answers):
         return ["Stream clearance cannot use insets or separate stream review. Can you remove those options?"]
-    if "imprint" in answers or "lettering" in answers:
-        stages = dict(imprint="neutral", pipeline="press", preparation="atlas", lettering="classic",
-                      rasterizer="pdfium")
+    stages = dict(imprint="neutral", pipeline="press", preparation="atlas", lettering="classic", rasterizer="pdfium")
+    if stages.keys() & answers.keys():
         if (any(answers.get(k) != v for k, v in stages.items())
                 or answers.get("geography") not in ({"source": "juniper-wash"}, {"source": "copper-vale"})):
             return ["Stream clearance on a print edition requires Juniper Wash or Copper Vale, "
@@ -55,9 +54,7 @@ def _clearance_questions(answers):
     return []
 
 
-def _clarify(answers):
-    if not isinstance(answers, dict):
-        return ["Can you supply the requirements in one JSON object?"]
+def _requirements_questions(answers):
     schema = validator("intake/requirements")
     missing = set(schema.schema["required"]) - answers.keys()
     invalid = {error.path[0] for error in schema.iter_errors(answers) if error.path}
@@ -76,8 +73,13 @@ def _clarify(answers):
             questions.append("Paper requires print. Can you include both media or change the paper requirement?")
         if answers.get("medium") == "print" and "interactive" in answers["needs"]:
             questions.append("Interaction requires web. Can you include both media or change the interactive requirement?")
+    return questions
+
+
+def _edition_questions(answers):
+    questions = []
     stages = ("preparation", "lettering", "rasterizer")
-    if not questions and any(k in answers for k in stages):
+    if any(k in answers for k in stages):
         questions.extend(_PROMPTS[k] for k in (*stages, "pipeline") if k not in answers)
     if not questions and {"pipeline", "inks", "symbols"}.intersection(answers):
         questions.extend(_PROMPTS[k] for k in ("pipeline", "inks", "symbols", "composition") if k not in answers)
@@ -88,24 +90,35 @@ def _clarify(answers):
     if not questions and _medium(answers) != "print":
         if "imprint" in answers or answers["geography"].get("source") in (PILOT_CATALOG.keys() | PRACTICE_CATALOG.keys()):
             questions.append("Neutral imprints and pilot sources support print only. Can you use print?")
-    questions.extend(_clearance_questions(answers))
-    if not questions and answers.get("stream_clearance") and (
+    return questions
+
+
+def _water_questions(answers):
+    if answers.get("stream_clearance") and (
             _medium(answers) != "print" or "water" not in answers["needs"]
             or answers["geography"].get("source") not in CATALOG):
-        questions.append("Stream clearance needs a standard print map with water and no separate stream review.")
-    if not questions and answers.get("stream_review") and (
+        return ["Stream clearance needs a standard print map with water and no separate stream review."]
+    if answers.get("stream_review") and (
             _medium(answers) != "print" or "water" not in answers["needs"] or "imprint" in answers
             or "monochrome" in answers["needs"]
             or answers["geography"].get("source") not in {"copper-vale", "juniper-wash"}):
-        questions.append("Stream review needs a standard color print atlas of Copper Vale or Juniper Wash with water.")
-    if not questions and answers.get("crossing_insets") and (
+        return ["Stream review needs a standard color print atlas of Copper Vale or Juniper Wash with water."]
+    if answers.get("crossing_insets") and (
             not answers.get("stream_review") or answers["geography"].get("source") != "copper-vale"
             or "large_type" not in answers["needs"] or answers["page_budget"] != 2
             or answers.get("priority", "detail") != "detail"):
-        questions.append("Crossing insets need the two-page Copper Vale stream review with large type and detail priority.")
-    if not questions and answers.get("paired_insets") and not answers.get("crossing_insets"):
-        questions.append("Paired details require crossing insets.")
-    return questions
+        return ["Crossing insets need the two-page Copper Vale stream review with large type and detail priority."]
+    if answers.get("paired_insets") and not answers.get("crossing_insets"):
+        return ["Paired details require crossing insets."]
+    return []
+
+
+def _clarify(answers):
+    if not isinstance(answers, dict):
+        return ["Can you supply the requirements in one JSON object?"]
+    questions = _requirements_questions(answers) or _edition_questions(answers)
+    questions.extend(_clearance_questions(answers))
+    return questions or _water_questions(answers)
 
 
 def _medium(answers):

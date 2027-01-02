@@ -26,7 +26,7 @@ BINARY = "faacb4df3736f97600b412286695cabb211f3efcdb19991e6c710883606e9cf9"
 
 
 def check_request(answers):
-    if answers.get("stream_clearance") and {"imprint", "pipeline", "lettering"} & answers.keys():
+    if answers.get("stream_clearance") and {"imprint", "pipeline", *CHOICES}.intersection(answers):
         require(answers.get("imprint") == "neutral" and answers.get("pipeline") == "press"
                 and answers.get("preparation") == "atlas" and answers.get("lettering") == "classic"
                 and answers.get("rasterizer") == "pdfium"

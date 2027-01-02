@@ -252,6 +252,8 @@ def summary(factory, job):
         current = verified_attempts(factory, job, db)
         if not current.get("visual_attempts"):
             raise ValueError("Expected a visual agent job")
+        answers = resolve(current["spec"])["answers"]
+        press_clearance = answers.get("pipeline") == "press" and answers.get("stream_clearance") is True
         rows = []
         for inputs, report in current["visual_attempts"]:
             record = read(inputs["choice"], "agent-run")
@@ -260,9 +262,10 @@ def summary(factory, job):
             findings = []
             for item in record["findings"]:
                 link = render / f"page-{item['sheet']:02}.png"
-                # The selected proof can precede the last attempt. A concern still
-                # present there needs a fresh draft if the reviewer wants changes.
-                new_design = item["verdict"] == "concern" and (selected or not _label_issue(item))
+                # Preserve legacy advice. On press clearance jobs the selected proof
+                # may predate the final attempt and still have an unresolved label.
+                new_design = item["verdict"] == "concern" and (
+                    not _label_issue(item) or (press_clearance and selected))
                 findings.append(dict(**item, image=str(link), suggest_new_draft=new_design))
             rows.append(dict(record, checks=gate(current["spec"], report), findings=findings,
                              map=str(render / "atlas.pdf"), selected=selected))

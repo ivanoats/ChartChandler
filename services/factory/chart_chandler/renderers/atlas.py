@@ -740,7 +740,13 @@ class Paper:
         self.text(w, h+159, "Fictional geography  /  Not for navigation", 8, right=True)
 
 
-def _check_clearance(spec, answers):
+def _clearance_options(spec, answers):
+    clearance = answers.get("stream_clearance") is True
+    roads = answers.get("road_clearance") is True
+    if not clearance:
+        if roads:
+            raise ValueError("Road clearance requires stream clearance")
+        return False, False
     if (spec["medium"] != "print" or "water" not in answers.get("needs", [])
             or {"stream_review", "crossing_insets", "paired_insets"} & answers.keys()):
         raise ValueError("Stream clearance requires a standard water-aware print request")
@@ -749,6 +755,7 @@ def _check_clearance(spec, answers):
             any(answers.get(key) != value for key, value in stages.items()) or not spec["synthetic"]
             or answers.get("geography", {}).get("source") not in {"juniper-wash", "copper-vale"}):
         raise ValueError("Print editions with clearance require a supported atlas press treatment")
+    return True, roads
 
 
 def _clearance_versions(plates, roads):
@@ -759,6 +766,20 @@ def _clearance_versions(plates, roads):
     if fallbacks:
         versions["stream_clearance_fallback"] = ",".join(fallbacks)
     return versions
+
+
+def _print_stages(answers):
+    stages = {k: answers[k] for k in ("preparation", "lettering", "rasterizer") if k in answers}
+    rasterize = None
+    if stages:
+        if len(stages) != 3 or "pipeline" not in answers or stages["rasterizer"] not in ("pdfium", "poppler"):
+            raise ValueError("Incomplete or unsupported print stages")
+        if stages["lettering"] == "compositor":
+            stages["compositor"] = "2"
+        if stages["rasterizer"] == "poppler":
+            from .print.poppler import identity, raster as rasterize
+            stages.update(identity())
+    return stages, rasterize
 
 
 def render_atlas(spec, atlas, output: Path, *, repair=None):
@@ -784,12 +805,7 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
             raise ValueError("Unsupported label size or woodland treatment")
         placement = "preferred"
     answers = atlas.get("proposal", {}).get("answers", {})
-    clearance = answers.get("stream_clearance") is True
-    roads = answers.get("road_clearance") is True
-    if roads and not clearance:
-        raise ValueError("Road clearance requires stream clearance")
-    if clearance:
-        _check_clearance(spec, answers)
+    clearance, roads = _clearance_options(spec, answers)
     insets = {}
     targets = []
     if repair is not None and "targets" in repair:
@@ -843,16 +859,7 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
         expected = alternative(profile) if answers["inks"] == "alternative" else PROFILES[profile]
         if spec["style"]["palette"] != expected:
             raise ValueError("Palette differs from approved print treatment")
-    stages = {k: answers[k] for k in ("preparation", "lettering", "rasterizer") if k in answers}
-    rasterize = None
-    if stages:
-        if len(stages) != 3 or "pipeline" not in answers or stages["rasterizer"] not in ("pdfium", "poppler"):
-            raise ValueError("Incomplete or unsupported print stages")
-        if stages["lettering"] == "compositor":
-            stages["compositor"] = "2"
-        if stages["rasterizer"] == "poppler":
-            from .print.poppler import identity, raster as rasterize
-            stages.update(identity())
+    stages, rasterize = _print_stages(answers)
     paper_class = Paper
     if "composition" in answers and pipeline == "reportlab":
         from .print.folio import FolioPaper

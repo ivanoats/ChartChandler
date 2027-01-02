@@ -1,16 +1,43 @@
-"""Exercise two fixed synthetic briefs with and without joint clearance. No live calls."""
+"""Run from the project root with python scripts/compare_design_clearance.py. No live calls."""
 import json
 from pathlib import Path
 from tempfile import mkdtemp
 
 from chart_chandler.agents import design
-from chart_chandler.contracts import ROOT, save
+from chart_chandler.contracts import ROOT, digest, save
 from chart_chandler.evaluate import atlas, network_clearance
 from chart_chandler.intake import propose
+from chart_chandler.intake.bridge import drafts
 from chart_chandler.renderers.print import design_board
 from chart_chandler.runner.review_inputs import verified
-from chart_chandler.workflow import Factory
+from chart_chandler.workflow import Factory, stages
 from proposal_trials import require, run
+
+
+def measurements(spec, paths):
+    controls = atlas.controls(spec, paths["render"], paths["source"])
+    sheets = atlas.layout(spec, paths["render"], len(controls))
+    return [network_clearance.measure(s, c) for s, c in zip(sheets, controls, strict=True)]
+
+
+def control(folder, joint):
+    """First print only. No repair, production registry, advisory grant or claim of passing QA."""
+    answers = joint["reviewed_proposal"]["answers"].copy()
+    del answers["stream_clearance"], answers["road_clearance"]
+    options = drafts(propose(answers), version="0.2")
+    require(len(options) == 1 and answers["lettering"] == "classic", "Expected one classic control")
+    spec = options[0]
+    for key in ("style", "layers", "sources", "print"):
+        require(spec[key] == joint[key], f"Control changed {key}")
+    for key in ("scale", "page_count", "frame_pt", "label_pt", "family"):
+        require(spec["reviewed_proposal"][key] == joint["reviewed_proposal"][key], f"Different {key}")
+    callbacks = stages(dict(hash=digest(spec)))
+    paths = {key: folder / key for key in ("source", "design", "render")}
+    for key, path in paths.items():
+        path.mkdir(parents=True)
+        callbacks[key](spec, paths, path)
+    save(folder / "control.mapspec.json", spec)
+    return dict(edition=answers["edition"], sheets=measurements(spec, paths))
 
 
 def proof(factory, row):
@@ -18,11 +45,9 @@ def proof(factory, row):
     trial = run(factory, spec, propose(spec["reviewed_proposal"]["answers"]))
     with factory.jobs.snapshot() as db:
         current = verified(factory, trial["job"], db)
-    inputs = current["inputs"]
-    controls = atlas.controls(spec, inputs["render"], inputs["source"])
-    sheets = atlas.layout(spec, inputs["render"], len(controls))
-    metrics = [network_clearance.measure(s, c) for s, c in zip(sheets, controls, strict=True)]
-    geo = next(c["observation"] for c in current["original"]["checks"] if c["id"] == "GEO-02")
+    metrics = measurements(spec, current["inputs"])
+    checks = {c["id"]: c["observation"] for c in current["original"]["checks"]}
+    geo = checks["GEO-02"]
     return dict(trial=trial, treatment=row["treatment"], geography=geo, sheets=metrics)
 
 
@@ -36,6 +61,10 @@ def series(factory, folder, answers):
     diversity = design.compare(factory, offer, [p["trial"]["job"] for p in proofs])
     result = dict(proofs=proofs, diversity=diversity)
     save(folder / "measurements.json", result)
+    if answers.get("road_clearance"):
+        require(all(len(p["trial"]["attempts"]) == 1 for p in proofs), "Compare first renders only")
+        controls = [control(folder / ("control-" + row["recipe"]), row["spec"]) for row in offer["options"]]
+        save(folder / "classic-first-prints.json", dict(diagnostic_only=True, controls=controls))
     return proofs
 
 

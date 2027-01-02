@@ -60,6 +60,11 @@ class ClearanceOffers(TestCase):
                        dict(needs=["paper"]), dict(medium="both"), dict(stream_review=True)):
             with self.subTest(change=change):
                 self.assertEqual(propose(request | change)["status"], "needs_input")
+        for key in ("imprint", "pipeline", "preparation", "lettering", "rasterizer"):
+            with self.subTest(isolated=key):
+                incomplete = propose(offer["confirmed_answers"] | {key: settings[key]})
+                self.assertEqual(incomplete["status"], "needs_input")
+                self.assertTrue(any("Stream clearance" in q for q in incomplete["questions"]))
         for key in settings:
             with self.subTest(omit=key):
                 partial = {k: v for k, v in request.items() if k != key}

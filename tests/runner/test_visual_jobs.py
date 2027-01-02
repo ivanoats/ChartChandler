@@ -103,7 +103,8 @@ class VisualJobs(TestCase):
         history = [dict(placement="alternates")]
         agent_records.check(spec, grant, inputs, history, identities={})
         seen = agent_records.read(inputs["critique"], "advice")
-        for change in (dict(action="alternates"), dict(road_clearance=False), dict(feature="stop-2")):
+        for change in (dict(action="alternates"), dict(road_clearance=False), dict(feature="stop-2"),
+                       dict(stop_type_pt=14), dict(trail_pt=3), dict(inks="alternative"), dict(frame_pt=[360, 420])):
             action = agent_records.read(inputs["choice"], "advice")
             action[0]["answer"].update(change)
             action[0]["answer_sha256"] = digest(action[0]["answer"])
@@ -215,6 +216,10 @@ class VisualJobs(TestCase):
         self.factory.work(job, Team(model, model))
         summary = agent_records.summary(self.factory, job)
         self.assertEqual(summary["best_attempt"], 1)
+        # This legacy workshop job keeps its original advice even on the selected proof.
+        selected = summary["attempts"][1]["findings"][0]
+        self.assertEqual(selected["verdict"], "concern")
+        self.assertFalse(selected["suggest_new_draft"])
         self.assertTrue(summary["attempts"][2]["findings"][0]["suggest_new_draft"])
         packet = self.base / "packet"
         human_review.prepare(self.factory, job, packet)

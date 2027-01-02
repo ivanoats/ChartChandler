@@ -5,13 +5,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from pypdf import PdfWriter
+from pypdf import PdfReader, PdfWriter
 from pypdf.generic import DecodedStreamObject
 from shapely import LineString
 
 from chart_chandler.agents import design
 from chart_chandler.contracts import ROOT, digest, save
-from chart_chandler.evaluate import atlas, diversity_marks, network_clearance as network, planned
+from chart_chandler.evaluate import atlas, diversity_marks, network_clearance as network, planned, print_stages
 from chart_chandler.intake import propose
 from chart_chandler.intake.bridge import drafts
 from chart_chandler.workflow import stages
@@ -29,7 +29,7 @@ class PressClearance(TestCase):
         self.root = Path(self.enterContext(TemporaryDirectory()))
 
     def offer(self, answers):
-        record = design.offer(propose(answers), self.root/"offer", explore=True)
+        record = design.offer(propose(answers), self.root/("offer-"+digest(answers)), explore=True)
         self.assertEqual(len(record["options"]), 3)
         for option in record["options"]:
             request = planned.binding(option["spec"])
@@ -37,12 +37,15 @@ class PressClearance(TestCase):
             self.assertEqual(request["answers"]["lettering"], "classic")
         return record["options"]
 
-    def render(self, spec):
+    def render(self, spec, repair=None):
         callbacks = stages(dict(hash="a"*64))
         paths = {key: self.root/digest(spec)/key for key in ("source", "design", "render")}
         for key, path in paths.items():
             path.mkdir(parents=True)
-            callbacks[key](spec, paths, path)
+            if key == "render":
+                callbacks[key](spec, paths, path, repair=repair)
+            else:
+                callbacks[key](spec, paths, path)
         art = paths["render"]
         controls = atlas.controls(spec, art, paths["source"])
         sheets = atlas.layout(spec, art, len(controls))
@@ -78,6 +81,31 @@ class PressClearance(TestCase):
             self.assertTrue(any("rows" in mark for sheet in sheets for mark in sheet["labels"]))
         return art, source, sheets, controls
 
+    def first_operator(self, art, *tokens):
+        with PdfReader(art/"atlas.pdf") as reader:
+            content = reader.pages[0].get_contents().get_data()
+        matches = [line for line in content.splitlines() if all(t in line for t in tokens)]
+        self.assertTrue(matches, tokens)
+        return matches[0]
+
+    def reject_change(self, spec, art, controls, original, replacement, reason):
+        # Check actual PDF ink, independently of manifest hashes or raster parity.
+        with TemporaryDirectory(dir=self.root) as folder:
+            altered = Path(folder)
+            save(altered/"run.json", atlas.read(art, "run.json"))
+            with PdfWriter(clone_from=art/"atlas.pdf") as writer:
+                page = writer.pages[0]
+                content = page.get_contents().get_data()
+                self.assertIn(original, content)
+                self.assertNotEqual(original, replacement)
+                stream = DecodedStreamObject()
+                stream.set_data(content.replace(original, replacement, 1))
+                page.replace_contents(stream)
+                writer.write(altered/"atlas.pdf")
+            with self.assertRaisesRegex(ValueError, reason):
+                sheets = atlas.print_sheets(altered, spec, len(controls))
+                atlas.check_marks(sheets, controls, spec["style"]["palette"])
+
     def test_crossings_before_and_after_and_forged_clearance(self):
         field = self.offer(brief())[0]
         spec = field["spec"]
@@ -93,12 +121,13 @@ class PressClearance(TestCase):
         for kind in ("stream_hits", "road_hits", "water_hits"):
             self.assertGreater(sum(m[kind] for m in measured), 0)
         self.assertTrue(any(s["leaders"] for s in sheets))
-        # Mutate actual ink operators, then inspect the printed marks without
-        # relying on the file digest or raster parity to catch the change.
-        wrapped = next(label for label in sheets[0]["labels"] if "rows" in label)
-        word = wrapped["rows"][0]["name"].encode().hex()
+        wrapped = [label for label in sheets[0]["labels"] if "rows" in label]
+        self.assertTrue(wrapped, "The first sheet must exercise a wrapped name")
+        word = wrapped[0]["rows"][0]["name"].encode().hex()
         first_row = f"<{word}> Tj".encode()
+        underline = self.first_operator(art, b"0.45 w", b" m ", b" l ")
         for original, replacement, reason in (
+                (underline, b"", "underline"),
                 (first_row, b"1 0 Td "+first_row, "centered line"),
                 (b"/Wash gs", b"", "background"),
                 (b"0.45 w", b"0.51 w", "underline"),
@@ -106,19 +135,7 @@ class PressClearance(TestCase):
                 (b"2.3 w", b"2.1 w", "road casing"),
                 (b"0.75 w", b"0.71 w", "leader")):
             with self.subTest(reason=reason):
-                altered = self.root/reason
-                altered.mkdir()
-                save(altered/"run.json", atlas.read(art, "run.json"))
-                with PdfWriter(clone_from=art/"atlas.pdf") as writer:
-                    page = writer.pages[0]
-                    content = page.get_contents().get_data()
-                    self.assertIn(original, content)
-                    stream = DecodedStreamObject()
-                    stream.set_data(content.replace(original, replacement, 1))
-                    page.replace_contents(stream)
-                    writer.write(altered/"atlas.pdf")
-                with self.assertRaisesRegex(ValueError, reason):
-                    atlas.print_sheets(altered, spec, len(controls))
+                self.reject_change(spec, art, controls, original, replacement, reason)
         # A matching manifest and the same press treatment cannot turn the
         # unprotected drawing into an eligible diversity specimen.
         run = atlas.read(art, "run.json")
@@ -144,16 +161,54 @@ class PressClearance(TestCase):
         task = dict(brief(), geography={"source": "copper-vale"}, layout="overview", page_budget=1)
         transit = self.offer(task)[2]
         self.assertEqual(transit["treatment"]["edition"], "transit")
-        _, _, sheets, _ = self.check_proof(transit)
+        art, _, sheets, controls = self.check_proof(transit)
         self.assertEqual(len(sheets[0]["labels"]), 8)
+        border = self.first_operator(art, b"0.45 w", b" re B ")
+        self.reject_change(transit["spec"], art, controls, border,
+                           border.replace(b" re B ", b" re f "), "press label background")
 
     def test_stream_only(self):
         task = brief()
         del task["road_clearance"]
         classic = self.offer(task)[1]
         self.assertEqual(classic["treatment"]["edition"], "classic")
-        art, _, _, _ = self.check_proof(classic)
+        art, _, sheets, controls = self.check_proof(classic)
         self.assertNotIn("road_clearance", atlas.read(art, "run.json")["versions"])
+        self.assertTrue(all("rows" not in label for label in sheets[0]["labels"]))
+        for changed, reason in ((b"/Sans 11 Tf", "edition stop type"), (b"/Strong 10 Tf", "stop size")):
+            with self.subTest(changed=changed):
+                self.reject_change(classic["spec"], art, controls, b"/Strong 11 Tf", changed, reason)
+
+    def test_backing_after_leader_repair(self):
+        repair = dict(placement="leaders", base="preferred",
+                      targets=[dict(sheet=1, feature="route-start", action="leaders")])
+        for combined in (False, True):
+            with self.subTest(combined=combined):
+                task = dict(brief(), geography={"source": "copper-vale"}, layout="overview", page_budget=1)
+                if not combined:
+                    del task["road_clearance"]
+                spec = self.offer(task)[0]["spec"]
+                art, _, sheets, controls = self.render(spec, repair)
+                self.assertEqual(atlas.read(art, "run.json")["versions"]["placement"], "leaders")
+                atlas.check_marks(sheets, controls, spec["style"]["palette"])
+                self.assertTrue(network.associations(sheets[0], controls[0])["Mill Gate"]["leader_pt"])
+                self.reject_change(spec, art, controls, b"/Wash gs", b"", "press label background")
+
+    def test_earlier_road_versions_only_for_ordinary_clearance(self):
+        plain = brief()
+        press = planned.binding(self.offer(plain)[0]["spec"])["answers"]
+        for version in ("3", "4"):
+            versions = dict(stream_clearance="1", road_clearance=version)
+            print_stages.check_versions(plain, versions)
+            with self.assertRaisesRegex(ValueError, "road clearance version"):
+                print_stages.check_versions(press, versions)
+
+    def test_partial_clearance_treatments_are_blocked(self):
+        stages = dict(imprint="neutral", pipeline="press", preparation="atlas", lettering="classic",
+                      rasterizer="pdfium")
+        for stage, value in stages.items():
+            with self.subTest(stage=stage), self.assertRaisesRegex(ValueError, "Stream clearance"):
+                print_stages.check_request(brief() | {stage: value})
 
     def test_unsupported_combinations_even_after_rebinding(self):
         spec = self.offer(brief())[0]["spec"]
