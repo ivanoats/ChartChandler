@@ -187,7 +187,7 @@ Live model experiments in **7.6** are paused. The [7.3 print designs](visual-job
 | 7.2 · Brief | Quoted requirements, questions, Studio confirmation and manual-entry parity on the [rehearsal](progress.md#phase-7--synthetic-print-rehearsal--2026-12-31) | Broader language, places and independent test cases |
 | 7.3 · Design | [Versioned print choices](adr/066-print-design-alternatives.md) with bounded design fields, PDF comparison and independent source checks | Reader preference and time savings belong to 7.6 |
 | 7.4 · Review | Replay of localized findings, a separate approved local capture path and stream interference reporting | Reliable detection on withheld faults and clean sheets |
-| 7.5 · Repair | Bounded label and leader moves with redraw, independent recheck and recovery | Approved changes to type, line weight, color and framing |
+| 7.5 · Repair | [Clearance-aware print alternatives](adr/067-press-clearance.md), alternate placement and leaders with independent recheck and fallback | Approved changes to type, line weight, color and framing |
 | 7.6 · Evidence | Paired synthetic screens, per-stop comparisons and a [withheld critic set](critic-holdout.md) with a vector baseline and [local recorder](critic-holdout.md#capture-a-local-critic) | Model performance on withheld cases, blind preference and human time per map |
 
 The [obstruction screen](critic-holdout.md) and [visual screen](visual-holdout.md) each pair 12 unseen maps containing known defects with clean controls. The second measures ambiguous stop association and weak route hierarchy without giving the critic coordinates. The [route competition screen](route-competition.md) adds 16 pairs with one fixed legend and a specific leg and competing layer to identify. The [open critique](open-map-judgment.md) asks for one priority across three route families without naming the defects. The [geographic context study](geographic-context.md) measures the actual point choice while holding label position fixed. Measure missed defects, wrong targets and false alarms before attempting repair. A separate repair comparison must check new faults and retained improvements. Each model needs its own approved proposal and USD cap. Keep the same assignment and prompts across models, with one isolated turn per map. Compare results only after both lists finish.
@@ -250,7 +250,7 @@ Today a requester fills in a form, and the [planner](intake.md) deliberately doe
 
 ### 7.3 Design agent
 
-Implemented for standard synthetic print briefs with local rules. [Compare designs](visual-jobs.md#compare-print-designs) for two tasks at the same scale. The existing default stays available. The expanded policy preserves all names and layers, varies the trail casing and label strategy, and keeps the centerline fixed. Requests for experimental clearance stay on their separate path.
+Implemented for standard synthetic print briefs with local rules. [Compare designs](visual-jobs.md#compare-print-designs) for two tasks at the same scale. The existing default stays available. The expanded policy preserves all names and layers, varies the trail casing and label strategy, and keeps the centerline fixed. A print brief can require stream clearance or combined road and stream clearance in every alternative.
 
 - It fills in a design schema: page composition, palette, type sizes, line weights, symbols, emphasis and label priority. Each field has a permitted range. It cannot return coordinates, shapes, drawing code or new text for the map.
 - It gives a reason for each choice, tied to the reader's task.
@@ -276,7 +276,9 @@ Automate more of the review as the results in 7.6 justify it. A fault the agent 
 
 ### 7.5 Repair agent
 
-Today the worker can only move labels, using a fixed policy. This agent picks a fix for a failed check or a review finding.
+The replay worker can pick alternate positions or leaders after a failed placement check or a localized review finding. Both moves now work on print alternatives with [road and stream clearance](adr/067-press-clearance.md). An unresolved concern on the selected sheet can prompt a fresh draft. The current grant fixes type, line weight, color and frame position. Expanding those ranges requires a separate approval decision.
+
+The full target follows.
 
 - It chooses from a fixed list of moves: reposition a label, add a leader, or change a text size, line weight, color or frame position within the approved range. It cannot delete a feature, rename it, move it or hide it.
 - Only faults that a listed move can fix reach it. Missing data, wrong geography, rights problems and mislabeled leaders still block the job.

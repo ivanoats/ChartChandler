@@ -478,3 +478,22 @@ The focused suite passed 20 tests across diagnostics, migration, pruning, indepe
 [ADR-065](adr/065-worker-maintenance.md) explains the privacy, retention and single-host assumptions. The review tests use simulated decisions. They do not close the human review gate.
 
 Follow-up checks cover a competing opener at the draft WAL transition, a mixed pre-review ledger, an embedded NUL in a review folder name and the distinction between repair and later verification failures. All 30 focused migration, diagnostic and review tests passed. A missing receipt table still blocks any review-capable or unknown job version.
+
+## Phase 7.5 · Print alternatives and clearance · 2027-01-01
+
+After #61 and #62, [ADR-067](adr/067-press-clearance.md) connects the design offer to road and stream placement. A4 checked painted labels, A6 read the PDFs against independent source controls, and A7 exercised the worker. The first end-to-end run found that combining both sets of explanations exceeded a MapPlan assumption's 1,024-character limit. The new treatment now fits that limit. Replaying the two previous offers reproduced their design records, drafts and specimen PDFs byte for byte.
+
+The [offline comparison](visual-jobs.md#compare-print-designs) ran 12 Juniper Wash jobs for two tasks at 1:30,000 with two sheets per job. Both woodland requests included water. All six joint designs passed machine checks on the first rendering. All 12 jobs stopped for review. Each set of three had three effective designs under E3.
+
+| Task and edition | Names over streams, ordinary → joint | Joint leaders | Joint length in pt | Joint leader contacts with streams |
+| --- | --- | --- | --- | --- |
+| Crossings, Field | 4 → 0 | 4 | 86.9 | 0 |
+| Crossings, Classic | 7 → 0 | 2 | 70.2 | 0 |
+| Crossings, Transit | 5 → 0 | 4 | 190.1 | 1 |
+| Woodland, Alpine | 5 → 0 | 4 | 190.1 | 1 |
+| Woodland, Field | 10 → 0 | 4 | 190.1 | 1 |
+| Woodland, Classic | 5 → 0 | 4 | 185.1 | 1 |
+
+Each row counts 11 printed names including backgrounds. With joint clearance none touched roads, streams or open water. Leader contacts with streams rose from two to four. No joint leader crossed a road or touched open water. On the first Classic woodland sheet, the search reached its limit with a valid layout and retained it. Ordinary offers can use a different placement engine. In a separate Field first-render comparison holding classic placement fixed, A6 found eight text boxes touching stream centerlines, one touching a road centerline and two touching water before clearance. All three counts fell to zero. The older 16-layout regression suite retained 16 centerline contacts across 28 sheets and 146 names.
+
+The scripted Copper Vale replay restored a planted overlap to a passing layout with alternate positions. A later leader changed just the targeted page. An unresolved concern preserved the earlier eligible proof and prompted a new draft. A repeat, a feature edit and a clearance change were refused. These checks used disposable approvals and no live models. They establish neither a human preference nor permission to release a map.

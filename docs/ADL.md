@@ -243,3 +243,7 @@ The owner confirmed the software user approves the proposed models and one combi
 ## Worker maintenance
 
 [ADR-065](adr/065-worker-maintenance.md) proposes versioned registries, private worker diagnostics, exclusive review export and confirmation of exact interrupted enqueue folders.
+
+## Print alternatives and clearance · 2027-01-01
+
+[ADR-067](adr/067-press-clearance.md) proposes carrying explicit clearance requirements through print design, approval and repair. The evaluator checks painted label edges and actual casings. An unresolved concern on the selected proof calls for a new draft if the reader wants a change outside the remaining moves.
