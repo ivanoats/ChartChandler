@@ -458,3 +458,5 @@ The owner then named their own OpenLayers trail site for a trial. It raised one 
 The [fixed-offset study](geographic-context.md) tests which point a reader associates with one name. It uses island and woodland triplets, mirrored extensions and aligned controls. The printer checked 10,000 development layouts. A6 verified 320 development sheets and added rejection tests for a shift away from the other point. The replay pin now includes the response validator.
 
 All 19 focused offline tests passed. The study reports paired transitions so uncertainty changing to an incorrect choice stays visible. [ADR-064](adr/064-geographic-context.md) records the limits. Retain the original revision for older assignments and keep model evidence private.
+
+Review added a second reference based on visible connections and bounded how far a patch can grow. Version 2 separates transitions to and from uncertainty, reports accuracy among left and right responses and identifies malformed replies containing a recognized choice. All 25 focused tests passed. The export test checks separate sheet folders and absence of PNG metadata.

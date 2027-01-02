@@ -78,7 +78,7 @@ def _patches(page, layout, family):
             for mark in marks), "Wrong grouping patch count or style")
     patches = [Polygon(mark["pts"]) for mark in marks]
     require(all(p.is_valid and FRAME.covers(p) for p in patches)
-            and patches[0].distance(patches[1]) >= 1, "Invalid or touching patches")
+            and patches[0].distance(patches[1]) >= 3, "Invalid or insufficiently separated patches")
     patches.sort(key=lambda p: p.distance(layout.dots[0]))
     require(all(p.covers(dot.buffer(6)) for p, dot in zip(patches, layout.dots, strict=True)),
             "Expected one point in each patch")
@@ -158,9 +158,10 @@ def _replay(neutral, variant, old, new):
     return raster(result.getvalue(), 0, DPI)
 
 
-def _check_grouping(image, layout, fill, connected):
+def _connections(image, layout, fill):
     """Flood the printed fill next to each point, testing for a path to the name."""
     name = layout.mask.centroid
+    connected = set()
     for i, point in enumerate(layout.dots):
         copy = image.copy()
         start = (round(point.x * 2), round(point.y * 2) + (13 if name.y > point.y else -13))
@@ -168,7 +169,26 @@ def _check_grouping(image, layout, fill, connected):
         token = (255, 0, 255)
         ImageDraw.floodfill(copy, start, token, thresh=8)
         near = copy.crop(tuple(round(v) for v in _pixels(layout.mask.buffer(2))))
-        require((token in near.get_flattened_data()) == (i == connected), "Unexpected visible grouping")
+        if token in near.get_flattened_data():
+            connected.add(i)
+    return connected
+
+
+def grouped(pdf: bytes, family: str) -> str:
+    """Choose a point solely by a visible fill path on this page, abstaining for zero or two paths."""
+    require(family in GUIDES, "Unknown context family")
+    layout, _ = _read(pdf, family)
+    connected = _connections(_visible(pdf, layout), layout, GUIDES[family][2])
+    return SIDES[connected.pop()] if len(connected) == 1 else "unsure"
+
+
+def _check_extension(base, patch, mask):
+    require(patch.covers(mask) and base.difference(patch).area < .05,
+            "Patch must extend behind the whole name")
+    # Limit both total additional ink and long, narrow excursions away from the name.
+    growth = patch.difference(base)
+    require(1500 <= growth.area <= 2200, "Unexpected patch growth area")
+    require(mask.centroid.buffer(54).covers(growth), "Patch growth too far from name")
 
 
 def verify(pages: dict[str, bytes], family: str, target: str, control: bool, *, below: bool | None = None) -> str:
@@ -188,7 +208,7 @@ def verify(pages: dict[str, bytes], family: str, target: str, control: bool, *, 
     require(all(shape.distance(layout.mask) > 1 for shape in base), "Name touches neutral patch")
     fill = GUIDES[family][2]
     original = _visible(pages["neutral"], layout)
-    _check_grouping(original, layout, fill, None)
+    require(not _connections(original, layout, fill), "Unexpected visible grouping")
     if control:
         return layout.name
 
@@ -198,13 +218,12 @@ def verify(pages: dict[str, bytes], family: str, target: str, control: bool, *, 
         other, patches = _read(pdf, family)
         require(other == layout and patches[1-i] == base[1-i], "Point, name or opposite patch changed")
         patch = patches[i]
-        require(patch.covers(layout.mask) and base[i].difference(patch).area < .05,
-                "Patch must extend behind the whole name")
+        _check_extension(base[i], patch, layout.mask)
         image = _visible(pdf, layout)
         _check_foreground(original, image, layout)
         require(ImageChops.difference(_replay(pages["neutral"], pdf, base[i], patch), image).getbbox() is None,
                 "Unexpected pixels outside patch substitution")
-        _check_grouping(image, layout, fill, i)
+        require(_connections(image, layout, fill) == {i}, "Unexpected visible grouping")
         extended[i] = patch
     _mirror(*extended, layout)
     return layout.name

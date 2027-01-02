@@ -14,6 +14,11 @@ ANSWER_FIELDS = {"id", "sha256", "choice"}
 OUTCOMES = ("correct", "wrong", "unsure", "invalid", "missing")
 
 
+def index_records(records):
+    """Index raw replies by packet ID before decoding the individual choices."""
+    return _index(records, {"id", "sha256", "reply"})
+
+
 def _assignment(cases):
     """Require complete triplets and one separate control per family and target side."""
     pins, groups, identities = set(), {}, {}
@@ -62,19 +67,32 @@ def _outcome(case, reply):
 
 
 def _counts(rows):
+    """Report all assigned accuracy and, separately, accuracy given a left or right choice."""
     outcomes = Counter(row["outcome"] for row in rows)
     choices = Counter(row["choice"] for row in rows)
+    committed = outcomes["correct"] + outcomes["wrong"]
     return dict(total=len(rows), accuracy=outcomes["correct"] / len(rows),
+                committed_accuracy=outcomes["correct"] / committed if committed else None,
                 **{key: outcomes[key] for key in OUTCOMES}, **{side: choices[side] for side in SIDES})
 
 
 def _changes(neutral, variant):
-    """Changes in assigned accuracy include nonanswers. Count actual side switches separately."""
+    """Measure every change from neutral to this treatment.
+
+    Gains and losses include nonanswers. Separate committed side switches,
+    changes to or from unsure and changes involving missing or invalid replies.
+    Missing to invalid counts once. Unchanged nonresponses do not count.
+    """
     counts = Counter((before, variant[group]) for group, before in neutral.items())
     gains = sum(n for (a, b), n in counts.items() if a != "correct" and b == "correct")
     losses = sum(n for (a, b), n in counts.items() if a == "correct" and b != "correct")
+    nonresponses = ("missing", "invalid")
+    changes = sum(n for (a, b), n in counts.items() if a != b and (a in nonresponses or b in nonresponses))
     return dict(total=len(neutral), gains=gains, losses=losses, persistent_correct=counts["correct", "correct"],
                 wrong_way_switches=counts["correct", "wrong"], corrections=counts["wrong", "correct"],
+                unsure_to_wrong=counts["unsure", "wrong"], wrong_to_unsure=counts["wrong", "unsure"],
+                unsure_to_correct=counts["unsure", "correct"], correct_to_unsure=counts["correct", "unsure"],
+                nonresponse_changes=changes,
                 net_change=gains - losses, accuracy_delta=(gains - losses) / len(neutral),
                 matrix=[dict(before=a, after=b, count=n) for (a, b), n in sorted(counts.items())])
 

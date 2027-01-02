@@ -2,7 +2,7 @@
 from itertools import product
 from unittest import TestCase
 
-from chart_chandler.evaluate.context_score import score
+from chart_chandler.evaluate.context_score import index_records, score
 
 
 def assignment(n=3):
@@ -18,6 +18,14 @@ def assignment(n=3):
 
 
 class ContextScore(TestCase):
+    def test_raw_records_keep_one_reply_per_packet(self):
+        record = dict(id="a" * 24, sha256="b" * 64, reply=None)
+        self.assertEqual(index_records([record]), {record["id"]: record})
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            index_records([record, dict(record, reply={"choice": "left"})])
+        with self.assertRaises(ValueError):
+            index_records([dict(record, choice="left")])
+
     def test_practice_study_and_standalone_controls(self):
         for n, mode in ((1, "practice"), (3, "study")):
             key, answers = assignment(n)
@@ -53,7 +61,8 @@ class ContextScore(TestCase):
         result = score(key, answers)
         self.assertEqual([r["outcome"] for r in result["cases"][:4]], ["unsure", "invalid", "correct", "invalid"])
         self.assertEqual(result["by_condition"]["supporting"],
-                         dict(total=4, correct=1, wrong=0, unsure=1, invalid=1, missing=1, accuracy=.25, left=0, right=1))
+                         dict(total=4, correct=1, wrong=0, unsure=1, invalid=1, missing=1,
+                              accuracy=.25, committed_accuracy=1, left=0, right=1))
         shift = result["transitions"]["supporting"]
         self.assertEqual((shift["losses"], shift["wrong_way_switches"], shift["accuracy_delta"]), (2, 0, -.5))
         gain = result["transitions"]["opposing"]
@@ -61,6 +70,34 @@ class ContextScore(TestCase):
         self.assertIn(dict(before="unsure", after="correct", count=1), gain["matrix"])
         self.assertEqual(result["controls"]["accuracy"], .75)
         self.assertEqual(score(key, [])["by_condition"]["neutral"]["missing"], 4)
+
+    def test_distinguish_changed_certainty_from_a_switch_between_markers(self):
+        key, answers = assignment(1)
+        # All four ambiguous groups change whether a side was chosen.
+        for i, (before, after) in enumerate((("unsure", "right"), ("left", "unsure"),
+                                            ("unsure", "left"), ("right", "unsure"))):
+            answers[4*i]["choice"] = before
+            answers[4*i+1]["choice"] = after
+        report = score(key, answers)
+        shift = report["transitions"]["supporting"]
+        self.assertEqual((shift["unsure_to_wrong"], shift["wrong_to_unsure"]), (1, 1))
+        self.assertEqual((shift["unsure_to_correct"], shift["correct_to_unsure"]), (1, 1))
+        self.assertEqual((shift["wrong_way_switches"], shift["corrections"], shift["nonresponse_changes"]), (0, 0, 0))
+        self.assertEqual(report["by_condition"]["supporting"]["committed_accuracy"], .5)
+        self.assertEqual(report["by_condition"]["supporting"]["accuracy"], .25)
+        self.assertEqual(report["by_family"]["island"]["transitions"]["supporting"]["unsure_to_correct"], 0)
+        self.assertEqual(report["by_family"]["island"]["by_condition"]["supporting"]["committed_accuracy"], 0)
+
+    def test_nonresponses_count_only_changed_outcomes(self):
+        key, answers = assignment(1)
+        # Missing to invalid, invalid to invalid, missing to missing, invalid to unsure.
+        replies = [dict(answers[i], choice=None) for i in (1, 4, 5, 12)]
+        replies.append(dict(answers[13], choice="unsure"))
+        report = score(key, replies)
+        self.assertEqual(report["transitions"]["supporting"]["nonresponse_changes"], 2)
+        self.assertEqual(report["transitions"]["opposing"]["nonresponse_changes"], 2)
+        self.assertIsNone(report["by_condition"]["supporting"]["committed_accuracy"])
+        self.assertIsNone(report["controls"]["committed_accuracy"])
 
     def test_responses_must_bind_one_to_one(self):
         key, answers = assignment()

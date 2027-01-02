@@ -9,6 +9,8 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
+from PIL import Image
+
 from chart_chandler.contracts import digest
 from scripts import context_holdout as study
 from scripts.critic_holdout import read
@@ -37,6 +39,11 @@ class ContextPackets(TestCase):
             self.assertEqual(baseline["controls"]["correct"], 4)
             for group in baseline["by_condition"].values():
                 self.assertEqual(group["correct"], 12)
+            grouping = read(root / "private/grouping.json")
+            self.assertEqual(grouping["by_condition"]["neutral"]["unsure"], 12)
+            self.assertEqual(grouping["by_condition"]["opposing"]["wrong"], 12)
+            self.assertEqual(grouping["by_condition"]["supporting"]["correct"], 12)
+            self.assertEqual(grouping["controls"]["unsure"], 4)
             export = root.parent / "out"
             study.export(root, pin, export)
             self.assertEqual(len(list(export.iterdir())), 40)
@@ -46,6 +53,8 @@ class ContextPackets(TestCase):
             for row in key:
                 folder = export / row["id"]
                 self.assertEqual({p.name for p in folder.iterdir()}, {"question.json", "map.png"})
+                with Image.open(folder / "map.png") as image:
+                    self.assertFalse(image.info)
                 packet = read(folder / "question.json")
                 self.assertEqual(packet.keys(), {"id", "sha256", "request", "image_sha256"})
                 self.assertEqual(packet["request"], study.REQUEST)
@@ -67,6 +76,7 @@ class ContextPackets(TestCase):
             rows.pop()
             result = study.grade(root, pin, rows)
             self.assertEqual(result["records_sha256"], digest(rows))
+            self.assertEqual(result["valid_choice_but_malformed_reply"], [rows[2]["id"]])
             self.assertEqual(result["report"]["mode"], "practice")
             counts = Counter(c["outcome"] for c in result["report"]["cases"])
             self.assertEqual(counts, {"correct": 12, "invalid": 2, "unsure": 1, "missing": 1})
@@ -77,7 +87,7 @@ class ContextPackets(TestCase):
             for module in (study.context_ink, study.contracts):
                 with patch.object(module, "__file__", __file__), self.assertRaisesRegex(ValueError, "source"):
                     study.packets.check(root, pin, screen=study.Protocol())
-            next(root.glob("maps/*/map.png")).write_bytes(b"changed")
+            (root / "maps" / key[0]["id"] / "map.png").write_bytes(b"changed")
             with self.assertRaisesRegex(ValueError, "Set changed"):
                 study.grade(root, pin, rows)
 

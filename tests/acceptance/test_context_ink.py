@@ -5,16 +5,19 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
+from PIL import ImageDraw
 from reportlab.pdfgen.canvas import Canvas
 
-from chart_chandler.evaluate.context_ink import nearest, verify
+from chart_chandler.evaluate.context_ink import grouped, nearest, verify
 from chart_chandler.pdf_support import raster
 from chart_chandler.renderers.print.context import render
 
 
-def _island(canvas, sign, extend):
-    reach, height = (17.5, 36) if extend else (-19, 12)
-    points = [(-43, -12), (-19, -12), (-19, 5), (reach, 9), (reach, height), (-43, height)]
+def _island(canvas, sign, extend, reach, height, spike):
+    if not extend:
+        reach, height, spike = -21, 12, 0
+    points = [(-43, -12), (-21, -12), (-21, 5), (reach, 9), (reach, height), (-43, height),
+              (-43-spike, height-1), (-43, height-2)]
     outline = canvas.beginPath()
     for i, (x, y) in enumerate(points):
         draw = outline.lineTo if i else outline.moveTo
@@ -26,7 +29,8 @@ def _island(canvas, sign, extend):
     canvas.drawPath(outline, fill=1, stroke=1)
 
 
-def plate(grow=0, *, x=227.5, gap=62, hide=None, title="Island waters", guide="Beacon", line=90):
+def plate(grow=0, *, x=227.5, gap=62, hide=None, title="Island waters", guide="Beacon", line=90,
+          reach=17.5, height=36, spike=0):
     out = BytesIO()
     c = Canvas(out, pagesize=(460, 330), invariant=1, trimBox=(9, 9, 451, 321), bleedBox=(0, 0, 460, 330))
     c.setFont("Helvetica-Bold", 23)
@@ -36,7 +40,7 @@ def plate(grow=0, *, x=227.5, gap=62, hide=None, title="Island waters", guide="B
     c.drawString(278, 32, "Fictional guide / Not to scale")
     c.line(50, line, 100, 90)
     for sign in (1, -1):
-        _island(c, sign, sign == grow)
+        _island(c, sign, sign == grow, reach, height, spike)
     c.setLineWidth(2)
     c.setFillColorRGB(1, 1, 1)
     c.setStrokeColor("#243744")
@@ -67,6 +71,31 @@ class ContextInk(TestCase):
         self.assertEqual(verify(dict(neutral=plate(x=261)), "island", "right", True), "Elm")
         with self.assertRaisesRegex(ValueError, "Tied point"):
             nearest(plate(x=230))
+
+    def test_limit_patch_separation_extent_and_growth(self):
+        for params, message in ((dict(reach=19), "separated"), (dict(height=48), "growth area"),
+                                (dict(spike=25), "too far")):
+            with self.subTest(params=params), self.assertRaisesRegex(ValueError, message):
+                verify(triplet(**params), "island", "left", False)
+
+    def test_grouping_uses_only_visible_reachability(self):
+        sheets = triplet()
+        self.assertEqual([grouped(pdf, "island") for pdf in sheets.values()], ["unsure", "left", "right"])
+        self.assertEqual(grouped(plate(1, hide="bridge"), "island"), "unsure")
+        self.assertEqual(grouped(plate(x=261), "island"), "unsure")
+        with self.assertRaisesRegex(ValueError, "family"):
+            grouped(sheets["neutral"], "unknown")
+
+    def test_double_connection_abstains_and_invalidates_assignment(self):
+        pages = triplet()
+        joined = raster(pages["neutral"], 0, 144)
+        draw = ImageDraw.Draw(joined)
+        for x in (398, 522):
+            draw.line([(x, 344), (455, 359)], fill=(246, 240, 217), width=5)
+        with patch("chart_chandler.evaluate.context_ink.raster", return_value=joined):
+            self.assertEqual(grouped(pages["neutral"], "island"), "unsure")
+            with self.assertRaisesRegex(ValueError, "visible grouping"):
+                verify(pages, "island", "left", False)
 
     def test_missing_wrong_or_unmatched_conditions(self):
         pages = triplet()
@@ -124,3 +153,7 @@ class ContextInk(TestCase):
                         pages = {f.stem: f.read_bytes() for f in folder.glob("*.pdf")}
                     self.assertTrue(verify(pages, family, target, control, below=bool(seed % 2)))
                     self.assertTrue(all(nearest(pdf) == target for pdf in pages.values()))
+                    rival = "left" if target == "right" else "right"
+                    choices = {"neutral": "unsure", "supporting": target, "opposing": rival}
+                    for key, pdf in pages.items():
+                        self.assertEqual(grouped(pdf, family), choices[key])

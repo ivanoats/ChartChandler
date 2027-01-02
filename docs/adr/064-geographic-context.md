@@ -10,7 +10,7 @@ The [open critique](063-open-map-judgment.md) asks which issue matters most. A r
 
 Use [matched triplets](../geographic-context.md) and ask directly which point the name identifies. Provide a way to express uncertainty. Keep the two symbols and one name in exactly the same positions throughout each triplet. A local area can extend behind the name from the intended point, from its neighbor or from neither. A separate control aligns the name with one point. A6 checks visible grouping and fixed offsets before the operator releases an image.
 
-Score changes in answers within each triplet. Distinguish wrong choices from uncertainty, retain missing and invalid responses and compare both changes against the neutral image. The private assignment and all observations remain local except for individually authorized synthetic inputs under [ADR-045](045-paid-model-access.md).
+Compare two single-sheet rules. One picks the nearest point. The other follows the visible fill to the label and abstains without a unique connection. Score changes in answers within each triplet. Distinguish wrong choices from uncertainty, retain missing and invalid responses and compare both changes against the neutral image. The private assignment and all observations remain local except for individually authorized synthetic inputs under [ADR-045](045-paid-model-access.md).
 
 ## Limits
 
