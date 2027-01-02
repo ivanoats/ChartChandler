@@ -95,3 +95,16 @@ class WorkerDiagnostics(unittest.TestCase):
             self.worker.run(job, stages(), verify=lambda *_: False)
         self.assertNotIn("failure", self.worker.status(job))
         self.assertEqual(self.worker.run(job, stages(), verify=verify)["state"], "PACKAGED")
+
+    def test_invalid_diagnostic_details_never_return_the_payload(self):
+        for raw in ("private", '{"type":"private"}', 'null', "[]"):
+            self.assertEqual(diagnostics.event(dict(detail="failure-v1:" + raw)),
+                             dict(detail="Unreadable worker diagnostic"))
+
+    def test_orphan_file_limit_preserves_first_failure_reason(self):
+        job = self.worker.enqueue(self.spec, APPROVAL)
+        for i in range(8):
+            (self.root / job / f"failure-{i}.json").touch()
+        result = self.worker.run(job, stages(), verify=lambda *_: False)
+        self.assertIsNone(result["failure"]["diagnostic"])
+        self.assertEqual(result["failure"]["message"], "input or approval mismatch")

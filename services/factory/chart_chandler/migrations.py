@@ -41,7 +41,7 @@ def _legacy_gap(db, name, existing):
         return True
     # Pre-review installations did not have these tables. Never reconstruct a
     # potentially lost receipt table in a ledger that could contain reviews.
-    if name == "owner_reviews" and "jobs" in existing:
+    if name == "owner_reviews" and existing.keys() in ({"jobs", "events"}, {"jobs", "events", "event_cursor"}):
         return db.execute("SELECT 1 FROM jobs WHERE version <> '0.1' LIMIT 1").fetchone() is None
     return name == "revision_links" and existing.keys() <= {"drafts", "approvals"}
 

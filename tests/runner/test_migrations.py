@@ -111,6 +111,17 @@ class RegistryMigration(TestCase):
                 self.assertEqual(version(db), 1)
                 self.assertEqual(db.execute("PRAGMA integrity_check").fetchone(), ("ok",))
 
+    def test_only_known_legacy_tables_may_lack_receipts(self):
+        Runner(self.root)
+        with closing(sqlite3.connect(self.jobs, isolation_level=None)) as db:
+            db.execute("PRAGMA user_version=0")
+            db.execute("DROP TABLE owner_reviews")
+            db.execute("CREATE TABLE other (a TEXT)")
+        with self.assertRaisesRegex(ValueError, "owner_reviews"):
+            Runner(self.root)
+        with closing(sqlite3.connect(self.jobs)) as db:
+            self.assertEqual(version(db), 0)
+
     def test_future_or_incomplete_database_is_unchanged(self):
         for setup in ("PRAGMA user_version=2", "CREATE TABLE jobs (id TEXT)", "PRAGMA user_version=1"):
             for path, constructor, arg in [(self.jobs, Runner, self.root), (self.drafts, DraftStore, self.drafts)]:

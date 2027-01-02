@@ -318,6 +318,23 @@ class OwnerReview(unittest.TestCase):
         self.assertEqual(result["successor"]["draft_id"], draft["id"])
         self.assertEqual(invoke("review", draft["id"])["revision"], result["successor"])
 
+    def test_decision_cannot_commit_between_final_read_and_publication(self):
+        publish = review._publish
+
+        def compete(*args):
+            db = sqlite3.connect(self.factory.jobs.path, timeout=0)
+            try:
+                db.execute("INSERT INTO owner_reviews VALUES(?,?,?,?)", (self.job, "test", b"", "test"))
+                with self.assertRaisesRegex(sqlite3.OperationalError, "locked"):
+                    db.commit()
+            finally:
+                db.close()
+            publish(*args)
+
+        with patch.object(review, "_publish", side_effect=compete):
+            self.prepare("reject")
+        self.assertTrue(self.packet.is_dir())
+
     def test_protect_other_jobs_and_recover_failed_export(self):
         alias = self.root / "alias"
         alias.symlink_to(self.runs / self.repeat / "attempts")

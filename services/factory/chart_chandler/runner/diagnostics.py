@@ -9,7 +9,7 @@ import subprocess
 from uuid import uuid4
 
 from .maintenance import directory_fd
-from .policies import Blocked
+from .policies import AGENT_STAGES, Blocked
 
 _PREFIX = "failure-v1:"
 _PACKAGE = Path(__file__).parent.parent
@@ -47,7 +47,7 @@ def _summary(error):
     # into the standalone worker, which must run without site packages.
     if type(error).__name__ == "MissingAnswer":
         return "MissingAnswer", "Supply the saved answer for this request."
-    kind = next(cls for cls in _HINTS if isinstance(error, cls))
+    kind = next((cls for cls in _HINTS if isinstance(error, cls)), Exception)
     args = BaseException.args.__get__(error)
     message = args[0] if len(args) == 1 and type(args[0]) is str and args[0] in _REASONS else _HINTS[kind]
     return kind.__name__, message
@@ -69,14 +69,17 @@ def _frames(error):
     return list(frames)
 
 
-def _save(runs, job, record):
+def _save(runs, job, payload):
     if not re.fullmatch(r"[0-9a-f]{32}", job):
         return None
     name = f"failure-{uuid4().hex}.json"
     with directory_fd(runs) as root, directory_fd(job, root) as folder:
+        # A process exit before the terminal commit can leave unbound files.
+        if sum(item.startswith("failure-") for item in os.listdir(folder)) >= 8:
+            return None
         fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=folder)
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            json.dump(record, stream, indent=2)
+            json.dump(payload, stream, indent=2)
             stream.flush()
             os.fsync(stream.fileno())
         os.fsync(folder)
@@ -95,11 +98,27 @@ def record(runs, job, stage, error):
     return _PREFIX + json.dumps(dict(summary, diagnostic=name))
 
 
+def _safe_failure(data):
+    if not isinstance(data, dict) or data.keys() != {"stage", "type", "message", "diagnostic"}:
+        return False
+    name = data["diagnostic"]
+    return (data["stage"] in {*AGENT_STAGES, "validation", "verification", "repair"}
+            and data["type"] in {cls.__name__ for cls in _HINTS} | {"MissingAnswer"}
+            and data["message"] in (_REASONS | set(_HINTS.values()) | {"Supply the saved answer for this request."})
+            and (name is None or re.fullmatch(r"failure-[0-9a-f]{32}\.json", name)))
+
+
 def event(row):
     """Preserve the legacy detail string for event consumers."""
     result = dict(row)
     detail = result.get("detail")
     if isinstance(detail, str) and detail.startswith(_PREFIX):
-        failure = json.loads(detail.removeprefix(_PREFIX))
-        result.update(detail=failure["type"], failure=failure)
+        try:
+            failure = json.loads(detail.removeprefix(_PREFIX))
+            if not _safe_failure(failure):
+                raise ValueError("Invalid diagnostic")
+        except (ValueError, TypeError, RecursionError):
+            result["detail"] = "Unreadable worker diagnostic"
+        else:
+            result.update(detail=failure["type"], failure=failure)
     return result

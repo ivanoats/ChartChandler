@@ -6,6 +6,7 @@ are untrusted copies. The job ledger holds the decision and its evidence pins.
 from contextlib import ExitStack
 import ctypes
 from datetime import datetime, timezone
+import errno
 import hashlib
 import json
 import os
@@ -21,6 +22,7 @@ from .intake.bridge import drafts
 from .intake.request import read_requirements
 from .review_form import html
 from .runner import _checked, _hashes
+from .runner.maintenance import directory_fd
 from .runner.review_inputs import recheck_files, verified
 
 DIMENSIONS = ("geographic_integrity", "cartographic_craft", "aesthetic_quality", "communication_effectiveness")
@@ -109,25 +111,28 @@ def _lineage(factory, db, current):
     return link
 
 
-def _publish(source, destination):
-    """Atomic, same-volume rename. An empty directory is also someone else's export."""
+def _publish(parent_fd, source, destination):
+    """Publish within the checked directory. Even an empty destination is protected."""
     libc = ctypes.CDLL(None, use_errno=True)
-    names = (os.fsencode(source), os.fsencode(destination))
     if sys.platform == "darwin":
-        result = libc.renamex_np(*names, 4)  # RENAME_EXCL
+        operation, flag = libc.renameatx_np, 4  # RENAME_EXCL
     elif sys.platform == "linux" and hasattr(libc, "renameat2"):
-        result = libc.renameat2(-100, names[0], -100, names[1], 1)  # AT_FDCWD, RENAME_NOREPLACE
+        operation, flag = libc.renameat2, 1  # RENAME_NOREPLACE
     else:
-        raise RuntimeError("Atomic review export requires renamex_np or renameat2")
-    if result:
+        raise RuntimeError("Atomic review export requires renameatx_np or renameat2")
+    operation.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+    operation.restype = ctypes.c_int
+    if operation(parent_fd, os.fsencode(source), parent_fd, os.fsencode(destination), flag):
         error = ctypes.get_errno()
+        if error in (errno.ENOSYS, errno.ENOTSUP, errno.EINVAL):
+            raise RuntimeError("Choose a filesystem with exclusive rename support")
         raise OSError(error, os.strerror(error))
 
 
 def prepare(factory, job, directory, *, repeat=None):
     """Create an unsigned packet. Never write into a candidate or replace an export."""
     directory = Path(directory)
-    with factory.jobs.snapshot() as db:
+    with ExitStack() as stack, factory.jobs.snapshot() as db:
         _require(not _saved(db, job), "This candidate has a decision. Use review-status for its receipt.")
         current, other = _pair(factory, db, job, repeat)
         revision = _lineage(factory, db, current)
@@ -136,6 +141,7 @@ def prepare(factory, job, directory, *, repeat=None):
         # Check physical ancestors too, including case aliases on macOS.
         root = factory.jobs.runs
         parent = directory.parent.resolve(strict=True)
+        parent_fd = stack.enter_context(directory_fd(parent))
         for ancestor in (parent, *parent.parents):
             if ancestor.parent.samefile(root):
                 if db.execute("SELECT 1 FROM jobs WHERE id=?", (ancestor.name.lower(),)).fetchone():
@@ -152,9 +158,12 @@ def prepare(factory, job, directory, *, repeat=None):
                 with (staging / name).open("xb") as out:
                     out.write(data)
             _require(_hashes(staging) == _expected(current, files), "Review export changed")
+            _require(os.path.samestat(parent.stat(), os.fstat(parent_fd)), "Export parent changed")
+            # In the jobs rollback journal this SELECT holds a shared lock
+            # until after publication. A competing decision cannot commit.
             with factory.jobs._read() as live:
                 _require(not _saved(live, job), "This candidate received a decision during export")
-                _publish(staging, parent / directory.name)
+                _publish(parent_fd, staging.name, directory.name)
     return dict(job=job, file=str(directory/"review.html"), can_approve=can_approve,
                 binding=current["binding"], repeat=repeat, revision=revision)
 

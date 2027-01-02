@@ -7,7 +7,7 @@ chart-chandler status JOB_ID
 chart-chandler events JOB_ID
 ```
 
-For an exception, look for `failure.stage`, `type`, `message` and `diagnostic`. The last field names a file directly under `runs/JOB_ID/`. It contains up to 32 stack frames with package-relative locations and line numbers. External frames omit names and paths. A null filename means the file could not be saved. Check permissions and free space. The original exception class or its safe category is still available in event detail. A normal stop for human review has no failure trace.
+For an exception, look for `failure.stage`, `type`, `message` and `diagnostic`. The last field names a file directly under `runs/JOB_ID/`. It contains up to 32 stack frames with package-relative locations and line numbers. External frames omit names and paths. A null filename means the file could not be saved. Check permissions, free space and whether this job has already reached eight diagnostic files. The original exception class or its safe category is still available in event detail. A normal stop for human review has no failure trace.
 
 If a web check reports that Chromium could not start, check `CHART_CHROMIUM` or install the Playwright browser from the checkout. Rerun the check before relying on the output. A missing browser leaves the check unverified.
 
@@ -20,6 +20,8 @@ Stop older workers and back up the complete registry before switching versions. 
 ```sh
 chart-chandler prune
 ```
+
+Upgrade or stop all earlier workers first. Older versions do not share the enqueue lock. Use local storage on one host only. Network filesystems are unsupported.
 
 The default command only reads a current ledger. It reports protected IDs as a count, candidate folders, their immediate entries, file bytes and a preview pin. It never initializes or migrates a registry. If an enqueue is in progress, retry after it finishes.
 
