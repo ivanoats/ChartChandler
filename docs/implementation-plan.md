@@ -39,6 +39,7 @@ Keep safety and recovery fixes moving alongside A–C. Finish worker reliability
 | 6 · First real map | One licensed, pinned dataset through both media | 5, owner review and explicit dataset approval |
 | 7 · Agents | Agents that draft the brief, design the map, review it and repair it, while code draws the geography and a person decides | E4 for the record, E1 and E3 for measurement, and approval of a model and budget before any real call |
 | 8 · Maps made elsewhere | [Proposed](#phase-8--review-and-improve-maps-made-elsewhere) review of existing maps, style suggestions for a web map codebase and help with its pull requests | [Boundary](adr/060-outside-maps.md) set. The agent parts wait for 7.3 and 7.6 |
+| 9 · Hosted version | [Proposed](#phase-9--offer-a-hosted-version) invite-only map review on a server beside the local version, with map making later | The owner's approval of a new boundary, a provider and a monthly cost |
 
 Use feature branches from current main, separate commits and pull requests for review. Keep proof files, private rosters and local records out of Git. No deployments, recruitment, human responses or publication of evidence. Before any real call the software user approves the proposed model and run budget. Offer clearly labeled Fibonacci presets from 3 through 144 USD per map job. CI and automated tests use replay only. Never rewrite historical evidence. Record each changed result with its baseline, reason, tests and limitations. Run the factory suite, type checks, builds and relevant acceptance tests under [CONTRIBUTING](../CONTRIBUTING.md). Treat unavailable coverage explicitly.
 
@@ -391,7 +392,108 @@ The project's own tests and maintainers keep the final say. Note in the pull req
 
 Use synthetic maps and small synthetic repositories for all tests. A6 writes the planted faults and expected answers. Compare each review with a person's review of the same map, and count missed faults and false alarms. Use the owner's own projects for the first real trial, with their approval.
 
-Out of scope: checking an outside map's geography without its data, copying a proprietary style, hosting reviews as a service, and unattended monitoring of repositories.
+Out of scope: checking an outside map's geography without its data, copying a proprietary style, hosting reviews as a service (see [Phase 9](#phase-9--offer-a-hosted-version)), and unattended monitoring of repositories.
+
+## Phase 9 · Offer a hosted version
+
+Proposed 2027-01-02 at the owner's request. This section is a plan only. Nothing here is approved to build, deploy or pay for.
+
+Keep one codebase with two modes. **Local** stays the default and works as it does today, free and without an account. **Hosted** adds sign-in, private storage and isolated jobs around the same review and drawing code. Someone who cannot send client maps to a server keeps using the local version.
+
+Start with [map review](map-review.md). It is the one feature that already handles real maps, and it uses no AI model. Map making comes last because the factory draws only its fictional places and the San Juan map, and nobody can upload their own data yet.
+
+| Today | What hosting needs |
+| --- | --- |
+| The API and Studio refuse any address but the local computer, and there is no sign-in | Accounts, and a check on every request that the file or job belongs to the person asking |
+| Map review runs from the command line | An upload page, a queue and a private report page |
+| Map review opens the file or address its own user names | A locked-down container for each review of a stranger's file |
+| Drafts, jobs and artifacts live in SQLite and local folders on one computer | Separate storage per account on one server for the pilot. A shared database and file store before a second server |
+| Approval happens at the command line, by the trusted local operator | A signed-in person approving the exact draft in the browser, for map making only |
+
+### 9.0 Set the boundary first
+
+Write a decision record that amends [ADR-006](adr/006-local-security.md) and the hosting limit in [ADR-060](adr/060-outside-maps.md) for hosted mode only. The owner decides:
+
+- who may be invited, and whether the pilot is free
+- the hosting provider, region and monthly spending cap
+- how long uploads and reports are kept. Propose 30 days, with a delete button that works at once
+- the terms and privacy notice, including that uploads are never used for training, examples or publicity
+
+Write down the threats before any code: one customer reading another's map, a hostile file, a review used to reach private systems, and runaway cost.
+
+### 9.1 Separate the modes
+
+Give hosted mode its own entry point. Leave the address checks in [api.py](../services/factory/chart_chandler/api.py) and [factory.ts](../apps/studio/app/factory.ts) as they are, so no setting can expose the local API by accident. Both modes call the same review code.
+
+**Done when** the same PDF gets the same findings in both modes, and the local tests pass unchanged.
+
+### 9.2 Isolate each review
+
+Run each review in a fresh container that holds one upload, has no network access, credentials or shared folders, and is discarded afterwards. Set limits for file size, pages, memory and time. Accept PDFs and flat images only.
+
+**Done when** malformed, oversized and endless test files fail with a clear message, leave nothing behind and do not delay another person's review.
+
+### 9.3 Add accounts and private reports
+
+Use an established sign-in service instead of storing passwords. A person can upload a map, state their permission to use it, name its reader and size, follow progress, read the report and delete everything. Serve reports so that text from an uploaded map can never run as code.
+
+**Done when** tests with two accounts show that neither can list, open, guess or delete the other's files, and a deletion removes the upload, pictures and report.
+
+### 9.4 Run an invite-only pilot
+
+Add backups, a tested restore, error alerts, a limit on reviews per person and a switch that stops new work. Keep map content and file names out of logs. Invite a few people the owner knows and ask what they would change.
+
+Expect about $35 to $60 a month at [Render's prices](https://render.com/pricing.md) on 2027-01-01. That covers one or two 2 GB servers, a small database and storage. It is an estimate, and review memory use has not been measured.
+
+**Done when** the owner has read the pilot feedback and decided whether to continue, charge or stop.
+
+### 9.5 Review web addresses
+
+Add this only after the file review is steady. A hosted browser that opens any address could be pointed at the host's own network. Send its traffic through a proxy that refuses private and internal addresses for the page, every redirect and everything the page loads, and check the address again at connection time.
+
+**Done when** tests using redirects, changing DNS answers and embedded requests cannot reach a private address.
+
+### 9.6 Make maps
+
+This waits for three things. Customers need to bring their own data, with its rights recorded. They need to approve an exact draft in the browser as themselves. Each renderer has to run on Linux.
+
+The route atlas already runs on Linux. QGIS does too. The limit is the [adapter's launcher](../adapters/qgis/qgis_renderer/__init__.py), which looks for a named Mac application and checks the fingerprints of two Apple system fonts and the Mac copy of the map projection database.
+
+On 2027-01-02 a scratch copy of the adapter ran in the official `qgis/qgis:4.4.1-trixie` container with networking off. It is the same QGIS release the Mac uses. The unmodified launcher stopped because the Mac application was missing. Called directly, with the bundled Liberation fonts in place of Avenir Next and Georgia, the drawing code produced:
+
+| Job | Result on Linux |
+| --- | --- |
+| Synthetic test sheet | Finished in about 5 seconds at the expected page size, with fonts embedded. Two runs gave identical pixels |
+| Guide plates for print, editions 1 and 2 | Finished with every declared file |
+| Larchwater terrain study | Finished in about 20 seconds, sampled at 340 MB of memory |
+
+These runs show that the code draws on Linux. They did not include the factory's independent checks, the Meridian Reach sheets, the web guide plates or a comparison with Mac output.
+
+To finish the port:
+
+1. Let the launcher find QGIS on Linux, and pin the container by digest with its own projection database fingerprint.
+2. Add Shapely to the image, which the official one lacks.
+3. Use the Liberation fonts for new Linux jobs. Avenir Next and Georgia belong to the Mac and cannot be copied into an image without a license. Names will take up different widths, so label placement needs a fresh look.
+4. Record the fonts and versions actually used. [records.py](../services/factory/chart_chandler/records.py) names the Mac fonts for every print map. Keep the Mac profile so that finished jobs still verify.
+5. Run the native tests and independent checks in the container, then add them to CI. Linux output is a new candidate and needs its own human review.
+
+The official image is about 5 GB unpacked and was built for Intel and AMD processors when checked. An Apple silicon Mac would have to emulate it. This port helps local Linux users as well, so it can go ahead without the rest of Phase 9.
+
+**Done when** the QGIS checks pass in the container with no Mac involved, and a person has reviewed the Linux maps.
+
+### Order
+
+| Step | Waits for |
+| --- | --- |
+| 9.0 · Boundary | The owner's decision |
+| 9.1 and 9.2 · Modes and isolation | 9.0 |
+| 9.3 · Accounts and reports | 9.1 and 9.2 |
+| 9.4 · Pilot | 9.3, and approval of the deployment and its cost |
+| 9.5 · Web addresses | Pilot feedback |
+| 9.6 · QGIS on Linux | The owner's approval only |
+| 9.6 · Hosted map making | The QGIS port for QGIS maps, customer data and browser approval |
+
+Use synthetic maps in tests. Out of scope: public sign-up, payments, team accounts, AI models in hosted jobs, and publishing customers' maps.
 
 ## Remaining owner decisions
 
@@ -407,6 +509,8 @@ The local AI experiment can proceed independently. The [launch checklist](launch
 - [ ] Review the proposed model and budget as the software user before any real Phase 7 run. A hosted model receives the request text and map images. The first step of Phase 7 does not need this.
 - [x] Approve the [Phase 8](#phase-8--review-and-improve-maps-made-elsewhere) boundary. Recorded in [ADR-060](adr/060-outside-maps.md).
 - [x] Let a model see real maps and source code in Phase 8 jobs, and let ChartChandler push to GitHub. Recorded in [ADR-060](adr/060-outside-maps.md), with approval of each run and each push.
+- [ ] Approve or change the [Phase 9](#phase-9--offer-a-hosted-version) boundary. Nothing hosted can be built before that.
+- [ ] Approve moving the [QGIS renderer to Linux](#96-make-maps), which can go ahead on its own.
 
 ## What was checked
 
