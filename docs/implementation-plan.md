@@ -402,7 +402,7 @@ Out of scope: checking an outside map's geography without its data, copying a pr
 
 Hosting is a target as of 2027-01-02, on the owner's decision in [ADR-073](adr/073-hosted-target.md). The steps below are proposed. The owner approves each one before it is built, and approves the provider, monthly cap and deployment before anything is paid for or goes live.
 
-Keep one codebase with two modes. **Local** stays the default and works as it does today, free and without an account. **Hosted** adds sign-in, private storage and isolated jobs around the same review and drawing code. Someone who cannot send client maps to a server keeps using the local version.
+Keep one codebase with two modes. **Local** stays the default and needs no ChartChandler account. It is meant to use paid AI models by default because they give better results, with local Ollama models as an option, under [ADR-045](adr/045-paid-model-access.md). **Hosted** adds sign-in, private storage and isolated jobs around the same review and drawing code. Someone who cannot send client maps to a server keeps using the local version.
 
 Start with [map review](map-review.md). It is the one feature that already handles real maps, and it uses no AI model. Map making comes last because the factory draws only its fictional places and the San Juan map, and nobody can upload their own data yet.
 

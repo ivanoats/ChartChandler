@@ -8,7 +8,7 @@ ADR-006 keeps the factory on one computer with no hosted accounts. Later rules r
 
 ## Decision
 
-- ChartChandler has two modes from one codebase. **Local** stays the default, free and without an account. **Hosted** runs on a server and may have accounts, private storage and isolated jobs.
+- ChartChandler has two modes from one codebase. **Local** stays the default and needs no ChartChandler account. It is meant to use paid AI models by default because they give better results, and a user can choose local Ollama models instead. [ADR-045](045-paid-model-access.md) sets the model and budget approvals. **Hosted** runs on a server and may have accounts, private storage and isolated jobs.
 - Hosted mode gets its own entry point. The local API and Studio keep refusing every address but the local computer, so no setting can put them on a network by accident.
 - Hosted mode starts with [map review](../map-review.md) for invited people. The steps and their order are in Phase 9.
 - Paid hosting is allowed once the owner approves the provider, the region and a monthly cap. An agent or a default cannot approve them.
@@ -22,7 +22,7 @@ ADR-006 keeps the factory on one computer with no hosted accounts. Later rules r
 ## What this does not change
 
 - Development, CI and automated tests use synthetic maps. Customer uploads never enter Git, issues, CI logs, examples or training data.
-- Hosted jobs call no AI model. Adding one needs its own decision.
+- The first hosted feature, map review, calls no AI model. Adding models to hosted jobs needs its own decision.
 - Only a person approves a map. Publishing packages or maps stays a separate decision.
 
 ## Consequences

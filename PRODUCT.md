@@ -14,7 +14,7 @@ Print and web may differ in composition and detail by scale. Both must preserve 
 
 ## Scope
 MVP: CLI/project folder, JSON MapSpec, local durable runs, reproducible static print PDF and PNG plus editable GIS source, and a static interactive web-map adapter for the same approved geographic intent. Select print for fixed publication, graphics for single-view communication, web for exploration, GIS for editing/analysis; full application only when simpler options fail. First implementation is print; web follows. GIS editable artifacts are supported through print adapter; general spatial-app generation is backlog.
-The MVP runs locally. A hosted version is the next target: [Phase 9](docs/implementation-plan.md#phase-9--offer-a-hosted-version) adds accounts, private storage and isolated jobs, starting with invite-only map review. The local version stays free and needs no account. See [ADR-073](docs/adr/073-hosted-target.md).
+The MVP runs locally. A hosted version is the next target: [Phase 9](docs/implementation-plan.md#phase-9--offer-a-hosted-version) adds accounts, private storage and isolated jobs, starting with invite-only map review. The local version needs no ChartChandler account. It is meant to use paid AI models by default because they give better results, with local Ollama models as an option. See [ADR-073](docs/adr/073-hosted-target.md).
 
 No payment flows, autonomous purchasing, proprietary data ingestion without permission, or navigation certification in the MVP or the hosted pilot.
 
