@@ -133,7 +133,7 @@ export function watchLibraries() {
       const corners = [[-size.actualBoundingBoxLeft, -size.actualBoundingBoxAscent], [size.actualBoundingBoxRight, size.actualBoundingBoxDescent]];
       const points = corners.flatMap(([, v]) => corners.map(([h]) => m.transformPoint(new DOMPoint(x + h, y + v))));
       const xs = points.map(p => p.x), ys = points.map(p => p.y);
-      const row = {text, size: parseFloat(context.font.split(" ").find(part => part.endsWith("px"))) * unit, opacity: context.globalAlpha,
+      const row = {text, size: Number.parseFloat(context.font.split(" ").find(part => part.endsWith("px"))) * unit, opacity: context.globalAlpha,
         weight: /\bbold\b/.test(context.font) ? 700 : Number(/\b([1-9]00)\b/.exec(context.font)?.[1] ?? 400),
         box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]};
       row.center = [(row.box[0] + row.box[2]) / 2, (row.box[1] + row.box[3]) / 2];
@@ -237,7 +237,8 @@ export function watchLibraries() {
         if (typeof layer.getStyleFunction !== "function" || layer.getBlur || !near?.getFeaturesInExtent) { unread.add(name); continue; }
         const drawnBy = layer.getRenderer?.(), surface = drawnBy?.context?.canvas ?? drawnBy?.container;
         if (!faded && surface && recolored(surface)) { unread.add(`${name} (recolored by the page)`); continue; }
-        const features = near.getFeaturesInExtent(area);
+        // The second question also finds features repeated from across the date line.
+        const features = unique([...near.getFeaturesInExtent(area), ...near.getFeaturesInExtent([...area], view.getProjection())]);
         truncated ||= features.length > 5000;
         for (const feature of features.slice(0, 5000)) {
           const styles = (feature.getStyleFunction?.() ?? layer.getStyleFunction())?.(feature, resolution) ?? [];

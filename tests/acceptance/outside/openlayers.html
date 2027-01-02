@@ -17,8 +17,10 @@ const faults = (new URLSearchParams(location.search).get("fault") ?? "").split("
 const has = name => faults.includes(name);
 const {Map: OLMap, View, Feature, Overlay} = ol, {Point, LineString, Polygon} = ol.geom, {Style, Text, Fill, Stroke, Circle} = ol.style;
 const paint = (color, width) => width ? new Stroke({color, width}) : new Fill({color});
-const layer = (title, features, style, options) => new ol.layer.Vector({properties: {title}, style, ...options,
-  source: new ol.source.Vector({features, attributions: {walks: "Larch Harbor survey, synthetic", away: "Another survey"}[title]})});
+// One copy of the map sits on the date line, with its dark red line stored on the other side.
+const east = has("picture") ? 20037508.34 : 0;
+const layer = (title, features, style, options) => (features.forEach(f => f.getGeometry().translate(title === "dark red" ? -east : east, 0)), new ol.layer.Vector({properties: {title}, style, ...options,
+  source: new ol.source.Vector({features, attributions: {walks: "Larch Harbor survey, synthetic", away: "Another survey"}[title]})}));
 const named = (name, x, y) => new Feature({name, geometry: new Point([x, y])});
 const name = (text, options) => new Style({text: new Text({text, font: "14px sans-serif", fill: paint("#16222c"), stroke: paint("#ffffff", 3), ...options})});
 const picture = document.createElement("canvas");
@@ -43,10 +45,10 @@ const map = new OLMap({
     layer("path-name", [new Feature(new LineString([[-5000, -4200], [5000, -4200]]))], name("Long shore path", {placement: "line", offsetY: -12, ...has("text-size") && {font: "8px sans-serif"}})),
     layer("faint", [named("Old pier", 2500, -3000)], f => name(f.get("name"), {stroke: undefined}), {opacity: has("fade") ? .3 : 1}),
     // Neither of these is drawn: the first is limited to an area out of view, the second to one without its sign.
-    layer("away", [named("sign", 0, 0)], sign, {extent: [9e6, 0, 9.1e6, 1e5]}),
+    layer("away", [named("sign", 0, 0)], sign, {extent: [east + 9e6, 0, east + 9.1e6, 1e5]}),
     layer("unshaped", [named("sign", 0, 0)], ["#c8553d", "#7f8a1f"].map(color => new Style({geometry: () => null, stroke: paint(color, 4)}))),
     layer("unseen", [named("Nobody sees this", -3000, 3000)], f => name(f.get("name"), {font: "5px sans-serif", fill: paint("transparent"), stroke: undefined})),
-    layer("cut off", [named("sign", 3000, 0)], sign, {extent: [-9000, -9000, 0, 9000]}),
+    layer("cut off", [named("sign", 3000, 0)], sign, {extent: [east - 9000, -9000, east, 9000]}),
     ...has("picture") ? [new ol.layer.Tile({opacity: .01, source: new ol.source.XYZ({url: "/tile.svg?{z}/{x}/{y}", transition: 0})}),
       layer("no color", [new Feature(new LineString([[-9000, 6000], [9000, 6000]]))], new Style({stroke: new Stroke({width: 4})})),
       layer("dark red", [new Feature(new LineString([[-9000, 7000], [9000, 7000]]))], new Style({stroke: paint("#2c0000", 4)})),
@@ -56,7 +58,7 @@ const map = new OLMap({
         new Style({image: new Circle({radius: 6, fill: paint("#ffffff"), stroke: paint(color, 3)})}))),
       layer("red", [new Feature(new LineString([[-9000, 9000], [9000, 9000]]))], new Style({stroke: paint("#c8553d", 4)})), layer("signs", [named("sign", 4000, 0)], sign)] : [],
   ],
-  view: new View({center: [0, 0], zoom: 12, minZoom: 8, maxZoom: 18}),
+  view: new View({center: [east, 0], zoom: 12, minZoom: 8, maxZoom: 18}),
 });
 if (has("marker")) {
   const pin = Object.assign(document.createElement("div"), {className: "pin", textContent: "Cafe"});
