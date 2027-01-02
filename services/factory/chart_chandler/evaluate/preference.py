@@ -53,8 +53,23 @@ def _arm(arm):
         raise ValueError("Invalid leader length")
 
 
+def _views(views, sheet_count):
+    _fields(views, *_SIDES)
+    for side in _SIDES:
+        sheets = views[side]
+        if not isinstance(sheets, list) or len(sheets) != sheet_count:
+            raise ValueError("Expected one view per sheet on each side")
+        for sheet in sheets:
+            _fields(sheet, "top", "description")
+            top = sheet["top"]
+            if type(top) not in (int, float) or not 0 <= top < 1:
+                raise ValueError("Invalid sheet frame position")
+            if not isinstance(sheet["description"], str) or not sheet["description"].strip():
+                raise ValueError("Missing sheet description")
+
+
 def _presentation(pair):
-    _fields(pair, "id", "task", "audience", "challenger", "baseline", "alternative")
+    _fields(pair, "id", "task", "audience", "challenger", "baseline", "alternative", "views")
     _hex(pair["id"], 24)
     if pair["challenger"] not in _SIDES:
         raise ValueError("Invalid alternative position")
@@ -71,8 +86,9 @@ def _presentation(pair):
         raise ValueError("Paired maps require matching sheet and label counts")
     if pair["challenger"] == "left":
         left, right = right, left
+    _views(pair["views"], len(left["pages"]))
     return dict(id=pair["id"], task=pair["task"], audience=pair["audience"],
-                left=left["pages"], right=right["pages"])
+                left=left["pages"], right=right["pages"], views=pair["views"])
 
 
 def _study(key):

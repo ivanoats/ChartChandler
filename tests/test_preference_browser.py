@@ -23,9 +23,11 @@ def png(color):
 
 def sample():
     sheets = [png("ivory"), png("beige")]
+    details = [dict(top=.1, description="Narrow stream <img src=x>"), dict(top=.16, description="Wide stream")]
     pair = dict(id="a"*24, task="Compare </script><img src=x>", audience="Day walkers",
-                left=sheets, right=sheets[::-1])
-    other = dict(pair, id="b"*24, task="Locate the ford.", left=sheets[:1], right=sheets[1:])
+                left=sheets, right=sheets[::-1], views=dict(left=details, right=details[::-1]))
+    other = dict(pair, id="b"*24, task="Locate the ford.", left=sheets[:1], right=sheets[1:],
+                 views=dict(left=details[:1], right=details[:1]))
     return dict(version="preference-1", study="d"*64, pairs=[pair, other])
 
 

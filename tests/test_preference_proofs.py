@@ -7,6 +7,8 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
+from shapely import LineString, box
+
 from chart_chandler.contracts import ROOT, digest, digest_bytes, save
 from chart_chandler.workflow import Factory, stages
 from scripts import preference_proofs as proofs
@@ -19,9 +21,7 @@ class PreferenceProofs(TestCase):
         self.answers = json.loads((ROOT / "examples/agents/crossings.json").read_bytes())
         self.offer = proofs.build(proofs.propose(self.answers), proofs.Explorer)
 
-    def test_extracts_and_remeasures_print_from_checked_inputs(self):
-        option = self.offer["options"][0]
-        spec = option["spec"]
+    def _print(self, spec):
         paths = {k: self.root / k for k in ("source", "design", "render", "evaluate", "candidate")}
         for path in paths.values():
             path.mkdir()
@@ -33,8 +33,21 @@ class PreferenceProofs(TestCase):
         files = sorted(paths["render"].glob("page-*.png"))
         manifest = dict(artifacts=[dict(path=p.name, sha256=digest_bytes(p.read_bytes())) for p in files])
         save(paths["candidate"] / "candidate-manifest.json", manifest)
+        return paths, files, manifest
+
+    def test_extracts_and_remeasures_print_from_checked_inputs(self):
+        spec = self.offer["options"][0]["spec"]
+        paths, files, manifest = self._print(spec)
         proof = proofs._candidate(spec, paths)
         self.assertEqual(proof["candidate"], digest(manifest))
+        self.assertEqual([view["top"] for view in proof["views"]], [128/666, 128/666])
+        first, second = [view["description"] for view in proof["views"]]
+        self.assertIn("east of Willow Draw", first)
+        self.assertIn("between Raven Ridge and Rim Spur", first)
+        self.assertIn("before Sage Hollow", second)
+        self.assertIn("north of Dry Gulch", second)
+        self.assertNotIn("Rim Spur", second)
+        self.assertNotRegex(first + second, r"(?i)field|frieze|ordinary|repair|clearance|fail|passed|[0-9]")
         self.assertEqual(proof["pages"], [p.read_bytes() for p in files])
         self.assertEqual(proof["metrics"]["labels"], 11)
         self.assertGreater(proof["metrics"]["stream_hits"], 0)
@@ -44,6 +57,31 @@ class PreferenceProofs(TestCase):
         save(paths["candidate"] / "candidate-manifest.json", manifest)
         with self.assertRaisesRegex(ValueError, "Changed proof page"):
             proofs._candidate(spec, paths)
+
+    def test_folio_view_locates_the_frame_and_describes_leaders_without_qa(self):
+        brief = json.loads((ROOT / "examples/agents/woodland.json").read_bytes())
+        brief["needs"].append("water")
+        request = proofs.propose(dict(brief, road_clearance=True, stream_clearance=True))
+        spec = proofs.build(request, proofs.Explorer)["options"][0]["spec"]
+        paths, _, _ = self._print(spec)
+        views = proofs._candidate(spec, paths)["views"]
+        self.assertEqual([view["top"] for view in views], [56/666, 56/666])
+        self.assertIn("Rim Spur with a line", views[0]["description"])
+        self.assertIn("northwest of Split Rock", views[0]["description"])
+        self.assertNotRegex(views[0]["description"], r"(?i)folio|alpine|joint|clearance|score|[0-9]")
+
+    def test_landmarks_use_the_boundary_even_inside_woodland(self):
+        objects = dict(route=("route", LineString([(0, 0), (10, 0)])),
+                       creek=("stream", LineString([(5, -1), (5, 1)])),
+                       grove=("woodland", box(1, -3, 6, 3)))
+        control = dict(objects=objects)
+        stops = [("Oak", (2, 0)), ("Ash", (9, 0))]
+        self.assertIn("west of Oak", proofs._landmarks(control, stops))
+        with self.assertRaisesRegex(ValueError, "woodland boundary"):
+            proofs._landmarks(control, [("Oak", (1, 0)), stops[-1]])
+        del objects["creek"]
+        with self.assertRaisesRegex(ValueError, "Missing trail"):
+            proofs._landmarks(control, stops)
 
     def test_pairing_preserves_edition_and_uses_only_repaired_jobs(self):
         ordinary = {"classic": (None, "a"), "field": ("b0", "b")}

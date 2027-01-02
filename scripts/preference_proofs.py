@@ -1,22 +1,25 @@
 """Read paired synthetic proofs from a closed compare_design_clearance registry."""
+from bisect import bisect
 import json
+import math
 from pathlib import Path
 import re
 import shutil
 from tempfile import TemporaryDirectory
 
+from shapely import Point, get_parts, shortest_line, union_all
+
 from chart_chandler.contracts import ROOT, canonical, digest, digest_bytes
 from chart_chandler.design.offers import Explorer, build
+from chart_chandler.evaluate import atlas, network_clearance
 from chart_chandler.intake import propose
 from chart_chandler.runner import PLANNED_VERSION
 from chart_chandler.runner.review_inputs import verified
 from chart_chandler.workflow import Factory, gate
 
 if __package__:
-    from scripts.compare_design_clearance import measurements
     from scripts.proposal_trials import TEST_IDENTITY, require
 else:
-    from compare_design_clearance import measurements
     from proposal_trials import TEST_IDENTITY, require
 
 _TOTALS = ("labels", "stream_hits", "road_hits", "water_hits", "leaders", "leader_total_pt",
@@ -53,21 +56,70 @@ def _snapshot(root, folder):
     return Factory(folder)
 
 
+def _direction(start, end):
+    # The frame origin is at the upper left in PDF layout coordinates.
+    angle = math.atan2(end[1] - start[1], end[0] - start[0])
+    names = ("east", "southeast", "south", "southwest", "west", "northwest", "north", "northeast")
+    return names[round(angle / (math.pi / 4)) % 8]
+
+
+def _landmarks(control, stops):
+    objects = control["objects"]
+    route = objects["route"][1]
+    streams = union_all([g for kind, g in objects.values() if kind == "stream"])
+    woods = union_all([g for kind, g in objects.values() if kind == "woodland"])
+    boundary = woods.boundary
+    require(boundary is not None and not boundary.is_empty, "Missing woodland boundary")
+    distances = [route.project(Point(xy)) for _, xy in stops]
+    require(distances == sorted(distances), "Expected a west-to-east trail")
+    names = [name for name, _ in stops]
+    locations = [f"before {names[0]}", *(f"between {a} and {b}" for a, b in zip(names, names[1:])),
+                 f"after {names[-1]}"]
+    crossings = sorted(route.project(point) for point in get_parts(route.intersection(streams)))
+    require(crossings, "Missing trail and stream crossings")
+    phrases = [locations[bisect(distances, distance)] for distance in crossings]
+    name, xy = min(stops, key=lambda pair: boundary.distance(Point(pair[1])))
+    nearest = shortest_line(Point(xy), boundary)
+    require(nearest.length > 0, "Stop lies on the woodland boundary")
+    edge = nearest.coords[-1]
+    return ("The trail crosses streams " + ", ".join(phrases)
+            + f". The woodland edge closest to a stop lies {_direction(xy, edge)} of {name}.")
+
+
+def _view(sheet, control):
+    anchors = atlas.registered_stops(sheet, control["stops"])
+    stops = sorted(anchors.items(), key=lambda pair: pair[1][0])
+    boxes = {label["name"]: label["box"] for label in sheet["labels"]}
+    positions = []
+    for name, xy in stops:
+        x, y, u, v = boxes[name]
+        direction = _direction(xy, ((x + u) / 2, (y + v) / 2))
+        linked = any(math.dist(xy, end) <= .1 for line in sheet["leaders"] for end in line)
+        positions.append(f"{direction} of {name}" + (" with a line" if linked else ""))
+    description = ("From west to east, labels sit " + ", ".join(positions)
+                   + ". " + _landmarks(control, stops))
+    top = sheet["origin"][1] + sheet["frame"][1]
+    return dict(top=top / sheet["media"][1], description=description)
+
+
 def _candidate(spec, paths, *, repaired_from=False):
     report = json.loads((paths["evaluate"] / "evaluation.json").read_bytes())
     require(gate(spec, report) == ("repair" if repaired_from else "review"), "Unexpected QA verdicts")
     candidate = json.loads((paths["candidate"] / "candidate-manifest.json").read_bytes())
     hashes = {a["path"]: a["sha256"] for a in candidate["artifacts"]}
-    sheets = measurements(spec, paths)
+    controls = atlas.controls(spec, paths["render"], paths["source"])
+    sheets = atlas.layout(spec, paths["render"], len(controls))
     require(len(sheets) == spec["reviewed_proposal"]["page_count"], "Missing proof sheet")
-    pages = []
-    for number in range(1, len(sheets) + 1):
+    pages, views, measurements = [], [], []
+    for number, (sheet, control) in enumerate(zip(sheets, controls, strict=True), 1):
         name = f"page-{number:02}.png"
         raw = (paths["render"] / name).read_bytes()
         require(digest_bytes(raw) == hashes.get(name), "Changed proof page")
         pages.append(raw)
-    metrics = {key: sum(sheet[key] for sheet in sheets) for key in _TOTALS}
-    return dict(candidate=digest(candidate), pages=pages, metrics=metrics)
+        views.append(_view(sheet, control))
+        measurements.append(network_clearance.measure(sheet, control))
+    metrics = {key: sum(row[key] for row in measurements) for key in _TOTALS}
+    return dict(candidate=digest(candidate), pages=pages, views=views, metrics=metrics)
 
 
 def _proof(root, factory, db, option, variant, mode):

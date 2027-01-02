@@ -1,4 +1,5 @@
 """A6. Invented packet and responses independent of the reader and printer."""
+from math import isfinite
 from unittest import TestCase
 
 from chart_chandler.contracts import digest
@@ -8,7 +9,7 @@ from chart_chandler.evaluate.preference import score
 def _pin(key, export):
     public = []
     for pair in key["pairs"]:
-        item = {name: pair[name] for name in ("id", "task", "audience")}
+        item = {name: pair[name] for name in ("id", "task", "audience", "views")}
         item[pair["challenger"]] = pair["alternative"]["pages"]
         item[{"left": "right", "right": "left"}[pair["challenger"]]] = pair["baseline"]["pages"]
         public.append(item)
@@ -27,7 +28,11 @@ def _assignment(*choices):
                         metrics=metrics)
         revised = dict(candidate=digest(["b", i]), pages=[overview, digest(["new", i])],
                        metrics=dict(metrics, stream_hits=0, road_hits=1, leader_total_pt=24))
-        pair = dict(id=f"{i:024x}", task="Trace the path to the ford", audience="Walkers",
+        views = dict(left=[dict(top=0, description="Overview of the path along the river"),
+                           dict(top=.12, description="Path and ford with a label east of the bend")],
+                     right=[dict(top=0, description="Overview of the path along the river"),
+                            dict(top=.25, description="Path and ford with a label west of the bend")])
+        pair = dict(id=f"{i:024x}", task="Trace the path to the ford", audience="Walkers", views=views,
                     challenger="right" if i % 2 else "left", baseline=original, alternative=revised)
         key["pairs"].append(pair)
         export["responses"].append(dict(id=pair["id"], note="", choice=choice,
@@ -148,6 +153,51 @@ class Preference(TestCase):
                 pair[change] += "!"
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, "Presentation"):
                 score(key, export)
+
+    def test_public_digest_binds_frame_origins_and_descriptions_by_side_and_sheet(self):
+        for change in ("top", "description", "side", "order"):
+            key, export = _assignment("left")
+            views = key["pairs"][0]["views"]
+            if change == "side":
+                views["left"], views["right"] = views["right"], views["left"]
+            elif change == "order":
+                views["left"].reverse()
+            elif change == "top":
+                views["right"][1]["top"] = .5
+            else:
+                views["left"][0]["description"] += " and its tributary"
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "Presentation"):
+                score(key, export)
+
+    def test_invalid_views_rejected_even_with_fresh_digest(self):
+        key, export = _assignment(None)
+        pair = key["pairs"][0]
+        views = pair.pop("views")
+        with self.assertRaises(ValueError):
+            score(key, export)
+        for bad in (None, {}, dict(left=views["left"]), dict(views, extra=[]),
+                    dict(views, left=None), dict(views, right=views["right"][:1]),
+                    dict(views, right=views["right"] + views["right"])):
+            pair["views"] = bad
+            _pin(key, export)
+            with self.subTest(views=bad), self.assertRaises(ValueError):
+                score(key, export)
+        pair["views"] = views
+        for bad in (None, {}, dict(top=.25), dict(description="Ford"),
+                    dict(top=0, description="Ford", extra=True)):
+            views["right"][1] = bad
+            _pin(key, export)
+            with self.subTest(sheet=bad), self.assertRaises(ValueError):
+                score(key, export)
+        for field, values in (("top", (False, True, "0", None, -0.01, 1, 2, [], float("nan"), float("inf"))),
+                              ("description", ("", " \n", False, 5, None, []))):
+            for value in values:
+                views["right"][1] = dict(top=0, description="Ford") | {field: value}
+                # Non-finite numbers have no canonical digest.
+                if not isinstance(value, float) or isfinite(value):
+                    _pin(key, export)
+                with self.subTest(field=field, value=value), self.assertRaisesRegex(ValueError, "sheet"):
+                    score(key, export)
 
     def test_unbalanced_or_repeated_pair_rejected_even_with_fresh_digest(self):
         key, export = _assignment("left", "right")

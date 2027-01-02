@@ -20,6 +20,7 @@ def _arm(i, width=10):
     info.add_text("source", "secret job")
     Image.new("RGB", (width, 8), (i, 80, 60)).save(data, format="PNG", pnginfo=info)
     return dict(candidate=digest(i), pages=[data.getvalue(), data.getvalue()],
+                views=[dict(top=0.15, description=f"Stop {i} on sheet {s}") for s in (1, 2)],
                 metrics=dict(labels=2, stream_hits=0, road_hits=i, water_hits=0, leaders=1,
                              leader_total_pt=2.75, stream_crossings=0, road_crossings=0))
 
@@ -63,12 +64,13 @@ class Workflow(unittest.TestCase):
         sides = [p["challenger"] for p in key["pairs"]]
         self.assertEqual(abs(sides.count("left") - sides.count("right")), 1)
         for row, private in zip(packet["pairs"], key["pairs"], strict=True):
-            self.assertEqual(set(row), {"id", "task", "audience", "left", "right"})
+            self.assertEqual(set(row), {"id", "task", "audience", "left", "right", "views"})
             self.assertEqual(row["id"], private["id"])
             self.assertEqual(row["task"], private["task"])
             for side in ("left", "right"):
                 arm = private["alternative" if side == private["challenger"] else "baseline"]
                 self.assertNotIn(arm["candidate"], page)
+                self.assertEqual(row["views"][side], _arm(arm["metrics"]["road_hits"])["views"])
                 sheets = [b64decode(s) for s in row[side]]
                 self.assertEqual(list(map(digest_bytes, sheets)), arm["pages"])
                 with Image.open(BytesIO(sheets[0])) as image:
@@ -115,6 +117,11 @@ class Workflow(unittest.TestCase):
         page = self.reader.read_text()
         packet = json.loads(page.split('<script id="packet" type="application/json">')[1].split("</script>")[0])
         first = packet["pairs"][0]
+        original = first["views"]["left"][0]["description"]
+        first["views"]["left"][0]["description"] = "Unbound description"
+        with self.assertRaisesRegex(ValueError, "contents"):
+            preference._audit(key, preference.preference_reader.html(packet).encode())
+        first["views"]["left"][0]["description"] = original
         first["left"] = first["right"]
         self.reader.write_text(preference.preference_reader.html(packet))
         pin = preference._pin(self.key.read_bytes(), self.reader.read_bytes())

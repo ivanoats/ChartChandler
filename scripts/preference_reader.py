@@ -104,9 +104,11 @@ textarea{width:100%;display:block;resize:vertical;font-size:16px}
   </div>
   <div class="pair" id="pair">
     <div><div class="label">Map A</div><div class="frame" tabindex="0" aria-label="Pan both maps from A" role="group">
-      <img id="left" alt="Map A" draggable="false"></div></div>
+      <img id="left" alt="Map A" draggable="false" aria-describedby="left-description">
+      <span id="left-description" hidden></span></div></div>
     <div><div class="label">Map B</div><div class="frame" tabindex="0" aria-label="Pan both maps from B" role="group">
-      <img id="right" alt="Map B" draggable="false"></div></div>
+      <img id="right" alt="Map B" draggable="false" aria-describedby="right-description">
+      <span id="right-description" hidden></span></div></div>
   </div>
   <p class="tip">Zoom both maps together. Drag either map or focus it and use the arrow keys.</p>
 </section>
@@ -210,11 +212,19 @@ function resume() {
 let scale = 1, x = 0, y = 0, drag;
 function move(dx=0, dy=0) {
   const map = images[0], frame = map.parentElement;
+  const size = getComputedStyle(map);
+  const height = Number.parseFloat(size.height) * scale;
+  const {left, right} = pairs[pos].views;
+  // At fit, center each sheet. When enlarged, align map frames around
+  // their midpoint and allow enough extra travel to see both full margins.
+  const shift = scale === 1 ? 0 : (right[sheet].top - left[sheet].top) * height / 2;
   const clamp = (v, range) => Math.sign(v) * Math.min(Math.abs(v), Math.max(0,range / 2));
-  x = clamp(x + dx, map.width*scale - frame.clientWidth);
-  y = clamp(y + dy, map.height*scale - frame.clientHeight);
-  for (const image of images)
-    image.style.transform = `translate(-50%,-50%) translate(${x}px,${y}px) scale(${scale})`;
+  x = scale === 1 ? 0 : clamp(x + dx, Number.parseFloat(size.width) * scale - frame.clientWidth);
+  y = scale === 1 ? 0 : clamp(y + dy, height + 2 * Math.abs(shift) - frame.clientHeight);
+  for (const image of images) {
+    const offset = image === map ? shift : -shift;
+    image.style.transform = `translate(-50%,-50%) translate(${x}px,${y+offset}px) scale(${scale})`;
+  }
 }
 function zoom(value) {
   const previous = scale;
@@ -304,6 +314,7 @@ async function showPage(number) {
   for (const image of images) {
     image.src = "data:image/png;base64," + pairs[pos][image.id][sheet];
     image.alt = `Map ${image === images[0] ? "A" : "B"}, sheet ${sheet+1}`;
+    el(image.getAttribute("aria-describedby")).textContent = pairs[pos].views[image.id][sheet].description;
   }
   try { await Promise.all(images.map(image => image.decode())); }
   catch {
@@ -384,7 +395,8 @@ el("file").onchange = async e => {
   if (!file) return;
   try {
     const incoming = checked(JSON.parse(await file.text()));
-    if (responses.some(r => r.choice || r.note) && !confirm("Replace your current answers with this saved copy?")) return;
+    const started = responses.some(r => r.choice || r.note || r.active_ms || r.pages.length);
+    if (started && !confirm("Replace your current answers, notes, sheet visits and times with this saved copy?")) return;
     // Stop the old sheet's clock before openPair ticks against the restored rows.
     loaded = ready = false;
     responses = incoming;

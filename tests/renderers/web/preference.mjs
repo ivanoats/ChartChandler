@@ -38,6 +38,16 @@ try {
   assert(await page.getByText("Results require an answer for every pair. Choose Unsure if undecided.").isVisible());
   assert.equal(await get("#task").textContent(), "Compare </script><img src=x>");
   assert.equal(await get("img").count(), 2);
+  const cdp = await page.context().newCDPSession(page);
+  async function description(selector) {
+    const {root} = await cdp.send("DOM.getDocument");
+    const {nodeId} = await cdp.send("DOM.querySelector", {nodeId:root.nodeId, selector});
+    const {nodes} = await cdp.send("Accessibility.getPartialAXTree", {nodeId});
+    return nodes[0].description.value;
+  }
+  assert.equal(await description("#left"), "Narrow stream <img src=x>");
+  assert.equal(await description("#right"), "Wide stream");
+  assert(await get("#left-description").isHidden());
   assert(await pick("left").isDisabled());
   for (const width of [320, 390, 768, 1280]) {
     await page.setViewportSize({width, height:800});
@@ -47,15 +57,36 @@ try {
   }
   const transforms = () => get("img").evaluateAll(images => images.map(i => i.style.transform));
   const fitted = await transforms();
-  await get("#more").click();
+  for (let i=0; i<6; i++) await get("#more").click();
+  assert.equal(await get("#zoom").textContent(), "800%");
   const zoomed = await transforms();
   assert.notDeepEqual(zoomed, fitted);
+  const aligned = async () => {
+    const [a,b] = await Promise.all([get("#left").boundingBox(),get("#right").boundingBox()]);
+    assert(Math.abs((a.y + .1*a.height) - (b.y + .16*b.height)) < 1);
+    return [a,b];
+  };
+  await aligned();
   await get(".frame").last().press("ArrowDown");
   const moved = await transforms();
   assert.notDeepEqual(moved, zoomed);
-  assert.equal(moved[0], moved[1]);
+  for (const key of ["ArrowUp", "ArrowDown"]) {
+    await get(".frame").first().evaluate((frame,direction) => {
+      for (let i=0; i<150; i++) frame.dispatchEvent(new KeyboardEvent("keydown", {key:direction}));
+    }, key);
+    const frame = await get(".frame").first().boundingBox();
+    for (const map of await aligned()) {
+      if (key === "ArrowUp") assert(map.y >= frame.y - 1);
+      else assert(map.y + map.height <= frame.y + frame.height + 1);
+    }
+  }
+  await get("#fit").click();
+  assert.deepEqual(await transforms(), fitted);
+  await get("#more").click();
   await get("#forward").click();
   await page.getByText("Choose one answer", {exact:false}).waitFor();
+  assert.equal(await description("#left"), "Wide stream");
+  assert.equal(await description("#right"), "Narrow stream <img src=x>");
   assert.deepEqual(await transforms(), fitted);
   const note = "More legible.\n🌲";
   await pick("left").check();
@@ -137,12 +168,19 @@ try {
 
   const fresh = await open(true);
   await fresh.getByText("Progress only lasts", {exact:false}).waitFor();
+  // Even an unanswered sheet has visit and timing data to protect.
+  fresh.once("dialog", dialog => dialog.dismiss());
+  await restore(fresh, partial);
+  const unchanged = (await download(fresh)).responses[0];
+  assert.equal(unchanged.choice, null);
+  assert.deepEqual(unchanged.pages, [1]);
   // Advance the clock between callbacks so import cannot accidentally charge the
   // currently displayed pair's time to a completed row in the restored file.
   await fresh.evaluate(() => {
     let now = performance.now();
     performance.now = () => { now += 25; return now; };
   });
+  fresh.once("dialog", dialog => dialog.accept());
   await restore(fresh, partial);
   await fresh.getByText("Saved responses loaded.").waitFor();
   assert.equal(await fresh.locator("#task").textContent(), "Locate the ford.");

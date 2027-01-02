@@ -52,7 +52,10 @@ def _deck(pairs, mode):
     for pair, side in zip(pairs, sides, strict=True):
         if pair["baseline"]["metrics"]["labels"] != pair["alternative"]["metrics"]["labels"]:
             raise ValueError("Cannot pair proofs with different label counts")
-        common = dict(id=secrets.token_hex(12), task=pair["task"], audience=pair["audience"])
+        opposite = "right" if side == "left" else "left"
+        views = {side: pair["alternative"]["views"], opposite: pair["baseline"]["views"]}
+        common = dict(id=secrets.token_hex(12), task=pair["task"],
+                      audience=pair["audience"], views=views)
         base, sizes, first = _arm(pair["baseline"])
         alt, other, second = _arm(pair["alternative"])
         if sizes != other:

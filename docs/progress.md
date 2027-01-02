@@ -503,3 +503,5 @@ PR #64 follow-up. A6 added seven stream-only placement faults and a control that
 ## Blind print comparisons · 2027-01-01
 
 Reopened the closed Juniper Wash design run in private copies. Built and verified six clearance pairs, five repair pairs and four design pairs. Offline Chromium visited both sheets of all 15 pairs and exported disposable test responses. The independent scorer returned the expected tie counts and no decisive share. An altered first print in a test copy blocked extraction. No human preference, map approval, model call or time savings are claimed. See the [operator guide](preference.md).
+
+The follow-up verified every embedded image against the scoring key, including a deliberately mispaired reader with a fresh receipt. All 27 focused tests passed. Offline Chromium reopened the three revised packets. At 800% zoom, the four design pairs aligned the top edges of their map frames within one CSS pixel. The accessibility tree exposed each sheet description. Those descriptions communicate the intended route and label positions. They cannot measure whether the visual treatment itself conveys the same information.
