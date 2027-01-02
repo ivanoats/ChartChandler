@@ -245,6 +245,15 @@ def _association_issues(sheet, anchors, linked):
             yield f"Page {page}: {a['name']} / {b['name']} stacked too closely"
 
 
+def _shore_radius(sheet):
+    """Folio outlines every bank. Only Classic has a rim on Frieze sheets."""
+    if "press_clearance" not in sheet:
+        return 0.
+    if sheet["composition"] == "folio":
+        return .8 / 2
+    return .55 / 2 if sheet["press_clearance"] == "classic" else 0.
+
+
 def _water(sheet, control):
     """Union the projected fills and actual PDF polygons, including their shores.
 
@@ -282,6 +291,10 @@ def associations(sheet, control):
     links = _links(sheet, masks, anchors)
     layers = {k: union_all([g for role, g in control["objects"].values() if role == k]) for k in HALF_WIDTH}
     water = _water(sheet, control)
+    if radius := _shore_radius(sheet):
+        # Approximate arcs for area diagnostics only. Contact tests below
+        # use exact distances from the unbuffered polygons.
+        water = water.buffer(radius, quad_segs=32)
     labels = {label["name"]: label for label in sheet["labels"]}
 
     def margin(shape, name):
@@ -336,10 +349,11 @@ def measure(sheet, control):
                   leader_total_pt=sum(lengths, 0.), leader_max_pt=max(lengths, default=0.))
     water = _water(sheet, control)
     backings = [_backing(sheet, r) for r in sheet.get("backings", [])]
-    result["water_hits"] = sum(rect.intersects(water) for rect in labels)
+    shore = _shore_radius(sheet)
+    result["water_hits"] = sum(rect.distance(water) <= shore for rect in labels)
     if "backings" in sheet:
-        result["water_backings"] = sum(mask.intersects(water) for mask in backings)
-    result["water_leaders"] = sum(line.distance(water) <= LEADER_RADIUS for line in leaders)
+        result["water_backings"] = sum(mask.distance(water) <= shore for mask in backings)
+    result["water_leaders"] = sum(line.distance(water) <= LEADER_RADIUS + shore for line in leaders)
     close = [[] for _ in leaders]
     for kind, radius in _widths(sheet).items():
         network = union_all([line for role, line in control["objects"].values() if role == kind])
@@ -426,23 +440,9 @@ def _backgrounds(sheet):
     return masks
 
 
-def verify_links(sheet, anchors):
-    """Even stream-only press maps must have one backing per name and valid leaders."""
-    _links(sheet, _backgrounds(sheet), anchors)
-
-
-def inspect(sheet, control, anchors):
-    """Report measurable placement defects only after verifying the printed backgrounds."""
-    masks = _backgrounds(sheet)
-    page = sheet["page"]
+def _obstructions(sheet, control, masks):
     issues = []
-    if sheet.get("road_clearance") == "5":
-        # Painted envelopes extend beyond the words. Even if the text boxes
-        # miss each other, only empty corners can share that extra space.
-        for a, b in combinations(sheet["labels"], 2):
-            first, second = a["name"], b["name"]
-            if masks[first].envelope.intersects(masks[second].envelope) and not interleaved(sheet, a, b):
-                issues.append(f"Page {page}: {first} / {second} overlap")
+    page = sheet["page"]
     for kind, radius in _widths(sheet).items():
         # Also inspect the actual strokes. A displacement allowed by the
         # registration tolerance must not erase the gap next to a name.
@@ -456,7 +456,12 @@ def inspect(sheet, control, anchors):
             if any(mask.distance(path) <= radius for path in paths):
                 issues.append(f"Page {page}: {name} covers a {kind}")
 
-    linked = _links(sheet, masks, anchors)
+    return issues
+
+
+def _leader_issues(sheet, control, anchors, masks, linked):
+    page = sheet["page"]
+    issues = []
     for name, line in linked.items():
         start = line.coords[0]
         if line.length > 90.01:
@@ -472,16 +477,36 @@ def inspect(sheet, control, anchors):
             issues.append(f"Page {page}: {name} needs a leader")
     if any(a.intersects(b) for a, b in combinations(linked.values(), 2)):
         issues.append(f"Page {page}: leaders cross")
+    return issues
+
+
+def inspect(sheet, control, anchors, *, networks=True):
+    """Verify links and placements in both modes. Only joint clearance blocks network contact."""
+    masks = _backgrounds(sheet)
+    page = sheet["page"]
+    issues = []
+    if sheet.get("road_clearance") == "5" or "press_clearance" in sheet:
+        # Painted envelopes extend beyond the words. Even if the text boxes
+        # miss each other, only empty corners can share that extra space.
+        for a, b in combinations(sheet["labels"], 2):
+            first, second = a["name"], b["name"]
+            if masks[first].envelope.intersects(masks[second].envelope) and not interleaved(sheet, a, b):
+                issues.append(f"Page {page}: {first} / {second} overlap")
+    if networks:
+        issues.extend(_obstructions(sheet, control, masks))
+    linked = _links(sheet, masks, anchors)
+    issues.extend(_leader_issues(sheet, control, anchors, masks, linked))
     if sheet.get("road_clearance") in ASSOCIATION_VERSIONS:
         issues.extend(_association_issues(sheet, anchors, linked))
     if sheet.get("road_clearance") in SHORELINE_VERSIONS:
         water = _water(sheet, control)
+        shore = _shore_radius(sheet)
         for label in sheet["labels"]:
             name = label["name"]
-            if masks[name].intersects(water) or _text(label).intersects(water):
+            if min(masks[name].distance(water), _text(label).distance(water)) <= shore:
                 issues.append(f"Page {page}: {name} covers open water")
             # Include the 2.25 pt leader casing, even where obscured by the stop dot.
-            if name in linked and linked[name].distance(water) <= LEADER_RADIUS:
+            if name in linked and linked[name].distance(water) <= LEADER_RADIUS + shore:
                 issues.append(f"Page {page}: {name} leader touches open water")
     m = measure(sheet, control)
     unit = "leader" if m["leaders"] == 1 else "leaders"

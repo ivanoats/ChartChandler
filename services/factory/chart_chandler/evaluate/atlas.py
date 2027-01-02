@@ -375,16 +375,15 @@ def check_marks(sheets, controls, palette, *, ambiguous=None):
         require(math.dist(sheet["frame"], check.get("frame", FRAME)) <= .05, f"Sheet {n} distorted map frame")
         anchors = registered_stops(sheet, required)
         defects.extend(_attachments(sheet, anchors))
-        if check.get("request", {}).get("answers", {}).get("road_clearance"):
+        joint = check.get("request", {}).get("answers", {}).get("road_clearance", False)
+        issues = None
+        if joint or "press_clearance" in sheet:
             from .network_clearance import inspect
-            detail, issues = inspect(sheet, check, anchors)
-            details.append(detail)
-            defects.extend(issues)
-        else:
-            if "press_clearance" in sheet:
-                from .network_clearance import verify_links
-                verify_links(sheet, anchors)
-            issues = None
+            detail, placement = inspect(sheet, check, anchors, networks=joint)
+            defects.extend(placement)
+            if joint:
+                details.append(detail)
+                issues = placement
         # Report this on every print map with streams. Only the combined
         # clearance option turns the same finding into a placement defect.
         if "buttons" not in sheet:

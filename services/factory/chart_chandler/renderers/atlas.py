@@ -316,7 +316,7 @@ class Plate:
     """Everything drawn in a map frame, including clipped multipart intersections."""
     def __init__(self, features, page, font, placement, *, size=LABEL_SIZE, hatch=False,
                  preparation="atlas", lettering="classic", stream_clearance=False, road_clearance=False,
-                 press_clearance=False):
+                 press_clearance=False, shore_width=0.):
         if preparation == "survey":
             from ..design.survey import prepare
             vars(self).update(prepare(features, page, hatch))
@@ -347,7 +347,7 @@ class Plate:
             if road_clearance:
                 from .print.network import NetworkClearance
                 self.clearance = NetworkClearance(self.stops, self.frame, route, roads, streams, water,
-                                                  font=font, press=press_clearance)
+                                                  font=font, press=press_clearance, shore_width=shore_width)
             else:
                 from .print.clearance import Clearance
                 self.clearance = Clearance(self.stops, self.frame, route, roads, streams, water, press=press_clearance)
@@ -870,8 +870,10 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
         paper_class = layouts[answers["composition"]]
     if "edition" in answers and (not neutral or spec["medium"] != "print" or not edition):
         raise ValueError("Print editions require a neutral print request")
+    shore_width = 0.
     if pipeline == "press":
         from .print import press
+        shore_width = press.shoreline_width(edition, answers["composition"])
         fonts = {"Strong": press.Font(press.font_names(edition)["Strong"])}
     elif edition:
         fonts = {key: Font(local_font(name)) for key, name in font_names(edition).items()}
@@ -881,7 +883,7 @@ def render_atlas(spec, atlas, output: Path, *, repair=None):
     if hatch:
         palette = {**palette, "woodland-hatch": palette["stream"]}
     plates = [Plate(atlas["features"], page, fonts["Strong"], placement, size=size, hatch=hatch, stream_clearance=clearance,
-                    road_clearance=roads, press_clearance=pipeline == "press",
+                    road_clearance=roads, press_clearance=pipeline == "press", shore_width=shore_width,
                     preparation=answers.get("preparation", "atlas"), lettering=answers.get("lettering", "classic"))
               for page in atlas["pages"]]
     for target in targets:

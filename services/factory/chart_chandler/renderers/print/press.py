@@ -28,6 +28,13 @@ _WEIGHTS = {"field": (4.5, 0, .5), "classic": (5.5, 1.6, .4),
             "transit": (6, 2.4, 1.5), "alpine": (5, 1.2, .75)}
 
 
+def shoreline_width(edition, composition):
+    """Width of colored shoreline ink, shared by the map, key and placement search."""
+    if composition == "folio":
+        return .8
+    return .55 if edition == "classic" else 0.
+
+
 def font_names(edition):
     if edition not in _FACES:
         raise ValueError("Unknown press edition")
@@ -72,6 +79,7 @@ class _Page:
     def __init__(self, plate, fonts, palette, edition, composition, symbols, number):
         self.plate, self.fonts = plate, fonts
         self.folio = composition == "folio"
+        self.shore_width = shoreline_width(edition, composition)
         self.edition, self.symbols = edition, symbols
         self.casing, self.aperture, self.border = _WEIGHTS[edition]
         self.w, self.h = plate.frame
@@ -193,8 +201,8 @@ class _Page:
 
     def water(self, coords):
         if not self.folio:
-            if self.edition == "classic":
-                self.line(coords, "stream", .55)
+            if self.shore_width:
+                self.line(coords, "stream", self.shore_width)
             return
         # Leave clipped frame edges open. Only the original banks get a rim.
         for a, b in zip(coords, coords[1:]):
@@ -203,7 +211,7 @@ class _Page:
                 continue
             path = self.path([a, b])
             self.mark(path, "paper", 2.8)
-            self.mark(path, "stream", .8)
+            self.mark(path, "stream", self.shore_width)
 
     def map(self):
         self.rect(0, 0, self.w, self.h, fill="land")
@@ -266,8 +274,8 @@ class _Page:
                 self.marker(x+(6.5 if self.folio else 6), y, key=True)
             elif kind in ("water", "woodland"):
                 top = y-(4.5 if self.folio else 5)
-                rim = kind == "water" and (self.folio or self.edition == "classic")
-                self.rect(x, top, 13, 9, "stream" if rim else None, .8 if self.folio else .55, kind)
+                rim = kind == "water" and self.shore_width
+                self.rect(x, top, 13, 9, "stream" if rim else None, self.shore_width, kind)
                 if kind == "woodland":
                     self.woodland(box(x, top, x+13, top+9), key=True)
             else:

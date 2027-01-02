@@ -7,7 +7,7 @@ from unittest import TestCase
 
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import DecodedStreamObject
-from shapely import LineString
+from shapely import LineString, box
 
 from chart_chandler.agents import design
 from chart_chandler.contracts import ROOT, digest, save
@@ -233,3 +233,68 @@ class PressClearance(TestCase):
             printed = dict(sheet, press_clearance=edition, composition=composition)
             self.assertEqual(network.measure(sheet, control)[role+"_backings"], 0)
             self.assertEqual(network.measure(printed, control)[role+"_backings"], 1)
+
+
+class PressContacts(TestCase):
+    @staticmethod
+    def proof(rows, paths=()):
+        """Use measured sheet coordinates in points, independent of the renderer."""
+        sheet = dict(page=1, frame=atlas.FRAME, press_clearance="transit", composition="folio",
+                     labels=[], symbols=[], leaders=[], layers={}, backings=[])
+        control = dict(stops={}, objects={})
+        for name, x, y, anchor, tip in rows:
+            a, b = anchor
+            control["stops"][name] = (name, anchor)
+            sheet["symbols"].append(dict(box=(a-4, b-4, a+4, b+4)))
+            sheet["labels"].append(dict(name=name, baseline=y+3.8, size=11, box=(x, y-6, x+20, y+6)))
+            sheet["backings"].append((x-2, y-7, x+22, y+7))
+            if tip:
+                sheet["leaders"].append((anchor, tip))
+        for kind, points in paths:
+            control["objects"][kind] = (kind, LineString(points))
+            sheet["layers"][kind] = [points]
+        return sheet, control
+
+    def test_stream_only_press_rejects_detachment_and_conflicting_leaders(self):
+        direct = ("A", 40, 20, (30, 20), None)
+        linked = ("A", 40, 20, (10, 20), (38, 20))
+        for rows, paths, reason in (
+                ([direct, ("B", 64.2, 20, (94, 20), None)], [], "overlap"),
+                ([(*linked[:4], None)], [], "needs a leader"),
+                ([linked], [("route", [(20, 10), (20, 30)])], "leader crosses trail"),
+                ([linked, ("B", 15, 38, (24, 20), None)], [], "leader crosses another stop or name"),
+                ([linked, ("B", 13, 20, (23, 34), None)], [], "leader crosses another stop or name"),
+                ([linked, ("B", 16, 35, (26, 9), (26, 28))], [], "leaders cross"),
+                ([("A", 115, 20, (20, 20), (113, 20))], [], "leader longer than 90 pt")):
+            with self.subTest(rows=rows, reason=reason):
+                sheet, control = self.proof(rows, paths)
+                with self.assertRaisesRegex(atlas.PlacementDefect, reason):
+                    atlas.check_marks([sheet], [control], {})
+
+    def test_stream_only_network_contact_stays_advisory(self):
+        sheet, control = self.proof([("A", 40, 20, (30, 20), None)],
+                                    [("road", [(44, 10), (44, 30)]), ("stream", [(56, 10), (56, 30)])])
+        self.assertIn("1 of 1 stop names cover a stream", atlas.check_marks([sheet], [control], {}))
+
+    def test_rim_adds_to_backing_and_leader_casing_in_checks_and_metrics(self):
+        sheet, control = self.proof([("A", 40, 20, (10, 20), (38, 20))])
+        sheet["road_clearance"] = "5"
+        for composition, edition, radius, edge in (("folio", "transit", .4, 62.225),
+                                                   ("frieze", "classic", .275, 62.),
+                                                   ("frieze", "field", 0., 62.)):
+            for offset in (-.01, .01):
+                with self.subTest(composition=composition, edition=edition, offset=offset):
+                    # The projected shoreline passes beside the border. A separate
+                    # printed edge passes below the leader's 2.25 pt surround.
+                    water = box(edge+radius+offset, 16, 70, 24)
+                    printed = box(18, 20+1.125+radius+offset, 22, 30)
+                    control["objects"] = {"lake": ("water", water)}
+                    sample = dict(sheet, press_clearance=edition, composition=composition,
+                                  layers={"water": [list(printed.exterior.coords)]})
+                    m = network.measure(sample, control)
+                    self.assertEqual(m["water_hits"], 0)
+                    self.assertEqual(m["water_backings"], int(offset < 0))
+                    self.assertEqual(m["water_leaders"], int(offset < 0))
+                    issues = network.inspect(sample, control, {"A": (10, 20)})[1]
+                    self.assertEqual(len(issues), 2 if offset < 0 else 0)
+                    self.assertTrue(all("open water" in issue for issue in issues))

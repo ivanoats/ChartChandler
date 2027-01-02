@@ -6,7 +6,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from pypdf import PdfReader
-from shapely import MultiLineString, box
+from shapely import LineString, MultiLineString, Point, box
 
 from chart_chandler.contracts import ROOT
 from chart_chandler.data.atlas import read
@@ -28,6 +28,21 @@ def plan(source, **options):
 
 
 class PressClearance(TestCase):
+    def test_shore_ink_protects_both_label_forms_and_leader_casing(self):
+        path = LineString([(0, 0), (1, 1)])
+        lake = box(20, 20, 60, 60)
+        for composition, edition, width in (("folio", "transit", .8), ("frieze", "classic", .55),
+                                             ("frieze", "field", 0)):
+            with self.subTest(composition=composition, edition=edition):
+                rim = press.shoreline_width(edition, composition)
+                self.assertEqual(rim, width)
+                policy = network.NetworkClearance([], (100, 100), path, path, path, lake,
+                                                  press=True, shore_width=rim)
+                for zone, gap in ((policy.protected, .4), (policy.compact, .4), (policy.leader_shore, 1.325)):
+                    edge = 60 + width / 2 + gap
+                    self.assertTrue(zone.intersects(Point(edge - .01, 40)))
+                    self.assertFalse(zone.intersects(Point(edge + .01, 40)))
+
     def test_wrapped_names_and_stepped_backings_in_transit_pdf(self):
         spec, data = plan("juniper-wash", road_clearance=True)
         with TemporaryDirectory() as tmp, patch.object(press, "render", wraps=press.render) as draw:
