@@ -4,6 +4,7 @@ Only the operator CLI crosses the human-confirmation boundary. Offline packets
 are untrusted copies. The job ledger holds the decision and its evidence pins.
 """
 from contextlib import ExitStack
+import ctypes
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -11,6 +12,7 @@ import os
 from pathlib import Path
 import pwd
 import stat
+import sys
 from tempfile import TemporaryDirectory
 
 from .contracts import canonical, digest
@@ -107,6 +109,21 @@ def _lineage(factory, db, current):
     return link
 
 
+def _publish(source, destination):
+    """Atomic, same-volume rename. An empty directory is also someone else's export."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    names = (os.fsencode(source), os.fsencode(destination))
+    if sys.platform == "darwin":
+        result = libc.renamex_np(*names, 4)  # RENAME_EXCL
+    elif sys.platform == "linux" and hasattr(libc, "renameat2"):
+        result = libc.renameat2(-100, names[0], -100, names[1], 1)  # AT_FDCWD, RENAME_NOREPLACE
+    else:
+        raise RuntimeError("Atomic review export requires renamex_np or renameat2")
+    if result:
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error))
+
+
 def prepare(factory, job, directory, *, repeat=None):
     """Create an unsigned packet. Never write into a candidate or replace an export."""
     directory = Path(directory)
@@ -137,7 +154,7 @@ def prepare(factory, job, directory, *, repeat=None):
             _require(_hashes(staging) == _expected(current, files), "Review export changed")
             with factory.jobs._read() as live:
                 _require(not _saved(live, job), "This candidate received a decision during export")
-            staging.rename(directory)
+                _publish(staging, parent / directory.name)
     return dict(job=job, file=str(directory/"review.html"), can_approve=can_approve,
                 binding=current["binding"], repeat=repeat, revision=revision)
 

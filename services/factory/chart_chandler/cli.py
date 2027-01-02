@@ -126,6 +126,9 @@ def main():
     outside.add_argument("--reader", help="Who the map is for")
     outside.add_argument("--task", help="What the reader must do with it")
     outside.add_argument("--output", type=Path, help="New folder under runs/")
+    cleanup = commands.add_parser("prune", allow_abbrev=False,
+                                  help="Preview abandoned enqueue folders without touching registered jobs")
+    cleanup.add_argument("--confirm", metavar="PIN", help="Remove only the exact previewed orphans")
     from . import agent_cli
     agent_cli.register(commands)
     args = parser.parse_args()
@@ -246,7 +249,12 @@ def main():
         if cmd == "atlas-draft":
             print(json.dumps(draft(args.source, args.medium, args.style), indent=2))
             return 0
-        factory = Factory(Path(os.environ.get("CHART_CHANDLER_ROOT", WORKSPACE)) / "runs")
+        runs = Path(os.environ.get("CHART_CHANDLER_ROOT", WORKSPACE)) / "runs"
+        if cmd == "prune":
+            from .runner.maintenance import prune
+            print(json.dumps(prune(runs, confirm=args.confirm), indent=2))
+            return 0
+        factory = Factory(runs)
         if cmd.startswith("agent-"):
             result = agent_cli.run(factory, args)
         elif cmd.startswith("rubric-"):

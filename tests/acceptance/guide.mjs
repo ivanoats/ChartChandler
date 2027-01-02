@@ -114,7 +114,10 @@ try {
   result.observation = "Chromium " + browser.version() +
     " offline, dynamic scale within 1 m, four pin positions within 1 px, legend, credit and keyboard controls";
 } catch (e) {
-  result.observation = e.message.split("\n")[0].slice(0, 200) || "Browser probe failed";
+  // Playwright launch errors can include the operator's executable path.
+  result.observation = browser
+    ? (e.message.split("\n")[0].slice(0, 200) || "Browser probe failed")
+    : "Chromium did not start. Check CHART_CHROMIUM or run pnpm exec playwright install chromium.";
 } finally {
   await browser?.close();
 }

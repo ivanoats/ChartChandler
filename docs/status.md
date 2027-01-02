@@ -8,6 +8,7 @@ Map review is the one exception. It reads real maps that you name.
 
 | Capability | Where it runs | Guide |
 |---|---|---|
+| Diagnose failed stages and preview abandoned enqueue folders | Local CLI | [Worker maintenance](worker-maintenance.md) |
 | Verify the installed proposal CLI with two Juniper Wash budgets | macOS, Linux | [Quickstart](../README.md#quickstart) |
 | Follow a selected job through retries, failure or completion and inspect isolated previews | macOS, Linux | [Studio](../README.md#development-and-review) |
 | Compare local visual critique and repair with rules | Opt-in local CLI with a separately approved installed Ollama model | [Paired trials](local-agent-trials.md) |

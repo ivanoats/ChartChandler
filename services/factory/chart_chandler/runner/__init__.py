@@ -15,8 +15,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import uuid4
 
-from .. import workspace
+from .. import migrations, workspace
 from ..hashing import canonical, digest, digest_bytes
+from .maintenance import enqueue_guard
+from . import diagnostics
 from .policies import (
     AGENT_ATTEMPT as AGENT_ATTEMPT,
     AGENT_STAGES as AGENT_STAGES,
@@ -53,6 +55,7 @@ class _Claim:
     token: str
     expires: float
     deadline: float
+    stage: str = "validation"
     stop: threading.Event = field(default_factory=threading.Event)
 
     def acquire(self, operation):
@@ -211,21 +214,10 @@ class Runner:
         self.lease = lease_seconds
         # Opening an existing ledger must not queue behind a writer.
         with self._read() as db:
-            names = {row["name"] for row in db.execute("SELECT name FROM sqlite_master")}
-        if {"jobs", "events", "owner_reviews", "event_cursor"} <= names:
-            return
+            if migrations.current(db, migrations.JOBS):
+                return
         with self._transaction() as db:
-            db.execute("""CREATE TABLE IF NOT EXISTS jobs (
-                id TEXT PRIMARY KEY, state TEXT NOT NULL, spec_hash TEXT NOT NULL,
-                approval_hash TEXT NOT NULL, version TEXT NOT NULL, deadline REAL,
-                lease TEXT, expires REAL, done TEXT DEFAULT '{}', pending TEXT,
-                repairs TEXT DEFAULT '{}')""")
-            db.execute("""CREATE TABLE IF NOT EXISTS events (
-                id INTEGER PRIMARY KEY, job TEXT, state TEXT, detail TEXT, at REAL)""")
-            db.execute("""CREATE TABLE IF NOT EXISTS owner_reviews (
-                job TEXT PRIMARY KEY REFERENCES jobs(id), candidate TEXT UNIQUE NOT NULL,
-                payload BLOB NOT NULL, sha256 TEXT NOT NULL)""")
-            db.execute("CREATE INDEX IF NOT EXISTS event_cursor ON events(job,id)")
+            migrations.migrate(db, migrations.JOBS)
 
     @contextmanager
     def _open(self, begin, timeout):
@@ -321,6 +313,10 @@ class Runner:
                 or any(type(value) not in (int, float) or value != 0
                        for value in (limits.get("max_cost_usd"), approval.get("max_cost_usd")))):
             raise Blocked("only approved zero-cost synthetic runs")
+        with enqueue_guard(self.runs):
+            return self._enqueue(spec, approval, version, initial, limits)
+
+    def _enqueue(self, spec, approval, version, initial, limits):
         job = uuid4().hex
         path = self.runs / job
         path.mkdir(mode=0o700)
@@ -375,6 +371,10 @@ class Runner:
             result = {"id": job, "state": row["state"], "repairs": json.loads(row["repairs"]),
                       "outputs": {stage: f"{job}/attempts/{item['key']}/artifacts"
                                   for stage, item in done.items()}}
+            if row["state"] in ("FAILED", "BLOCKED"):
+                last = db.execute("SELECT * FROM events WHERE job=? ORDER BY id DESC LIMIT 1", (job,)).fetchone()
+                if last and (failure := diagnostics.event(last).get("failure")):
+                    result["failure"] = failure
             if decisions := _history(done):
                 result["decisions"] = decisions
             return result
@@ -382,7 +382,8 @@ class Runner:
     def events(self, job, after=0):
         with self._read() as db:
             self._row(db, job)
-            return [dict(r) for r in db.execute("SELECT * FROM events WHERE job=? AND id>? ORDER BY id", (job, after))]
+            rows = db.execute("SELECT * FROM events WHERE job=? AND id>? ORDER BY id", (job, after))
+            return [diagnostics.event(r) for r in rows]
 
     def cancel(self, job):
         with self._transaction() as db:
@@ -484,6 +485,7 @@ class Runner:
         try:
             try:
                 while row is not None:
+                    claim.stage = "validation"
                     row = self._work(row, token, stages, verify, version, repair, verify_evidence)
             except Busy:
                 raise
@@ -491,10 +493,13 @@ class Runner:
                 if _locked(error):
                     # A busy database says nothing about the job. Leave it resumable.
                     raise Busy("database is locked") from error
+                with self._read() as db:
+                    self._owned(db, job, token, check_time=False)
+                detail = diagnostics.record(self.runs, job, claim.stage, error)
                 with self._transaction() as db:
                     self._owned(db, job, token, check_time=False)
                     state = "BLOCKED" if isinstance(error, (ValueError, PermissionError)) else "FAILED"
-                    self._event(db, job, state, type(error).__name__)
+                    self._event(db, job, state, detail)
         except Busy:
             if self.status(job)["state"] != "CANCELLED":
                 raise
@@ -581,10 +586,13 @@ class _Attempt:
 
     def execute(self):
         inputs, upstream = {}, {}
+        claim = _ACTIVE.get()
         for stage, state in self.policy.pipeline.items():
+            claim.stage = stage
             checkpoint()
             if self.policy.archives and stage == "render" and self.history:
                 self._verify_archive(inputs, upstream)
+                claim.stage = stage
             key = self._key(stage, upstream, self.history)
             dest = _checked(self.attempts / key)
             if stage in self.done:
@@ -596,6 +604,7 @@ class _Attempt:
                 self._publish(stage, state, key, dest)
             inputs[stage] = dest / "artifacts"
             upstream[stage] = self.done[stage]["manifest"]
+        claim.stage = "verification"
         return self._finish(inputs)
 
     def _key(self, stage, predecessors, history):
@@ -617,6 +626,7 @@ class _Attempt:
         checkpoint()
 
     def _correct(self, report, number, folders, manifests):
+        _ACTIVE.get().stage = "repair"
         repair = self.policy.correction(self.repair, folders)
         return _correction(self.spec, report, self.required, repair, number, manifests, self.policy.attempt,
                            visual=self.version == VISUAL_VERSION)

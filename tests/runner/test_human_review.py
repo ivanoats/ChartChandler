@@ -324,7 +324,7 @@ class OwnerReview(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "outside"):
             review.prepare(self.factory, self.job, alias / "illegal")
         self.assertFalse((alias / "illegal").exists())
-        with patch.object(Path, "rename", side_effect=InterruptedError), self.assertRaises(InterruptedError):
+        with patch.object(review, "_publish", side_effect=InterruptedError), self.assertRaises(InterruptedError):
             review.prepare(self.factory, self.job, self.packet)
         self.assertFalse(self.packet.exists())
         self.prepare("reject")

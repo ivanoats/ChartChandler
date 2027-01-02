@@ -1,4 +1,5 @@
 """Local draft registry. Reviewed draft bytes never change."""
+from . import migrations
 from .contracts import canonical, digest, validate, semantics
 import json
 import sqlite3
@@ -12,15 +13,11 @@ class DraftStore:
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as db:
+            if not migrations.current(db, migrations.DRAFTS):
+                with db:
+                    db.execute("BEGIN IMMEDIATE")
+                    migrations.migrate(db, migrations.DRAFTS)
             db.execute("PRAGMA journal_mode=WAL")
-            db.execute("""CREATE TABLE IF NOT EXISTS drafts (
-                id TEXT PRIMARY KEY, spec_json TEXT NOT NULL,
-                spec_sha256 TEXT NOT NULL, state TEXT NOT NULL
-                CHECK (state = 'NEEDS_APPROVAL'))""")
-
-            db.execute("""CREATE TABLE IF NOT EXISTS revision_links (
-                parent_job TEXT PRIMARY KEY, draft_id TEXT UNIQUE NOT NULL REFERENCES drafts(id),
-                payload BLOB NOT NULL, sha256 TEXT NOT NULL)""")
 
     @contextmanager
     def connect(self):
