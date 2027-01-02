@@ -68,7 +68,8 @@ export function watchLibraries() {
         const id = f.layer.id, paint = f.layer.paint ?? {}, layout = f.layer.layout ?? {};
         if (f.layer.type === "symbol") {
           const name = (text(layout["text-field"]) ?? "").trim();
-          if (!name || paint["text-opacity"] === 0) continue;
+          const letters = alpha(plainly(text(paint["text-color"] ?? "#000"))), edge = alpha(plainly(text(paint["text-halo-color"] ?? "transparent")));
+          if (!name || (paint["text-opacity"] ?? 1) * Math.max(letters, paint["text-halo-width"] ? edge : 0) < .01) continue;
           const g = f.geometry;
           const points = g.type === "Point" ? [g.coordinates] : g.type === "LineString" ? g.coordinates
             : g.type === "MultiPoint" ? g.coordinates : g.type === "MultiLineString" ? g.coordinates.flat()
@@ -125,6 +126,8 @@ export function watchLibraries() {
     if (ink.ready) return;
     ink.ready = true;
     const note = (context, filled, text, x, y) => {
+      const rows = filled ? ink.drawn : ink.outlines, paint = filled ? context.fillStyle : context.strokeStyle;
+      if (typeof paint === "string" && alpha(paint) < .01) return; // drawn, but nobody can see it
       const m = context.getTransform(), size = context.measureText(text), unit = Math.hypot(m.c, m.d);
       const corners = [[-size.actualBoundingBoxLeft, -size.actualBoundingBoxAscent], [size.actualBoundingBoxRight, size.actualBoundingBoxDescent]];
       const points = corners.flatMap(([, v]) => corners.map(([h]) => m.transformPoint(new DOMPoint(x + h, y + v))));
@@ -133,7 +136,6 @@ export function watchLibraries() {
         weight: /\bbold\b/.test(context.font) ? 700 : Number(/\b([1-9]00)\b/.exec(context.font)?.[1] ?? 400),
         box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]};
       row.center = [(row.box[0] + row.box[2]) / 2, (row.box[1] + row.box[3]) / 2];
-      const rows = filled ? ink.drawn : ink.outlines, paint = filled ? context.fillStyle : context.strokeStyle;
       // Half of an outline lies outside the letter.
       Object.assign(row, {color: typeof paint === "string" ? paint : null}, filled ? {} : {width: context.lineWidth * unit / 2});
       if (!rows.has(context.canvas)) rows.set(context.canvas, []);
@@ -269,7 +271,7 @@ export function watchLibraries() {
             && Math.hypot(e.center[0] - row.center[0], e.center[1] - row.center[1]) < row.size / 2);
           Object.assign(row, {halo: edge?.color ?? null, haloWidth: edge?.width ?? 0});
         }
-        for (const row of spell(rows)) {
+        for (const row of spell(rows.filter(r => r.opacity >= .01))) {
           const box = [...place(row.box[0], row.box[1]), ...place(row.box[2], row.box[3])], v = window.visualViewport;
           const at = document.elementFromPoint((box[0] + box[2]) / 2 / v.scale + v.offsetLeft, (box[1] + box[3]) / 2 / v.scale + v.offsetTop);
           if (!at || !target.contains(at)) continue; // off the screen, or under something else on the page
@@ -285,7 +287,15 @@ export function watchLibraries() {
 
   // Google does not say how it draws its map, and its terms limit what may be taken from it. Read only what
   // the page put on top, through the public interface.
-  const shapes = new Set();
+  const SHAPES = ["Polyline", "Polygon", "Rectangle", "Circle"], shapes = new Set(), wrapped = new WeakSet();
+  const inView = (map, shape) => {
+    let box = shape.getBounds?.();
+    if (!box) {
+      box = new window.google.maps.LatLngBounds();
+      for (const path of shape.getPaths?.().getArray() ?? [shape.getPath()]) path.forEach(point => box.extend(point));
+    }
+    return map.getBounds().intersects(box);
+  };
   const google = {
     shows: map => map.getDiv().isConnected && map.getZoom() != null,
     name: () => "Google Maps",
@@ -301,9 +311,10 @@ export function watchLibraries() {
     },
     read(map) {
       const {marks, clear, add} = collect(), faded = recolored(map.getDiv()), unread = ["Google's own map"];
+      const name = "shapes added by the page";
+      if (SHAPES.some(kind => window.google.maps[kind] && !wrapped.has(window.google.maps[kind]))) unread.push(name);
       for (const shape of shapes) {
-        if (shape.getMap() !== map || shape.get("visible") === false) continue;
-        const name = "shapes added by the page";
+        if (shape.getMap() !== map || shape.get("visible") === false || !inView(map, shape)) continue;
         if (shape.get("strokeWeight") !== 0) add("line", shape.get("strokeColor") ?? "#000", shape.get("strokeOpacity") ?? 1, name);
         if (!shape.getPath || shape.getPaths) add("fill", shape.get("fillColor") ?? "#000", shape.get("fillOpacity") ?? .5, name);
       }
@@ -316,11 +327,20 @@ export function watchLibraries() {
   };
   function watchShapes() {
     const maps = window.google?.maps;
-    if (!maps?.Polyline || google.ready) return;
+    if (!maps || google.ready) return;
     google.ready = true;
-    for (const name of ["Polyline", "Polygon", "Rectangle", "Circle"]) {
-      const {prototype} = maps[name], own = prototype.setMap;
+    const wrap = kind => {
+      const {prototype} = kind, own = prototype.setMap;
       prototype.setMap = function (map) { shapes.add(this); return own.call(this, map); };
+      wrapped.add(kind);
+    };
+    for (const name of SHAPES) {
+      if (maps[name]) wrap(maps[name]);
+      // A page can load its shapes after its map.
+      else Object.defineProperty(maps, name, {configurable: true, enumerable: true, get() {}, set(kind) {
+        Object.defineProperty(maps, name, {configurable: true, enumerable: true, writable: true, value: kind});
+        if (kind) wrap(kind);
+      }});
     }
   }
 

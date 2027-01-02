@@ -45,6 +45,7 @@ const map = new OLMap({
     // Neither of these is drawn: the first is limited to an area out of view, the second to one without its sign.
     layer("away", [named("sign", 0, 0)], sign, {extent: [9e6, 0, 9.1e6, 1e5]}),
     layer("unshaped", [named("sign", 0, 0)], ["#c8553d", "#7f8a1f"].map(color => new Style({geometry: () => null, stroke: paint(color, 4)}))),
+    layer("unseen", [named("Nobody sees this", -3000, 3000)], f => name(f.get("name"), {font: "5px sans-serif", fill: paint("transparent"), stroke: undefined})),
     layer("cut off", [named("sign", 3000, 0)], sign, {extent: [-9000, -9000, 0, 9000]}),
     ...has("picture") ? [new ol.layer.Tile({opacity: .01, source: new ol.source.XYZ({url: "/tile.svg?{z}/{x}/{y}", transition: 0})}),
       layer("no color", [new Feature(new LineString([[-9000, 6000], [9000, 6000]]))], new Style({stroke: new Stroke({width: 4})})),

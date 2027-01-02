@@ -18,8 +18,14 @@ class Values {
   setValues(values) { for (const [key, value] of Object.entries(values)) key === "map" ? this.setMap(value) : this[key] = value; }
 }
 class Shape extends Values { constructor(values) { super(); this.setValues(values); } getMap() { return this.map; } setMap(map) { this.map = map; } }
-class Polyline extends Shape { getPath() { return []; } }
-class Polygon extends Polyline { getPaths() { return []; } }
+class Polyline extends Shape { getPath() { return this.path ?? [10, 11]; } }
+class Polygon extends Polyline { getPaths() { return {getArray: () => [this.getPath()]}; } }
+// Places here are single numbers along a line.
+class LatLngBounds {
+  constructor(...ends) { this.ends = ends; }
+  extend(place) { this.ends.push(place); }
+  intersects(other) { return Math.min(...other.ends) <= Math.max(...this.ends) && Math.max(...other.ends) >= Math.min(...this.ends); }
+}
 class GMap extends Values {
   constructor(div, {zoom}) {
     super();
@@ -31,17 +37,21 @@ class GMap extends Values {
     div.firstChild.addEventListener("keydown", e => { if (!has("keyboard") && "+-".includes(e.key)) this.setZoom(this.zoom + (e.key === "+" ? 1 : -1)); });
   }
   getDiv() { return this.div; }
+  getBounds() { return new LatLngBounds(9, 12); }
   getZoom() { return this.zoom; }
   getCenter() { return {toJSON: () => ({lat: 10, lng: 10})}; }
   setZoom(zoom) { this.zoom = zoom; setTimeout(() => this.idle.forEach(f => f()), 100); }
   addListener(name, f) { if (name === "idle") this.idle.push(f); }
 }
-window.google = {maps: {Map: GMap, Polyline, Polygon, Rectangle: class extends Shape {}, Circle: class extends Shape {}}};
+window.google = {maps: {Map: GMap, LatLngBounds, Polygon, Rectangle: class extends Shape {}, Circle: class extends Shape {}}};
 const map = new google.maps.Map(document.querySelector("#map"), {zoom: 12});
+google.maps.Polyline = Polyline; // loaded after the map was made
 window.shapes = [
   new google.maps.Polyline({map, strokeColor: has("color-vision") ? "#c8553d" : "#0b5cad"}),
   new google.maps.Polyline({map, strokeColor: has("color-vision") ? "olive" : "#e07b00"}),
   new google.maps.Polyline({strokeColor: "#c8553d"}), // never put on the map
+  new google.maps.Polyline({map, strokeColor: "#c8553d", path: [40, 41]}), // out of view
+  new google.maps.Polyline({map, strokeColor: "olive", path: [40, 41]}),
   new google.maps.Polygon({map, strokeWeight: 0, fillColor: "#5a785a", fillOpacity: .4}),
 ];
 </script>
