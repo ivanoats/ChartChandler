@@ -179,7 +179,7 @@ The [replay workflow](visual-jobs.md) implements a bounded first pass under [ADR
 
 ### Phase 7 checkpoint · 2027-01-01
 
-Live model experiments in **7.6** are paused. The [7.3 print designs](visual-jobs.md#compare-print-designs) now give readers alternatives to compare offline. The [leader comparison](progress.md#shorter-leaders-on-juniper-wash--2026-12-31) improves the rules that a repair can use. An agent still has to beat this stronger baseline.
+Live model experiments in **7.6** are paused. The [offline reader](preference.md) now compares the [7.3 print designs](visual-jobs.md#compare-print-designs), clearance workflows and repairs without revealing their assignments. The [leader comparison](progress.md#shorter-leaders-on-juniper-wash--2026-12-31) improves the rules that a repair can use. An agent still has to beat this stronger baseline.
 
 | Step | Working on synthetic maps | Still open |
 | --- | --- | --- |
@@ -188,7 +188,7 @@ Live model experiments in **7.6** are paused. The [7.3 print designs](visual-job
 | 7.3 · Design | [Versioned print choices](adr/066-print-design-alternatives.md) with bounded design fields, PDF comparison and independent source checks | Reader preference and time savings belong to 7.6 |
 | 7.4 · Review | Replay of localized findings, a separate approved local capture path and stream interference reporting | Reliable detection on withheld faults and clean sheets |
 | 7.5 · Repair | [Clearance-aware print alternatives](adr/067-press-clearance.md), alternate placement and leaders with independent recheck and fallback | Human preference and measured benefit belong to 7.6 |
-| 7.6 · Evidence | Paired synthetic screens, per-stop comparisons and a [withheld critic set](critic-holdout.md) with a vector baseline and [local recorder](critic-holdout.md#capture-a-local-critic) | Model performance on withheld cases, blind preference and human time per map |
+| 7.6 · Evidence | [Blind print comparisons](preference.md), paired synthetic screens, per-stop comparisons and a [withheld critic set](critic-holdout.md) with a vector baseline and [local recorder](critic-holdout.md#capture-a-local-critic) | Model performance on withheld cases, blind preference and human time per map |
 
 The [obstruction screen](critic-holdout.md) and [visual screen](visual-holdout.md) each pair 12 unseen maps containing known defects with clean controls. The second measures ambiguous stop association and weak route hierarchy without giving the critic coordinates. The [route competition screen](route-competition.md) adds 16 pairs with one fixed legend and a specific leg and competing layer to identify. The [open critique](open-map-judgment.md) asks for one priority across three route families without naming the defects. The [geographic context study](geographic-context.md) measures the actual point choice while holding label position fixed. Measure missed defects, wrong targets and false alarms before attempting repair. A separate repair comparison must check new faults and retained improvements. Each model needs its own approved proposal and USD cap. Keep the same assignment and prompts across models, with one isolated turn per map. Compare results only after both lists finish.
 
@@ -289,6 +289,8 @@ The replay worker can pick alternate positions or leaders after a failed placeme
 ### 7.6 Prove that each agent earns its place
 
 The [first paired screen](local-agent-trials.md) compares live visual review and label repair with rules for two synthetic print tasks. The software user approves a separate $0 local capture. The factory replays its answers. A [second screen](local-agent-trials.md#compare-stream-placement) compares ordinary and stream-aware lettering on two further routes. It measures feature identification separately from the change in stream visibility. A [rules-only comparison](intake.md#compare-the-two-placement-options) checks road and stream visibility alongside leader length and crossings. It also pairs each printed name with its stop and reports competing dots and open-water overlap under [ADR-050](adr/050-label-association.md). The [critic screen](critic-holdout.md) now generates independent test pairs for label obstruction. The [matched comparison](critic-holdout.md#compare-completed-trials) replays completed critic trials against one another and the automatic PDF checks. The full comparison below still needs repeated runs, other kinds of holdouts, human timing and broader agent conditions.
+
+The [preference workflow](preference.md) measures stated choices and active time per pair. It still needs human responses. Measure task accuracy and time per individual map separately. Keep automated findings hidden until after feedback.
 
 Set the pass marks before the first real model run. The evaluator owner writes the expected answers and keeps some cases back.
 
