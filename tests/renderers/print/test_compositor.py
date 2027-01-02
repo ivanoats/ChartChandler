@@ -37,6 +37,33 @@ class CompositorTests(TestCase):
                 self.assertFalse(shifted.leader)
                 self.assertEqual(stop["point"], (170, 112))
 
+    def test_targeted_repair_only_repositions_one_caption(self):
+        from chart_chandler.design.alternatives import candidates
+
+        request = json.loads((ROOT / "examples/agents/crossings.json").read_bytes())
+        option = candidates(propose(request))["field"]
+        plan = plan_for(option["spec"], json.loads(read("juniper-wash", ROOT)))
+        face = press.Font(option["treatment"]["stop_face"])
+        plate = atlas.Plate(plan["features"], plan["pages"][0], face, "preferred", lettering="compositor")
+        before = dict(plate.labels)
+        feature = "route-start"
+        for action in ("alternates", "leaders"):
+            with self.subTest(action=action), patch.object(atlas, "_candidates", side_effect=AssertionError):
+                plate.labels = before.copy()
+                plate.reposition(feature, action)
+                moved = plate.labels[feature]
+                self.assertIsInstance(moved, compositor.Caption)
+                self.assertEqual(bool(moved.leader), action == "leaders")
+                self.assertEqual([k for k in before if plate.labels[k] != before[k]], [feature])
+                self.assertFalse(any(compositor._collision(moved, other)
+                                     for k, other in before.items() if k != feature))
+                plate.labels = before.copy()
+                plate.reposition(feature, action)
+                self.assertEqual(plate.labels[feature], moved)
+        with patch.object(compositor, "_slots", return_value=()):
+            plate.reposition(feature, "alternates")
+        self.assertEqual(plate.labels[feature], moved)
+
     def test_dense_cluster_repairs_with_uncrossed_leaders(self):
         stops = [dict(id=str(x), point=(x, 106 + abs(x - 170)*.30), name=f"Willow Brook {x}")
                  for x in (130, 150, 170, 190, 210)]

@@ -72,17 +72,17 @@ def _copy(c, x, y, message, width, lines):
     except UnicodeEncodeError:
         words = "See the full text in the accompanying MapSpec."
     for line in range(lines):
+        if stringWidth(words, "Helvetica", 10) <= width:
+            _text(c, x, y+13*line, words)
+            return
+        suffix = "..." if line == lines-1 else ""
         length = min(len(words), int(width))
-        while length and stringWidth(words[:length]+"...", "Helvetica", 10) > width:
+        while length and stringWidth(words[:length]+suffix, "Helvetica", 10) > width:
             length -= 1
-        if length < len(words):
-            length = words.rfind(" ", 0, length+1) if " " in words[:length] else length
-        snippet = words[:length]
+        if " " in words[:length]:
+            length = words.rfind(" ", 0, length+1)
+        _text(c, x, y+13*line, words[:length]+suffix)
         words = words[length:].lstrip()
-        suffix = "..." if words and line == lines-1 else ""
-        _text(c, x, y+13*line, snippet+suffix)
-        if not words:
-            break
 
 
 def _block(c, x, top, width, height, fill):
@@ -90,8 +90,13 @@ def _block(c, x, top, width, height, fill):
     c.rect(x, _PAPER[1]-top-height, width, height, fill=1, stroke=0)
 
 
-def _layout(c, x, binding, colors):
+def _layout(c, x, spec):
     """Scale down just the furniture diagram, keeping the map sample full size."""
+    binding = spec["reviewed_proposal"]
+    colors = spec["style"]["palette"]
+    sheet = spec["print"]
+    page_width = (sheet["trim_width_in"] + 2*sheet["bleed_in"]) * 72
+    page_height = (sheet["trim_height_in"] + 2*sheet["bleed_in"]) * 72
     w, h = binding["frame_pt"]
     scale = 62 / 666
     folio = binding["answers"]["composition"] == "folio"
@@ -100,7 +105,7 @@ def _layout(c, x, binding, colors):
     def draw(a, b, dx, dy, role):
         _block(c, x+a*scale, 332+b*scale, dx*scale, dy*scale, colors[role])
 
-    draw(0, 0, w+108, h+198, "paper")
+    draw(0, 0, page_width, page_height, "paper")
     draw(63, top, w, h, "woodland")
     if folio:
         draw(63, top+h+20, w*.49, 18, "ink")
@@ -111,7 +116,7 @@ def _layout(c, x, binding, colors):
         draw(63, 105, w, 9, "ink")
     c.setStrokeColor(HexColor(_RULE))
     c.setLineWidth(.6)
-    c.rect(x, 280-(h+198)*scale, (w+108)*scale, (h+198)*scale)
+    c.rect(x, 280-page_height*scale, page_width*scale, page_height*scale)
 
 
 def _column(c, x, number, option):
@@ -129,7 +134,7 @@ def _column(c, x, number, option):
           f"{weights['stream_pt']:g} pt stream")
     for i, role in enumerate(("ink", "route", "stream", "water", "woodland", "contour", "land", "road", "paper")):
         _block(c, x+i*(_WIDTH+1)/9, 303, (_WIDTH+1)/9-1, 11, colors[role])
-    _layout(c, x, binding, colors)
+    _layout(c, x, spec)
     _text(c, x+74, 347, "Key below" if answers["composition"] == "folio" else "Key above", 11, "Helvetica-Bold")
     _text(c, x+74, 365, f"{answers['inks'].capitalize()} inks", 10)
     texture = "Tree symbols" if edition == "alpine" else "Woodland fill"

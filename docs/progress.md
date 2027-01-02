@@ -451,6 +451,8 @@ The [print comparison](visual-jobs.md#compare-print-designs) holds Juniper Wash 
 
 The [independent tests](../tests/acceptance/test_design_alternatives.py) compare all six designs and a Copper Vale overview with source features. Across 13 atlas pages they check titles, stop names and symbols, then match the specimen lettering and line colors and widths to the printed marks. They also reject an omitted layer and tampered repair advice even if the record claims the older version. A separate exercise across two geographies and three tasks brought all 18 choices to the human gate. No person approved a map and no model ran. [ADR-066](adr/066-print-design-alternatives.md) records the boundaries.
 
+Review caught a failure in targeted repairs that used the classic label coordinates for compositor text. The compositor now checks its own positions and collisions for the requested stop. A scripted worker replay moved one name on the first sheet and kept the second sheet identical. Direct moves, leaders, no available position, text that just fits and overview diagram dimensions have separate regression checks.
+
 ## Measured review of outside maps · 2027-01-01
 
 Seven planted print faults and seven planted web faults were each found with the spec and source withheld. Clean copies raised no finding, including rotated, scaled and CMYK PDFs. The [tests](../tests/acceptance/test_outside_maps.py) hold the faults and expected findings.

@@ -370,6 +370,12 @@ class Plate:
         route = shapely.MultiLineString([p for k, p in self.paths if k == "route"])
         roads = shapely.MultiLineString([p for k, p in self.paths if k == "road"])
         streams = shapely.MultiLineString([p for k, p in self.paths if k == "stream"])
+        from .print import compositor
+        if isinstance(old, compositor.Caption):
+            water = shapely.union_all([Polygon(p) for k, p in self.paths if k == "water"])
+            self.labels[feature] = compositor.reposition(
+                feature, action, self.labels, self.stops, self.frame, route, roads, streams, water)
+            return
         candidates = _candidates(stop, old.width, self.stops, route, action, self.frame, old.size, extended=True)
 
         def penalty(label):

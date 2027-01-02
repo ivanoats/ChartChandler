@@ -11,9 +11,9 @@ from chart_chandler.intake.bridge import drafts
 from chart_chandler.renderers.print import design_board
 
 
-def example(*, alpine=False):
+def example(*, alpine=False, layout="series"):
     answers = dict(geography={"source": "juniper-wash"}, audience="Walk leaders",
-                   purpose="Locate where the path crosses water.", page_budget=2, needs=["paper", "water"])
+                   purpose="Locate where the path crosses water.", layout=layout, page_budget=2, needs=["paper", "water"])
     options = []
     for edition, casing, symbols, composition, inks, large in (
             ("alpine" if alpine else "field", 5 if alpine else 4.5, "round", "folio", "standard", False),
@@ -99,3 +99,28 @@ class DesignProof(TestCase):
             page, = doc.pages
             self.assertTrue(all(c["x1"] < 262 for c in page.chars if c["fontname"] == "Times-Roman" and c["top"] < 90))
             self.assertIn("...", page.extract_text())
+
+    def test_fitting_last_lines_keep_their_full_text(self):
+        record = example()
+        # 424.83 pt fits the 428 pt column, but appending an ellipsis would not.
+        last = "M" * 51
+        record["confirmed_answers"].update(purpose="First line " + last, audience=last)
+        path = Path(self.enterContext(TemporaryDirectory())) / "text.pdf"
+        design_board.write(record, path)
+        with pdfplumber.open(path) as doc:
+            text = doc.pages[0].extract_text()
+            self.assertEqual(text.count(last), 2)
+            self.assertNotIn("...", text)
+
+    def test_page_diagram_follows_press_dimensions_including_bleed(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        scale = 62 / 666
+        for layout, width, height in (("overview", 666, 540), ("series", 450, 666)):
+            path = root / f"{layout}.pdf"
+            design_board.write(example(layout=layout), path)
+            with self.subTest(layout=layout), pdfplumber.open(path) as doc:
+                diagrams = [r for r in doc.pages[0].rects if abs(r["top"]-332) < .001]
+                self.assertEqual(len(diagrams), 6)  # Three page fills and their borders
+                for mark in diagrams:
+                    self.assertAlmostEqual(mark["width"], width*scale, places=3)
+                    self.assertAlmostEqual(mark["height"], height*scale, places=3)
