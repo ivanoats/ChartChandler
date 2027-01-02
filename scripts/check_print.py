@@ -22,7 +22,7 @@ BENCHMARK = [sys.executable, "scripts/benchmark.py", "--example"]
 def run(args):
     start = time.monotonic()
     result = subprocess.run(args, cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            env=dict(os.environ, CHART_CHANDLER_NATIVE="1"))
+                            check=False, env=dict(os.environ, CHART_CHANDLER_NATIVE="1"))
     return args, result.returncode, result.stdout, time.monotonic() - start
 
 
