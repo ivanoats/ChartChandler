@@ -337,7 +337,7 @@ export function watchLibraries() {
     for (const name of SHAPES) {
       if (maps[name]) wrap(maps[name]);
       // A page can load its shapes after its map.
-      else Object.defineProperty(maps, name, {configurable: true, enumerable: true, get() {}, set(kind) {
+      else Object.defineProperty(maps, name, {configurable: true, enumerable: true, set(kind) {
         Object.defineProperty(maps, name, {configurable: true, enumerable: true, writable: true, value: kind});
         if (kind) wrap(kind);
       }});
