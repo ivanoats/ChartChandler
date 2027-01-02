@@ -47,7 +47,10 @@ class VisualJobs(TestCase):
         state = self.factory.work(job, Team(replay, replay))
         self.assertEqual(state["state"], "BLOCKED", state)
         self.assertEqual(state["repairs"], {"render": 1})
-        first, last = agent_records.summary(self.factory, job)["attempts"]
+        attempts = agent_records.summary(self.factory, job)["attempts"]
+        self.assertEqual(len(attempts), 2)
+        first = attempts[0]
+        last = attempts[1]
         self.assertEqual(first["trigger"], "visual")
         self.assertEqual(last["design_sha256"], digest(record))
         self.assertNotEqual(first["turns"][0]["image_sha256"], last["turns"][0]["image_sha256"])
