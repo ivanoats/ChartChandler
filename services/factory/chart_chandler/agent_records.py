@@ -256,12 +256,15 @@ def summary(factory, job):
         for inputs, report in current["visual_attempts"]:
             record = read(inputs["choice"], "agent-run")
             render = inputs["render"].relative_to(factory.jobs.runs)
+            selected = inputs == current["inputs"]
             findings = []
             for item in record["findings"]:
                 link = render / f"page-{item['sheet']:02}.png"
-                new_design = item["verdict"] == "concern" and not _label_issue(item)
+                # The selected proof can precede the last attempt. A concern still
+                # present there needs a fresh draft if the reviewer wants changes.
+                new_design = item["verdict"] == "concern" and (selected or not _label_issue(item))
                 findings.append(dict(**item, image=str(link), suggest_new_draft=new_design))
             rows.append(dict(record, checks=gate(current["spec"], report), findings=findings,
-                             map=str(render / "atlas.pdf"), selected=inputs == current["inputs"]))
+                             map=str(render / "atlas.pdf"), selected=selected))
         return dict(job_id=job, state="BLOCKED", cost_usd=0, best_attempt=current["best_attempt"],
                     attempts=rows, binding=current["binding"])

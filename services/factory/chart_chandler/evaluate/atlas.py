@@ -381,6 +381,9 @@ def check_marks(sheets, controls, palette, *, ambiguous=None):
             details.append(detail)
             defects.extend(issues)
         else:
+            if "press_clearance" in sheet:
+                from .network_clearance import verify_links
+                verify_links(sheet, anchors)
             issues = None
         # Report this on every print map with streams. Only the combined
         # clearance option turns the same finding into a placement defect.
@@ -430,7 +433,7 @@ def _print_origin(number, position):
 
 def print_sheets(art, spec, count):
     from .compositions import placement
-    from .print_stages import ROAD_VERSIONS, SHORELINE_VERSIONS
+    from .print_stages import SHORELINE_VERSIONS, check_road_version
     from . import pipelines
     colors = spec["style"]["palette"]
     answers = {}
@@ -440,7 +443,8 @@ def print_sheets(art, spec, count):
         answers = request["answers"]
     if answers.get("road_clearance"):
         road_version = read(art, "run.json").get("versions", {}).get("road_clearance")
-        require(road_version in ROAD_VERSIONS, "Missing or different road clearance version")
+        check_road_version(answers, road_version)
+    press_clearance = answers.get("stream_clearance") and answers.get("pipeline") == "press"
     edition, composition = answers.get("edition"), answers.get("composition")
     width, height = dimensions(spec)
     position = placement(composition, width, height)
@@ -465,6 +469,8 @@ def print_sheets(art, spec, count):
             sheet.update(hatches=[], hatched_key=False, leaders=[], paper_rects=[])
             if answers.get("stream_clearance"):
                 sheet["backings"] = []
+                if press_clearance:
+                    sheet["press_clearance"] = edition
             symbols = answers.get("symbols")
             if symbols:
                 pipelines.check_colors(page, colors, (left, top, left+width, bottom))
@@ -485,7 +491,7 @@ def print_sheets(art, spec, count):
                     if top < span["origin"][1] < bottom:
                         sheet["labels"].append(dict(name=name, box=offset(span["bbox"]), size=span["size"],
                                                     color=span["color"]))
-                        if answers.get("road_clearance"):
+                        if answers.get("road_clearance") or press_clearance:
                             sheet["labels"][-1].update(font=span["font"], baseline=span["origin"][1]-top)
                     else:
                         sheet["words"].append(span["bbox"])
@@ -525,7 +531,11 @@ def print_sheets(art, spec, count):
                 if items[0][0] == "re" and matches("paper", d["fill"]) and d["fill_opacity"]:
                     sheet["paper_rects"].append(offset(r))
                 if "backings" in sheet and items[0][0] == "re" and matches("paper", d["fill"]):
-                    if answers.get("road_clearance"):
+                    if press_clearance:
+                        from .compositions import check_backing
+                        require(r in pdf.Rect(left, top, left+width, bottom), "Label background crosses map frame")
+                        check_backing(drawings, i, edition, composition, colors)
+                    elif answers.get("road_clearance"):
                         if road_version == "5":
                             require(len(items) == 1 and not d.get("compound_fill"), "Compound label background")
                         require(abs(d["fill_opacity"]-.86) < .001 and not d["stroke_opacity"],
@@ -564,13 +574,13 @@ def print_sheets(art, spec, count):
                 if d["color"] is not None:
                     for kind, stroke_width in kinds.items():
                         if abs(d["width"]-stroke_width) < .01 and matches(kind, d["color"]):
-                            if answers.get("road_clearance") and kind in ("road", "stream"):
+                            if (answers.get("road_clearance") or press_clearance) and kind in ("road", "stream"):
                                 require(abs(d["stroke_opacity"]-1) < .001 and not (d["dash"] or ([], 0))[0],
                                         f"Changed {kind} stroke")
                                 if kind == "road":
                                     casing = drawings[i-1]
                                     require(i and casing["items"] == items and matches("ink", casing["color"])
-                                            and abs(casing["width"]-2.3) < .01
+                                            and abs(casing["width"]-(2.75 if composition == "folio" else 2.3)) < .01
                                             and abs(casing["stroke_opacity"]-1) < .001
                                             and not (casing["dash"] or ([], 0))[0], "Changed road casing")
                             elif not d["stroke_opacity"]:

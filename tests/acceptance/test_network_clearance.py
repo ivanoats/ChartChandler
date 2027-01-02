@@ -282,6 +282,15 @@ class NetworkClearance(TestCase):
         with self.assertRaisesRegex(atlas.PlacementDefect, "overlap"):
             atlas.label_check([sheet])
 
+    def test_interleaving_reserves_space_for_press_trim(self):
+        for edition, gap, rise in (("field", 4., 1.225), ("transit", 4.45, 1.45)):
+            trim = dict(press_clearance=edition, composition="frieze")
+            with self.subTest(edition=edition):
+                atlas.label_check([self.corner_pair(gap, rise) | trim])
+                for sheet in (self.corner_pair(gap-.01, rise), self.corner_pair(gap, rise-.01)):
+                    with self.assertRaisesRegex(atlas.PlacementDefect, "overlap"):
+                        atlas.label_check([sheet | trim])
+
     def test_painted_corners_need_clearance_even_when_the_text_envelopes_miss(self):
         for rise, expected in ((1., []), (.99, ["Page 1: Oak Meadow / Dry Gulch overlap"])):
             sheet = self.corner_pair(gap=20.1, rise=rise)

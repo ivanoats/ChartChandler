@@ -184,9 +184,9 @@ def _best(choices, *, checked_pairs=0):
 
 
 class NetworkClearance(Clearance):
-    def __init__(self, stops, frame, route, roads, streams, water, *, font=None):
+    def __init__(self, stops, frame, route, roads, streams, water, *, font=None, press=False):
         self.font = font
-        super().__init__(stops, frame, route, roads, streams, water)
+        super().__init__(stops, frame, route, roads, streams, water, press=press)
         # Protect the complete backing, even outside the visible glyphs.
         # Wrapped names keep the same road margin and allow a tighter
         # stream gap of .70 pt beyond the .55 pt half-stroke.
@@ -194,9 +194,13 @@ class NetworkClearance(Clearance):
         self.network = shapely.union_all([roads, streams])
         # Keep a dry gap even after coordinate rounding. Leaders have a
         # 2.25 pt casing, including the caps at both ends.
-        shore = water.buffer(.15)
-        self.protected = shapely.union_all([self.blocked, shore, self.network.buffer(1.6)])
-        self.compact = shapely.union_all([self.blocked, shore, roads.buffer(1.6), streams.buffer(1.25)])
+        # Press rectangles can carry a .45 pt stroke. Allow for that
+        # and the widest casings (2.75 pt roads and 2.15 pt streams).
+        extra = .25 if press else 0
+        self.pair_trim = 2 * extra
+        shore = water.buffer(.15 + extra)
+        self.protected = shapely.union_all([self.blocked, shore, self.network.buffer(1.6 + extra)])
+        self.compact = shapely.union_all([self.blocked, shore, roads.buffer(1.6 + extra), streams.buffer(1.25 + extra)])
         self.leader_shore = water.buffer(1.125 + .2)
         self.corridor = self.network.buffer(3)
         for layer in (self.protected, self.compact, self.network, self.corridor, self.leader_shore):
@@ -562,8 +566,9 @@ class NetworkClearance(Clearance):
                 continue
             # Snap vertically to quarter points at the corner. Keep 4 pt
             # horizontally and 1 pt vertically between actual backgrounds.
-            left = direct.backings[0][0] - 4 - MARGIN_EPSILON - upper.width - upper.pad
-            top = floor(4 * (y - 2 * h)) / 4
+            # Reserve the two facing press borders even on a stepped pair.
+            left = direct.backings[0][0] - 4 - self.pair_trim - MARGIN_EPSILON - upper.width - upper.pad
+            top = floor(4 * (y - 2 * h - self.pair_trim)) / 4
             for dy in range(7):
                 slot = (left, top + h - dy)
                 if left - upper.pad >= 2 and top - dy >= 2:

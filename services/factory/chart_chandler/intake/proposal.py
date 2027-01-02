@@ -38,6 +38,23 @@ _PROMPTS = {
 }
 
 
+def _clearance_questions(answers):
+    if answers.get("road_clearance") is True and answers.get("stream_clearance") is not True:
+        return ["Road clearance also requires stream clearance. Can you enable both?"]
+    if answers.get("stream_clearance") is not True:
+        return []
+    if {"stream_review", "paired_insets", "crossing_insets"}.intersection(answers):
+        return ["Stream clearance cannot use insets or separate stream review. Can you remove those options?"]
+    if "imprint" in answers or "lettering" in answers:
+        stages = dict(imprint="neutral", pipeline="press", preparation="atlas", lettering="classic",
+                      rasterizer="pdfium")
+        if (any(answers.get(k) != v for k, v in stages.items())
+                or answers.get("geography") not in ({"source": "juniper-wash"}, {"source": "copper-vale"})):
+            return ["Stream clearance on a print edition requires Juniper Wash or Copper Vale, "
+                    "the neutral press, atlas preparation, classic lettering and PDFium."]
+    return []
+
+
 def _clarify(answers):
     if not isinstance(answers, dict):
         return ["Can you supply the requirements in one JSON object?"]
@@ -71,14 +88,9 @@ def _clarify(answers):
     if not questions and _medium(answers) != "print":
         if "imprint" in answers or answers["geography"].get("source") in (PILOT_CATALOG.keys() | PRACTICE_CATALOG.keys()):
             questions.append("Neutral imprints and pilot sources support print only. Can you use print?")
-    if answers.get("road_clearance") is True and answers.get("stream_clearance") is not True:
-        questions.append("Road clearance also requires stream clearance. Can you enable both?")
-    if answers.get("stream_clearance") is True and (
-            {"stream_review", "paired_insets", "crossing_insets", "lettering"}.intersection(answers)):
-        questions.append("Stream clearance uses standard lettering without insets or separate stream review. "
-                         "Can you remove the other print options?")
+    questions.extend(_clearance_questions(answers))
     if not questions and answers.get("stream_clearance") and (
-            _medium(answers) != "print" or "water" not in answers["needs"] or "imprint" in answers
+            _medium(answers) != "print" or "water" not in answers["needs"]
             or answers["geography"].get("source") not in CATALOG):
         questions.append("Stream clearance needs a standard print map with water and no separate stream review.")
     if not questions and answers.get("stream_review") and (
@@ -167,6 +179,42 @@ def _style(needs, route):
     return profile, hierarchy
 
 
+def _print_reasons(answers):
+    if answers.get("stream_clearance") and answers.get("pipeline") == "press":
+        # Each MapPlan assumption must fit 1024 characters, including the
+        # medium, scale and sheet rationale. Keep this treatment together.
+        network = "roads and streams" if answers.get("road_clearance") else "streams"
+        return [
+            f'Use neutral {answers["edition"]} type and casing, {answers["composition"]} layout, '
+            f'{answers["inks"]} inks and {answers["symbols"]} stops. Retain source and safety notices.',
+            f"Use atlas geography, classic placement and the PDFium press proof. Keep names clear of {network}. "
+            "Check leaders and crossings.",
+        ]
+    reasons = []
+    if answers.get("imprint") == "neutral":
+        reasons.append("Omit publisher marks on the sheets and in PDF metadata. Keep the source and safety notices.")
+    if "edition" in answers:
+        reasons.append(f'Use the {answers["edition"]} print edition for type, trail casing and stop symbols.')
+    if answers.get("composition") == "folio":
+        reasons.append("Use Folio with the title and grouped key below the map and outlined shores.")
+    elif answers.get("composition") == "frieze":
+        reasons.append("Use Frieze with the title and key above the map and cased streams.")
+    if "preparation" in answers:
+        reasons.append(f'Use {answers["preparation"]} geography, {answers["lettering"]} label placement '
+                       f'and {answers["rasterizer"]} for the page images.')
+    if "pipeline" in answers:
+        reasons.append(f'Use the {answers["pipeline"]} vector pipeline and the {answers["inks"]} print palette.')
+        reasons.append("Pair diamond stops with dashed contours in both map and key."
+                       if answers["symbols"] == "diamond" else "Pair round stops with solid contours in both map and key.")
+    if answers.get("stream_clearance"):
+        reasons.append("Keep label backgrounds clear of streams where possible. Use short leaders when direct "
+                       "placement would obscure water or confuse nearby stops.")
+    if answers.get("road_clearance"):
+        reasons.append("Keep label backgrounds clear of roads. Prefer short leaders with few road or stream "
+                       "crossings. Check the printed sheets for any remaining conflicts.")
+    return reasons
+
+
 def _design(answers, fit, layout):
     needs = answers["needs"]
     source = answers["geography"].get("source")
@@ -201,27 +249,7 @@ def _design(answers, fit, layout):
                        "It needs separate implementation and verification.")
     if layout["page_count"] > 1:
         reasons.append("Repeat 20% of the frame width at each join so readers can follow features across pages.")
-    if answers.get("imprint") == "neutral":
-        reasons.append("Omit publisher marks on the sheets and in PDF metadata. Keep the source and safety notices.")
-    if "edition" in answers:
-        reasons.append(f'Use the {answers["edition"]} print edition for type, trail casing and stop symbols.')
-    if answers.get("composition") == "folio":
-        reasons.append("Use Folio with the title and grouped key below the map and outlined shores.")
-    elif answers.get("composition") == "frieze":
-        reasons.append("Use Frieze with the title and key above the map and cased streams.")
-    if "preparation" in answers:
-        reasons.append(f'Use {answers["preparation"]} geography, {answers["lettering"]} label placement '
-                       f'and {answers["rasterizer"]} for the page images.')
-    if "pipeline" in answers:
-        reasons.append(f'Use the {answers["pipeline"]} vector pipeline and the {answers["inks"]} print palette.')
-        reasons.append("Pair diamond stops with dashed contours in both map and key."
-                       if answers["symbols"] == "diamond" else "Pair round stops with solid contours in both map and key.")
-    if answers.get("stream_clearance"):
-        reasons.append("Keep label backgrounds clear of streams where possible. Use short leaders when direct "
-                       "placement would obscure water or confuse nearby stops.")
-    if answers.get("road_clearance"):
-        reasons.append("Keep label backgrounds clear of roads. Prefer short leaders with few road or stream "
-                       "crossings. Check the printed sheets for any remaining conflicts.")
+    reasons.extend(_print_reasons(answers))
     if label == 14:
         reasons.append("Increase the reference label target from 11 to 14 pt. Recheck spacing and collisions at delivery size.")
     return dict(**layout, target_path=fit["target_path"], crs=fit["crs"], extent=fit["extent"], medium=medium,

@@ -75,7 +75,7 @@ class Alternatives(TestCase):
     def test_refuse_mismatched_proposals_and_do_not_drop_incompatible_requests(self):
         changed = brief()
         changed["design"]["pages"][0]["scale"] = 12
-        for plan in (changed, brief(medium="both"), brief(imprint="neutral"), brief(stream_clearance=True),
+        for plan in (changed, brief(medium="both"), brief(imprint="neutral"), brief(road_clearance=True),
                      brief(geography=dict(source="reed-fen"))):
             with self.subTest(plan=plan["answers"]), self.assertRaises(ValueError):
                 alternatives.candidates(plan)

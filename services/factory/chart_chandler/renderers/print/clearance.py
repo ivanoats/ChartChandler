@@ -6,14 +6,17 @@ from shapely.geometry import LineString, Point, box
 
 
 class Clearance:
-    def __init__(self, stops, frame, route, roads, streams, water):
+    def __init__(self, stops, frame, route, roads, streams, water, *, press=False):
         self.stops, self.frame = stops, frame
         self.fallbacks = []
         self.route, self.roads, self.water = route, roads, water
         self.markers = {s["id"]: Point(s["point"]) for s in stops}
         # The trail casing extends 2.25 pt from centre and the stream stroke
         # extends .55 pt. Leave an extra point around the blue line.
-        self.blocked = shapely.union_all([route.buffer(2.5), *(p.buffer(6) for p in self.markers.values())])
+        # The widest press surround is 6 pt. A framed backing can add
+        # .225 pt to either edge of the name.
+        trail = route.buffer(3.3 if press else 2.5)
+        self.blocked = shapely.union_all([trail, *(p.buffer(6) for p in self.markers.values())])
         self.channel = streams.buffer(1.6)
         for layer in (self.blocked, self.channel):
             shapely.prepare(layer)

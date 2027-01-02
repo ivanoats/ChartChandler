@@ -26,12 +26,23 @@ BINARY = "faacb4df3736f97600b412286695cabb211f3efcdb19991e6c710883606e9cf9"
 
 
 def check_request(answers):
+    if answers.get("stream_clearance") and {"imprint", "pipeline", "lettering"} & answers.keys():
+        require(answers.get("imprint") == "neutral" and answers.get("pipeline") == "press"
+                and answers.get("preparation") == "atlas" and answers.get("lettering") == "classic"
+                and answers.get("rasterizer") == "pdfium"
+                and answers.get("geography") in ({"source": "juniper-wash"}, {"source": "copper-vale"}),
+                "Stream clearance does not support this print treatment")
     if "road_clearance" in answers:
         require(answers["road_clearance"] is True and answers.get("stream_clearance") is True,
                 "Road clearance requires stream clearance")
     if CHOICES.keys() & answers.keys():
         require({"composition", "edition", "pipeline", "inks", "symbols"} <= answers.keys()
                 and all(answers.get(k) in v for k, v in CHOICES.items()), "Incomplete print stages")
+
+
+def check_road_version(answers, road):
+    allowed = ("5",) if answers.get("pipeline") == "press" else ROAD_VERSIONS
+    require(road in allowed, "Missing or different road clearance version")
 
 
 def check_versions(answers, versions):
@@ -41,7 +52,7 @@ def check_versions(answers, versions):
     else:
         require("stream_clearance" not in versions, "Unrequested stream clearance")
     if answers.get("road_clearance"):
-        require(versions.get("road_clearance") in ROAD_VERSIONS, "Missing or different road clearance version")
+        check_road_version(answers, versions.get("road_clearance"))
     else:
         require("road_clearance" not in versions, "Unrequested road clearance")
     if "stream_clearance_fallback" in versions:

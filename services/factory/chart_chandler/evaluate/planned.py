@@ -73,7 +73,7 @@ def binding(spec):
     if answers.get("stream_clearance"):
         require(delivery == medium == "print" and "water" in needs
                 and SOURCES[answers["geography"]["source"]].group == "standard"
-                and not {"imprint", "stream_review", "crossing_insets", "paired_insets"}.intersection(answers),
+                and not {"stream_review", "crossing_insets", "paired_insets"}.intersection(answers),
                 "Stream clearance requires a standard print-only water map")
     if "composition" in answers:
         require(answers["composition"] in {"folio", "frieze"} and "edition" in answers,

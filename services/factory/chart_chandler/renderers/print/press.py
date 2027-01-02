@@ -228,14 +228,28 @@ class _Page:
         for stop in self.plate.stops:
             self.marker(*stop["point"])
             label = self.plate.labels[stop["id"]]
-            x, y, x1, y1 = label.bounds
-            enclosed = self.edition == "transit"
-            self.rect(x, y+1, x1-x, y1-y-2, "ink" if enclosed else None, .45, "paper",
+            self.caption(label, stop["name"])
+        self.rect(0, 0, self.w, self.h, "ink", self.border)
+
+    def caption(self, label, name):
+        from ..atlas import Label
+
+        if isinstance(label, Label):
+            backings = label.backings
+        else:
+            x, y, u, v = label.bounds
+            backings = ((x, y+1, u, v-1),)
+        enclosed = self.edition == "transit"
+        for x, y, u, v in backings:
+            self.rect(x, y, u-x, v-y, "ink" if enclosed else None, .45, "paper",
                       state="" if enclosed else "/Wash gs")
             if not self.folio and not enclosed:
-                self.line([(x, y1-1), (x1, y1-1)], width=.45)
-            self.text(label.x, label.baseline, stop["name"], label.size, "Strong")
-        self.rect(0, 0, self.w, self.h, "ink", self.border)
+                self.line([(x, v), (u, v)], width=.45)
+        if isinstance(label, Label) and label.rows:
+            for (word, width), shift in zip(label.rows, (-label.spread, label.spread), strict=True):
+                self.text(label.row_x(width), label.baseline+shift, word, label.size, "Strong")
+        else:
+            self.text(label.x, label.baseline, name, label.size, "Strong")
 
     def key(self):
         roles = dict(route="Trail", stop="Stop", road="Road", stream="Stream",
