@@ -87,6 +87,10 @@ class ContextPackets(TestCase):
             for module in (study.context_ink, study.contracts):
                 with patch.object(module, "__file__", __file__), self.assertRaisesRegex(ValueError, "source"):
                     study.packets.check(root, pin, screen=study.Protocol())
+            with (patch.object(study, "distribution_version", return_value="changed") as version,
+                  self.assertRaisesRegex(ValueError, "Scorer")):
+                study.grade(root, pin, rows)
+            version.assert_called_once_with("jsonschema")
             (root / "maps" / key[0]["id"] / "map.png").write_bytes(b"changed")
             with self.assertRaisesRegex(ValueError, "Set changed"):
                 study.grade(root, pin, rows)

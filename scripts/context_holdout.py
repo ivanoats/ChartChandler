@@ -2,6 +2,7 @@
 import argparse
 from contextlib import contextmanager
 from html import escape
+from importlib.metadata import version as distribution_version
 import json
 from pathlib import Path
 from secrets import token_hex
@@ -45,7 +46,8 @@ class Protocol:
     def scorer_digest(self):
         modules = (sys.modules[__name__], packets, contracts, context, vector, challenge, typefaces, pdf_support,
                    atlas, context_ink, holdout_ink, context_score, holdout_score)
-        return digest([digest_bytes(Path(module.__file__).read_bytes()) for module in modules])
+        sources = [digest_bytes(Path(module.__file__).read_bytes()) for module in modules]
+        return digest(dict(sources=sources, jsonschema=distribution_version("jsonschema")))
 
 
 def plan(secret):
