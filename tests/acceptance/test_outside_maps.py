@@ -222,7 +222,7 @@ class WebReview(Folder):
         cases = {
             "openlayers": set(),
             "openlayers?fault=text-size,color-vision,attribution,fade,marker": {size, contrast, attribution, colors, ("keyboard", "moderate")},
-            "openlayers?fault=text-contrast,keyboard,clear,picture": {contrast, keyboard},
+            "openlayers?fault=text-contrast,keyboard,clear,picture": {contrast, keyboard, colors},
             "google": set(), "google?fault=marker,color-vision,keyboard": {size, colors, keyboard},
             "?fault=imports,color-vision": set(),
         }
@@ -252,7 +252,11 @@ class WebReview(Folder):
         self.assertIn("div.pin", evidence["1 clickable marker cannot be reached from the keyboard"])
         self.assertIn("mix with what is under them: town", unchecked["pale"])
         self.assertIn("signs (pictures)", unchecked["pale"])
-        self.assertRegex(unchecked["pale"], r"layer 11 from 127\.0\.0\.1:\d+")  # picture tiles, in a layer with no name
+        self.assertIn("own drawing (custom drawing)", unchecked["pale"])
+        pairs = reasons(pale)["Line colors that some readers cannot tell apart"]
+        self.assertIn("#000000 and #2c0000", pairs)  # OpenLayers draws a line black when its style gives no color
+        self.assertNotIn("#7f8a1f", pairs)  # only in a style that draws itself
+        self.assertRegex(unchecked["pale"], r"layer \d+ from 127\.0\.0\.1:\d+")  # picture tiles, in a layer with no name
         self.assertNotIn("cannot read", unchecked["opened"])  # the two layers cut off by their own limits are left out
 
         self.assertEqual(google["facts"]["library"], "Google Maps")

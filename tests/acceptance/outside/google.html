@@ -39,7 +39,7 @@ class GMap extends Values {
 window.google = {maps: {Map: GMap, Polyline, Polygon, Rectangle: class extends Shape {}, Circle: class extends Shape {}}};
 const map = new google.maps.Map(document.querySelector("#map"), {zoom: 12});
 new google.maps.Polyline({map, strokeColor: has("color-vision") ? "#c8553d" : "#0b5cad"});
-new google.maps.Polyline({map, strokeColor: has("color-vision") ? "#7f8a1f" : "#e07b00"});
+new google.maps.Polyline({map, strokeColor: has("color-vision") ? "olive" : "#e07b00"});
 new google.maps.Polyline({strokeColor: "#c8553d"}); // never put on the map
 new google.maps.Polygon({map, strokeWeight: 0, fillColor: "#5a785a", fillOpacity: .4});
 </script>

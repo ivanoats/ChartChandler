@@ -264,7 +264,7 @@ async function zoomTo(page, step) {
 }
 
 // Google's map asks which pictures cover the view with a POST. Without the answer it draws nothing but gray.
-const asksGoogleForMap = url => url.protocol === "https:" && url.host === "maps.googleapis.com"
+const asksGoogleForMap = (method, url) => method === "POST" && url.protocol === "https:" && url.host === "maps.googleapis.com"
   && url.pathname === "/$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/GetViewportInfo";
 
 async function open(browser, size, scheme) {
@@ -293,7 +293,7 @@ async function open(browser, size, scheme) {
     if (!/^https?:$/.test(url.protocol)) return route.continue();
     if (!out.hosts.includes(url.host)) out.hosts.push(url.host);
     if (loaded && request.isNavigationRequest() && request.frame() === page.mainFrame()) return route.abort();
-    if (!["GET", "HEAD", "OPTIONS"].includes(request.method()) && !asksGoogleForMap(url)) {
+    if (!["GET", "HEAD", "OPTIONS"].includes(request.method()) && !asksGoogleForMap(request.method(), url)) {
       out.blocked++; // Reading a map should send nothing, such as analytics or a form
       return route.fulfill({status: 204, headers: {"access-control-allow-origin": "*"}});
     }

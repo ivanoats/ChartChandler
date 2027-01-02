@@ -21,8 +21,8 @@ export function watchLibraries() {
   const unique = rows => [...new Set(rows)];
   const brush = document.createElement("canvas").getContext("2d");
   // A canvas rewrites any color as #rrggbb, or as rgba(...) when it is partly clear.
-  const alpha = color => { brush.fillStyle = "#000"; brush.fillStyle = color;
-    return Number(/^rgba\(.*,\s*([\d.e-]+)\)$/.exec(brush.fillStyle)?.[1] ?? 1); };
+  const plainly = color => { brush.fillStyle = "#000"; brush.fillStyle = color; return brush.fillStyle; };
+  const alpha = color => Number(/^rgba\(.*,\s*([\d.e-]+)\)$/.exec(color)?.[1] ?? 1);
   // Page styles can fade or recolor the whole map, so its own colors are not the ones drawn.
   const recolored = surface => {
     for (let e = surface; e; e = e.parentElement) {
@@ -40,8 +40,8 @@ export function watchLibraries() {
   };
   const collect = () => {
     const marks = new Map(), clear = new Set();
-    return {marks, clear, add(type, color, opacity, layer) {
-      const shown = alpha(color) * opacity;
+    return {marks, clear, add(type, paint, opacity, layer) {
+      const color = plainly(paint), shown = alpha(color) * opacity;
       // What shows through a partly clear layer changes its color, and its paint does not say how.
       if (shown > .01 && shown < .99) clear.add(layer);
       else if (shown >= .99) marks.set(type + color, {type, color, layer});
@@ -237,15 +237,16 @@ export function watchLibraries() {
         for (const feature of features.slice(0, 5000)) {
           const styles = (feature.getStyleFunction?.() ?? layer.getStyleFunction())?.(feature, resolution) ?? [];
           for (const style of [styles].flat()) {
-            const shape = (style.getGeometryFunction()(feature) ?? feature.getGeometry?.())?.getType?.() ?? feature.getType?.() ?? "";
+            const shape = style.getGeometryFunction()(feature)?.getType();
+            if (!shape) continue; // a style without a shape draws nothing
+            if (style.getRenderer()) { unread.add(`${name} (custom drawing)`); continue; }
             const image = style.getImage(), dot = /Point|Collection/.test(shape) && image;
-            if (style.getRenderer()) unread.add(`${name} (custom drawing)`);
             if (dot && !image.getFill) unread.add(`${name} (pictures)`);
             for (const [type, paint, fade] of [["line", !/Point/.test(shape) && style.getStroke(), 1],
               ["fill", /Polygon|Circle|Collection/.test(shape) && style.getFill(), 1],
               ["circle", dot && image.getFill && (image.getFill() ?? image.getStroke()), dot ? image.getOpacity() : 1]]) {
-              const color = paint && paints(paint.getColor());
-              if (!color) continue;
+              if (!paint) continue;
+              const color = paints(paint.getColor()) ?? "#000"; // OpenLayers draws black when no color is given
               if (typeof color === "string") add(type, color, opacity * fade, name);
               else unread.add(`${name} (patterns)`);
             }
