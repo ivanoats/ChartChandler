@@ -408,7 +408,7 @@ The local AI experiment can proceed independently. The [launch checklist](launch
 - [ ] Decide whether to expand the bundled typeface set for optional study editions. The standard atlas already uses Liberation.
 - [ ] Say whether selected proof files may be published. Phase 3 will summarize them in the docs unless you approve publishing.
 - Preserve the four synthetic job versions alongside the isolated public proof. Revisit retirement when a workflow has a replacement.
-- [ ] Review the proposed model and budget as the software user before any real Phase 7 run. A hosted model receives the request text and map images. The first step of Phase 7 does not need this.
+- [x] Choose the model and who sets the budget for Phase 7. On 2027-01-02 the owner chose Claude, with the operator setting the USD cap for each map job. Recorded in [ADR-045](adr/045-paid-model-access.md). The operator still confirms the exact Claude model and cap before each real run.
 - [x] Approve the [Phase 8](#phase-8--review-and-improve-maps-made-elsewhere) boundary. Recorded in [ADR-060](adr/060-outside-maps.md).
 - [x] Let a model see real maps and source code in Phase 8 jobs, and let ChartChandler push to GitHub. Recorded in [ADR-060](adr/060-outside-maps.md), with approval of each run and each push.
 
