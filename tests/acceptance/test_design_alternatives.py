@@ -140,20 +140,21 @@ class DesignAlternatives(TestCase):
         return marks
 
     def test_choices_change_printed_design_without_changing_geography(self):
-        offers = [self.choice(task) for task in (False, True)]
-        treatments = [row["treatment"] for offer in offers for row in offer["options"]]
+        offers = {"water": self.choice(False), "woodland": self.choice(True)}
+        treatments = [row["treatment"] for offer in offers.values() for row in offer["options"]]
         self.assertEqual({t["edition"] for t in treatments}, {"classic", "field", "alpine", "transit"})
         self.assertEqual({t["lettering"] for t in treatments}, {"classic", "compositor"})
-        top = []
-        for i, offer in enumerate(offers):
-            samples = self.specimens(offer, f"board-{i}.pdf")
+        top = {}
+        for case, offer in offers.items():
+            samples = self.specimens(offer, f"board-{case}.pdf")
             ranks = [self.draw(row, sample) for row, sample in zip(offer["options"], samples, strict=True)]
             for pages in zip(*(rank["pages"] for rank in ranks), strict=True):
                 self.assertEqual(len({(p["shape"], round(p["frame"][1], 2)) for p in pages}), 3)
                 for page in pages[1:]:
                     self.assertEqual(page["symbols"].keys(), pages[0]["symbols"].keys())
-            top.append(ranks[0])
-        water, woodland = top
+            top[case] = ranks[0]
+        water = top["water"]
+        woodland = top["woodland"]
         self.assertNotEqual(water["palette"]["route"], woodland["palette"]["route"])
         for a, b in zip(water["pages"], woodland["pages"], strict=True):
             self.assertEqual(a["symbols"].keys(), b["symbols"].keys())

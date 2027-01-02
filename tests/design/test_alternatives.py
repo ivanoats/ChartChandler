@@ -99,15 +99,15 @@ class Alternatives(TestCase):
     def test_scope_drift_aborts_even_after_a_qualified_trial(self):
         plan = brief()
         for key in ("pages", "page_count", "scale", "frame_pt"):
-            def drift(answers):
+            def drift(answers, field=key):
                 trial = propose(answers)
                 if answers["inks"] == "alternative":
-                    trial["design"][key] = None
+                    trial["design"][field] = None
                 return trial
 
-            with self.subTest(key=key), patch.object(alternatives, "propose", side_effect=drift):
-                with self.assertRaisesRegex(ValueError, "scope"):
-                    alternatives.candidates(plan)
+            with (self.subTest(key=key), patch.object(alternatives, "propose", side_effect=drift),
+                  self.assertRaisesRegex(ValueError, "scope")):
+                alternatives.candidates(plan)
 
     def test_partial_planning_failure_is_recorded_without_masking_unexpected_errors(self):
         def blocked(answers):
@@ -122,9 +122,9 @@ class Alternatives(TestCase):
         self.assertNotIn("lower separation", available["classic"]["reasons"]["palette"])
         self.assertEqual(rejected, [dict(edition="classic", inks="alternative",
                                          check="planning", reason="Needs another page.")])
-        with patch.object(alternatives, "_distances", side_effect=ValueError("unexpected")):
-            with self.assertRaisesRegex(ValueError, "unexpected"):
-                alternatives.candidates(plan, rejections=rejected)
+        with (patch.object(alternatives, "_distances", side_effect=ValueError("unexpected")),
+              self.assertRaisesRegex(ValueError, "unexpected")):
+            alternatives.candidates(plan, rejections=rejected)
 
     def test_low_color_separation_and_oversized_labels_are_refused(self):
         plan = brief()
