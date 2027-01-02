@@ -46,9 +46,9 @@ const map = new GLMap({
     layers: [
       {id: "ground", type: "background", paint: {"background-color": dark ? "#1b2b38" : "#eef1ea"}},
       {id: "shore", type: "line", source: "walks", filter: ["==", ["get", "kind"], "shore"],
-        paint: {"line-width": 4, "line-color": has("color-vision") || has("clear") ? "#c8553d" : "#0b5cad"}},
+        paint: {"line-width": 4, "line-color": has("color-vision") || has("clear") ? "#c8553d" : "#0b5cad", "line-opacity": has("clear") ? .95 : 1}},
       {id: "ridge", type: "line", source: "walks", filter: ["==", ["get", "kind"], "ridge"],
-        paint: {"line-width": 4, "line-color": has("color-vision") || has("clear") ? "#7f8a1f" : "#e07b00", "line-opacity": has("clear") ? .4 : 1}},
+        paint: {"line-width": 4, "line-color": has("color-vision") ? "#7f8a1f" : has("clear") ? "rgba(127,138,31,.4)" : "#e07b00"}},
       {id: "stop-names", type: "symbol", source: "stops",
         layout: {"text-field": ["get", "name"], "text-font": ["sans-serif"], "text-offset": [0, 1.2],
           "text-size": has("text-size") ? ["get", "size"] : ["interpolate", ["linear"], ["zoom"], 8, 13, 16, 17]},

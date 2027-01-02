@@ -174,7 +174,7 @@ class WebReview(Folder):
         self.assertIn("fades or recolors together", " ".join(clean["unchecked"]))
         for group, record in zip(groups, (first, second)):
             self.assertEqual(found(record), {WEB_FAULTS[f] for f in group if f not in ("send", "clear", "bare")})
-        self.assertIn("partly transparent layers, which mix with what is under them: ridge", " ".join(second["unchecked"]))
+        self.assertIn("partly transparent layers, which mix with what is under them: ridge, shore", " ".join(second["unchecked"]))
         self.assertIn("Smallest is 8.0 px", reasons(second)["Page text is below 12 px on a desktop screen"])
         self.assertIn("select, input", reasons(second).values())
         self.assertIn("button#menu", reasons(second).values())  # only phones show it

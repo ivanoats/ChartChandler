@@ -165,6 +165,10 @@ function readLayers() {
   const labels = new Map(), marks = new Map(), clear = new Set();
   let truncated = false;
   const color = value => value == null ? null : String(value);
+  const brush = document.createElement("canvas").getContext("2d");
+  // A canvas rewrites any color as #rrggbb, or as rgba(...) when it is partly clear.
+  const alpha = value => { brush.fillStyle = "#000"; brush.fillStyle = value;
+    return Number(/^rgba\(.*,\s*([\d.e-]+)\)$/.exec(brush.fillStyle)?.[1] ?? 1); };
   const project = c => { const p = map.project(c);
     return [(p.x * wide + canvas.left - v.offsetLeft) * v.scale, (p.y * tall + canvas.top - v.offsetTop) * v.scale]; };
   for (const f of map.queryRenderedFeatures()) {
@@ -190,10 +194,10 @@ function readLayers() {
       else if (!labels.has(key)) truncated = true;
     } else if (["line", "circle", "fill"].includes(f.layer.type)) {
       const value = color(paint[f.layer.type + "-color"] ?? "#000");
-      const opacity = paint[f.layer.type + "-opacity"] ?? 1;
+      const opacity = alpha(value) * (paint[f.layer.type + "-opacity"] ?? 1);
       // What shows through a partly clear layer changes its color, and its paint does not say how.
-      if (opacity > .2 && opacity < .95) clear.add(id);
-      else if (opacity > .2 && !paint[f.layer.type + "-pattern"]) marks.set(f.layer.type + value, {type: f.layer.type, color: value, layer: id});
+      if (opacity > .01 && opacity < .99) clear.add(id);
+      else if (opacity >= .99 && !paint[f.layer.type + "-pattern"]) marks.set(f.layer.type + value, {type: f.layer.type, color: value, layer: id});
     }
   }
   return {truncated, recolored, clear: [...clear], labels: [...labels.values()], marks: recolored ? [] : [...marks.values()],
