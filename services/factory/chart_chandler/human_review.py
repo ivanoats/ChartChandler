@@ -113,6 +113,8 @@ def _lineage(factory, db, current):
 
 def _publish(parent_fd, source, destination):
     """Publish within the checked directory. Even an empty destination is protected."""
+    if any(b"\0" in os.fsencode(name) for name in (source, destination)):
+        raise ValueError("Embedded NUL in review export name")
     libc = ctypes.CDLL(None, use_errno=True)
     if sys.platform == "darwin":
         operation, flag = libc.renameatx_np, 4  # RENAME_EXCL

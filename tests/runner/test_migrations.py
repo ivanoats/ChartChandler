@@ -6,6 +6,9 @@ import sqlite3
 from tempfile import TemporaryDirectory
 from threading import Barrier
 from unittest import TestCase
+from unittest.mock import patch
+
+from chart_chandler import store
 
 from chart_chandler.runner import Runner
 from chart_chandler.store import DraftStore
@@ -100,6 +103,41 @@ class RegistryMigration(TestCase):
             db.execute("DROP TABLE owner_reviews")
             db.execute("PRAGMA user_version=0")
             db.execute("INSERT INTO jobs(id,state,spec_hash,approval_hash,version) VALUES('a','BLOCKED','b','c','planned')")
+        with self.assertRaisesRegex(ValueError, "owner_reviews"):
+            Runner(self.root)
+
+    def test_writer_between_migration_commit_and_wal_switch(self):
+        enable = store._enable_wal
+        with closing(sqlite3.connect(self.drafts, isolation_level=None)) as other:
+            self.assertEqual(version(other), 0)
+
+            def reserve(db):
+                other.execute("BEGIN IMMEDIATE")
+                self.assertEqual(version(other), 1)
+                enable(db)
+
+            with (patch.object(store, "_enable_wal", reserve),
+                  patch.object(store, "sleep", side_effect=lambda _: other.commit()) as wait):
+                DraftStore(self.drafts)
+                wait.assert_called_once()
+            self.assertEqual(other.execute("PRAGMA journal_mode").fetchone(), ("wal",))
+
+    def test_legacy_nonreviewable_policies_preserved_together(self):
+        Runner(self.root)
+        with closing(sqlite3.connect(self.jobs, isolation_level=None)) as db:
+            db.execute("PRAGMA user_version=0")
+            db.execute("DROP TABLE owner_reviews")
+            policies = ("0.1", "factory-0.3.0-pending", "factory-0.3.1", "factory-0.3.1-pending")
+            for policy in policies:
+                db.execute("INSERT INTO jobs(id,state,spec_hash,approval_hash,version) VALUES(?,'BLOCKED','b','c',?)",
+                           (policy, policy))
+        with Runner(self.root).snapshot() as db:
+            self.assertCountEqual([r[0] for r in db.execute("SELECT version FROM jobs")], policies)
+            self.assertFalse(db.execute("SELECT * FROM owner_reviews").fetchall())
+        with closing(sqlite3.connect(self.jobs, isolation_level=None)) as db:
+            db.execute("PRAGMA user_version=0")
+            db.execute("DROP TABLE owner_reviews")
+            db.execute("UPDATE jobs SET version='factory-0.3.1-planned' WHERE version='0.1'")
         with self.assertRaisesRegex(ValueError, "owner_reviews"):
             Runner(self.root)
 

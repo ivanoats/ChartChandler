@@ -626,10 +626,15 @@ class _Attempt:
         checkpoint()
 
     def _correct(self, report, number, folders, manifests):
-        _ACTIVE.get().stage = "repair"
+        claim = _ACTIVE.get()
+        previous = claim.stage
+        claim.stage = "repair"
         repair = self.policy.correction(self.repair, folders)
-        return _correction(self.spec, report, self.required, repair, number, manifests, self.policy.attempt,
-                           visual=self.version == VISUAL_VERSION)
+        result = _correction(self.spec, report, self.required, repair, number, manifests, self.policy.attempt,
+                             visual=self.version == VISUAL_VERSION)
+        # Preserve the repair stage only if correction itself raised.
+        claim.stage = previous
+        return result
 
     def _verify_archive(self, inputs, upstream):
         # Replay each archived attempt in key order before trusting an override.

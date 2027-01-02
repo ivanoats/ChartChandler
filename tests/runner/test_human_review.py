@@ -318,6 +318,11 @@ class OwnerReview(unittest.TestCase):
         self.assertEqual(result["successor"]["draft_id"], draft["id"])
         self.assertEqual(invoke("review", draft["id"])["revision"], result["successor"])
 
+    def test_embedded_nul_cannot_publish_to_a_truncated_path(self):
+        with self.assertRaises(ValueError):
+            review.prepare(self.factory, self.job, self.root / "truncated\0suffix")
+        self.assertFalse((self.root / "truncated").exists())
+
     def test_decision_cannot_commit_between_final_read_and_publication(self):
         publish = review._publish
 

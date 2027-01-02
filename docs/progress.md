@@ -468,3 +468,5 @@ Based on the merge of #60 at `b2d654e`. A7 implemented private diagnostics and t
 The focused suite passed 20 tests across diagnostics, migration, pruning, independent maintenance and immutable guide reads. A simulated interrupted job resumed at design without running source again after upgrading. Empty copies of earlier pre-review table definitions also upgraded. Removal tests ran only in disposable registries. The public portability suite ran 921 tests with 34 expected skips and no failed files. Application builds, package checks and browser tests passed.
 
 [ADR-065](adr/065-worker-maintenance.md) explains the privacy, retention and single-host assumptions. The review tests use simulated decisions. They do not close the human review gate.
+
+Follow-up checks cover a competing opener at the draft WAL transition, a mixed pre-review ledger, an embedded NUL in a review folder name and the distinction between repair and later verification failures. All 30 focused migration, diagnostic and review tests passed. A missing receipt table still blocks any review-capable or unknown job version.

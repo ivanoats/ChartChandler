@@ -5,7 +5,26 @@ import json
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
+from time import monotonic, sleep
 from uuid import uuid4
+
+
+def _enable_wal(db):
+    # An opener that saw version zero may hold a write reservation between
+    # our migration and this exclusive transition. SQLite can return BUSY
+    # immediately when upgrading the lock, even with a busy timeout.
+    deadline = monotonic() + 5
+    while True:
+        try:
+            mode = db.execute("PRAGMA journal_mode=WAL").fetchone()[0]
+        except sqlite3.OperationalError as error:
+            if error.sqlite_errorcode != sqlite3.SQLITE_BUSY or monotonic() >= deadline:
+                raise
+            sleep(.025)
+        else:
+            if mode != "wal":
+                raise sqlite3.OperationalError("Draft registry requires WAL")
+            return
 
 
 class DraftStore:
@@ -17,7 +36,7 @@ class DraftStore:
                 with db:
                     db.execute("BEGIN IMMEDIATE")
                     migrations.migrate(db, migrations.DRAFTS)
-            db.execute("PRAGMA journal_mode=WAL")
+            _enable_wal(db)
 
     @contextmanager
     def connect(self):

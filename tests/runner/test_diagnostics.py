@@ -52,6 +52,25 @@ class WorkerDiagnostics(unittest.TestCase):
                 for secret in ("PrivateError", "file contents", str(self.root), "credential"):
                     self.assertNotIn(secret, file.read_text() + json.dumps([events, result]))
 
+    def test_correction_failure_and_later_commit_have_distinct_stages(self):
+        def failed_check(*args):
+            result = report(*args)
+            result["accepted"] = False
+            result["checks"][0]["verdict"] = "fail"
+            return result
+
+        def fail(*args):
+            raise RuntimeError("repair failed")
+
+        job = self.worker.enqueue(self.spec, APPROVAL)
+        result = self.worker.run(job, stages(evaluate=failed_check), verify=verify, repair=fail)
+        self.assertEqual(result["failure"]["stage"], "repair")
+        for evaluate in (report, failed_check):
+            job = self.worker.enqueue(self.spec, APPROVAL)
+            with patch("chart_chandler.runner._Attempt._complete", side_effect=RuntimeError):
+                result = self.worker.run(job, stages(evaluate=evaluate), verify=verify, repair=lambda *_: None)
+            self.assertEqual(result["failure"]["stage"], "verification")
+
     def test_replay_and_plain_review_stop(self):
         job = self.worker.enqueue(self.spec, APPROVAL)
         status = self.worker.run(job, stages(), verify=lambda *_: False)
